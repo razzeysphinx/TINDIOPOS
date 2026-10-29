@@ -1,15 +1,17 @@
 # TSO-1 — Product contract and threat model (decision draft)
 
-Status: **DRAFT — PRODUCT DECISIONS AND SECURITY DESIGN NOT APPROVED**
+Status: **PRODUCT DECISIONS ACCEPTED IN PRINCIPLE; OFFLINE REBOOT POLICY OPEN**
 Date: **2026-10-30**
 Starting commit: `a9b075b`
 Inputs: `TINDIO_TRUSTED_STATION_OPERATOR_ACCESS_HANDOVER.md`,
 `TSO_0_REENTRY_AUDIT.md`, and the authorities they identify.
 
-This document makes the open choices reviewable. It does not authorize a schema,
-API, Web, or Mobile change. The TSO-1 gate remains open until the decisions and
-offline verifier design receive review. TSO-0's shift-recovery overlap was
-closed separately at `8947c62`.
+This document makes the open choices reviewable. After being asked to approve
+or revise the ten proposals, the user replied `PROCEED` on 2026-10-30. This is
+recorded as acceptance in principle of the ten proposed product values. It
+does not resolve the offline reboot/clock conflict below. No schema, API, Web,
+or Mobile change is authorized by this draft while the TSO-1 gate is open.
+TSO-0's shift-recovery overlap was closed separately at `8947c62`.
 
 ## Invariants
 
@@ -60,7 +62,29 @@ must check checkout intent, unresolved payment, cart transfer, approval, and
 shift custody before changing actor; unresolved financial work remains under
 its original actor and operation IDs.
 
-## Proposed policy and capability matrix
+| State | Machine code | Cashier action | Support event |
+| --- | --- | --- | --- |
+| Station not enrolled | `STATION_NOT_ENROLLED` | Ask an authorized manager to prepare this station. | `station.enrollment_required` |
+| Station validating | `STATION_VALIDATING` | Wait for a bounded validation; retry on timeout. | `station.validation_started` |
+| Station revoked | `STATION_REVOKED` | Stop use and request admin recovery. | `station.revoked` |
+| Binding invalid | `STATION_BINDING_INVALID` | Request manager re-binding after custody review. | `station.binding_invalid` |
+| Upgrade required | `CLIENT_UPGRADE_REQUIRED` | Update without clearing saved work. | `station.client_unsupported` |
+| Operator locked | `OPERATOR_LOCKED` | Enter the configured individual or shared PIN. | `operator.locked` |
+| PIN temporarily locked | `PIN_LOCKED` | Wait for the stated interval or request recovery. | `operator.pin_locked` |
+| Operator unauthorized | `OPERATOR_UNAUTHORIZED` | Choose an eligible employee or contact a manager. | `operator.unauthorized` |
+| Offline unlock unavailable | `OFFLINE_UNLOCK_UNAVAILABLE` | Reconnect; saved work remains available for review. | `operator.offline_unavailable` |
+| Offline grant expiring | `OFFLINE_GRANT_EXPIRING` | Reconnect soon; finish only permitted work. | `operator.offline_expiring` |
+| Shift closed | `SHIFT_CLOSED` | Authorized employee/manager opens the matching shift. | `shift.closed_gate` |
+| Shift conflict | `SHIFT_CONFLICT` | Resolve the register/shift conflict with a manager. | `shift.custody_conflict` |
+| Ready | `READY` | Use the cashier workspace. | `station.ready` |
+| Sync review | `SYNC_REVIEW` | Open recovery review without deleting accepted work. | `sync.review_required` |
+
+Support detail may include request ID, app version, device name, policy version,
+and bounded reason code. Cashier text excludes UUIDs, tokens, PINs, database
+terms, and raw stacks. A state transition is driven by authoritative station,
+operator, shift, and sync results, not by a client-selected label.
+
+## Accepted policy and capability matrix, subject to final security gate
 
 The organization policy supplies defaults; a location may override only fields
 the organization permits. Enterprise/strict policy is a ceiling: a location
@@ -82,7 +106,15 @@ permission codes and the authoritative RPC checks. UI hiding is never a grant
 or denial. Shared permissions should be an allowlist rather than a copy of the
 enrolling account's roles.
 
-## PIN and grant policy proposal
+Initial mapping for TSO-3: ordinary sale uses `pos.access`, `sales.create`,
+and payment acceptance; ticket changes use `tickets.manage`; refunds use
+`sales.refund`; shift open/close use `shifts.open`/`shifts.close`; cash movement
+uses `cash.pay_in`/`cash.pay_out`; receipts use `receipts.view` and
+`receipts.reprint`; manager-gated exceptions use the existing approval
+operation codes. TSO-2/3 must verify every RPC's actual permission check
+against this matrix before exposing shared access.
+
+## PIN and grant policy
 
 - Individual and shared unlock: numeric 4–12 digits, default and enterprise
   minimum six. Four digits needs a visible lower-security choice outside strict
@@ -112,6 +144,58 @@ binding, verifier construction, persistent counters, backup/restore,
 process death, uninstall, clock changes, and loss of Keystore access before
 TSO-7 implementation:
 [Expo SDK 57 SecureStore](https://docs.expo.dev/versions/v57.0.0/sdk/securestore/).
+
+### Native offline verifier protocol for TSO-7 review
+
+1. An online employee unlock first verifies the actual PIN at the server. The
+   server issues a signed manifest for this station, employee, store, register,
+   policy version, permissions, and bounded expiry. It sends no server PIN hash
+   or reusable credential to the device.
+2. In the same online preparation, a dedicated native component derives a
+   *local-only* slow verifier from the PIN entered for that unlock and a random
+   per-operator salt. It seals the verifier under a device Keystore key. Expo
+   SecureStore may hold bounded metadata, but an exportable Expo Crypto AES key
+   alone is not the device root. The PIN is discarded after preparation.
+3. A later offline unlock checks the server signature and station scope,
+   validates the local expiry/policy, then verifies the entered PIN in the
+   native component. The component persists a sealed attempt counter before
+   returning a result. Missing, rollback-inconsistent, or unreadable counter
+   state fails closed. Clearing SQLite alone cannot reset attempts; clearing
+   app data or reinstalling loses the station key and requires online
+   re-enrollment.
+4. Each successful offline unlock creates a local operator session bound to the
+   manifest and device sequence. It permits only certified offline operations;
+   manager step-up, card acceptance, settings, enrollment, and other online
+   actions remain unavailable. The final checkout guard still checks shift,
+   expiry, operation ID, and custody. Accepted transactions remain readable
+   after expiry and retain the originating operator ID for reconciliation.
+5. On reconnect, the backend validates the station, employee/shared policy,
+   versions, and outbox in the existing order. A changed/deactivated employee
+   cannot start new work; previously accepted local work remains visible for
+   review and is never silently deleted or reassigned.
+
+Only a certified native Android build may enable this path. Four-digit PINs
+remain online-only; offline preparation requires at least six digits. Shared
+offline access remains disabled until its separate certification. Web offline
+unlock remains disabled in v1 until browser key and rollback resistance are
+proved. Android Keystore keys are non-exportable, but a compromised app process
+may still invoke them; this design assumes a supported, uncompromised Android
+device and does not claim resistance to a rooted OS or runtime instrumentation:
+[Android Keystore](https://developer.android.com/privacy-and-security/keystore),
+[Expo Crypto](https://docs.expo.dev/versions/v57.0.0/sdk/crypto/).
+
+The expiry design uses a server-time anchor plus Android
+`SystemClock.elapsedRealtime()` and boot identity in native code, so wall-clock
+changes during one boot cannot extend a grant, including across app process
+death. Android documents `elapsedRealtime()` as monotonic since boot and
+including sleep; it resets on device reboot. Without a new trusted time source,
+an offline reboot cannot prove how much time elapsed while the device was off.
+The safe proposed behavior is to require online revalidation before **new**
+operator unlock or restricted work after a full device reboot, while exposing
+accepted receipts/outbox/recovery. This changes the completed cold-start
+offline behavior, so it remains an explicit product/security decision:
+[Android SystemClock](https://developer.android.com/reference/android/os/SystemClock),
+[Android boot count](https://developer.android.com/reference/android/provider/Settings.Global).
 
 NIST's current digital identity guidance recommends at least six characters
 for activation secrets and retry limits; OWASP recommends layered throttling
@@ -146,6 +230,23 @@ window. Shared records get an honest shared label; no fake employee enters
 attendance, commission, scheduling, or lifecycle tables. Historical receipt
 snapshots remain immutable and use legacy display fallback.
 
+| Existing dependency | Individual-mode decision | Shared-mode decision |
+| --- | --- | --- |
+| `sales.cashier_employee_id` and name snapshot | Populate real employee and operator session. | New shared kind/session/label; relax legacy employee requirement only after checkout, trigger, FK, and report replacement. |
+| `payments` and `receipts` via sale | Preserve sale link and immutable history. | Derive shared operator display from sale/session and store a compatible new snapshot for new receipts. |
+| `refund_requests.actor_employee_id`, `refunds.refunded_by_employee_id` | Real requester and approver remain distinct. | Shared actor cannot refund alone; exact-operation manager approval records requesting shared session and human approver. |
+| `shifts.opened_by_employee_id`, `cash_movements.employee_id` | Named custodian and actual acting operator recorded separately. | Human manager owns shift; shared activity records operator session; cash payout remains manager-gated. |
+| `open_tickets.opened_by_employee_id` and `assigned_employee_id` | Preserve human ownership where appropriate. | Introduce shared creator/session and explicit ticket custody; no synthetic assignee. |
+| `approval_requests.requested_by_employee_id` | Keep employee requester and separate approver. | Add shared requester session; approver must still be a real authorized employee. |
+| Attendance and commissions | Continue using the human employee only. | No shared attendance, commission, or employee performance row. |
+| Device/sync/audit and reports | Record account, device, operator, and manager as separate roles. | Report shared activity as its own group and retain legacy employee-based fallback. |
+
+TSO-2 should stage new attribution fields and compatibility reads first, then
+update authoritative writes and constraints in append-only migrations. It
+must prove old-client behavior and financial reconciliation before removing a
+legacy `NOT NULL` requirement. Existing records and their totals are never
+rewritten.
+
 ## Threat model
 
 | Threat | Required control and proof |
@@ -161,10 +262,11 @@ snapshots remain immutable and use legacy display fallback.
 | Browser key theft or XSS | Browser storage review, non-exportable key where feasible, short grants, CSP/security review; browser-specific proof before Web offline unlock. |
 | Leaky audit or telemetry | Structured event codes and bounded dimensions; no PIN, tokens, device secret, email, or customer data in logs. |
 
-## Ten product decisions proposed for owner review
+## Ten product decisions accepted in principle
 
-These values are **proposals**, not implemented defaults. Each needs an explicit
-approval or replacement before the TSO-1 gate closes.
+These values were proposed for review and accepted in principle by the user's
+`PROCEED` reply on 2026-10-30. Decision 4 remains conditional on the offline
+reboot policy above. None has been encoded as a default yet.
 
 | # | Open question | Proposed decision | Rationale |
 | --- | --- | --- | --- |
@@ -181,7 +283,8 @@ approval or replacement before the TSO-1 gate closes.
 
 ## TSO-1 gate and next step
 
-Gate result: **BLOCKED — owner product decisions and offline verifier/security
-review remain open**. The next step is to review the ten proposals, finalize
-the capability and custody model, and approve a secure offline unlock protocol.
-TSO-2 schema, grant API, and unlock UI must wait for this gate.
+Gate result: **BLOCKED — offline reboot/clock policy remains open**. The native
+verifier protocol is a design input for TSO-7, not a certified implementation.
+After the reboot policy is decided, freeze this contract, record the TSO-1
+decision, and only then begin TSO-2 schema work. Grant API and unlock UI wait
+for their ordered slices.

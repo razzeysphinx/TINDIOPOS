@@ -1,16 +1,18 @@
-# TSO-1 — Product contract and threat model (decision draft)
+# TSO-1 — Product contract and threat model
 
-Status: **PRODUCT DECISIONS ACCEPTED IN PRINCIPLE; OFFLINE REBOOT POLICY OPEN**
+Status: **TSO-1 ARCHITECTURE DECIDED; HARDWARE CERTIFICATION DEFERRED TO TSO-7/9**
 Date: **2026-10-30**
 Starting commit: `a9b075b`
 Inputs: `TINDIO_TRUSTED_STATION_OPERATOR_ACCESS_HANDOVER.md`,
 `TSO_0_REENTRY_AUDIT.md`, and the authorities they identify.
 
-This document makes the open choices reviewable. After being asked to approve
+This document records the architecture choices. After being asked to approve
 or revise the ten proposals, the user replied `PROCEED` on 2026-10-30. This is
-recorded as acceptance in principle of the ten proposed product values. It
-does not resolve the offline reboot/clock conflict below. No schema, API, Web,
-or Mobile change is authorized by this draft while the TSO-1 gate is open.
+recorded as acceptance in principle of the ten proposed product values. When
+asked about offline unlock after a full Android reboot, the user explicitly
+chose **Keep offline unlock after reboot**. The architecture below requires a
+certified trusted-time capability for that feature. This design decision does
+not certify any existing device or authorize rollout.
 TSO-0's shift-recovery overlap was closed separately at `8947c62`.
 
 ## Invariants
@@ -188,14 +190,40 @@ The expiry design uses a server-time anchor plus Android
 `SystemClock.elapsedRealtime()` and boot identity in native code, so wall-clock
 changes during one boot cannot extend a grant, including across app process
 death. Android documents `elapsedRealtime()` as monotonic since boot and
-including sleep; it resets on device reboot. Without a new trusted time source,
-an offline reboot cannot prove how much time elapsed while the device was off.
-The safe proposed behavior is to require online revalidation before **new**
-operator unlock or restricted work after a full device reboot, while exposing
-accepted receipts/outbox/recovery. This changes the completed cold-start
-offline behavior, so it remains an explicit product/security decision:
+including sleep; it resets on device reboot. The user requires offline unlock
+after reboot, so a supported station must obtain a separately certified,
+tamper-resistant time source that survives reboot. A native capability check
+must fail closed when that proof is unavailable. The existing Realme RMX2189
+Android 11 evidence does not establish such a source. Android's network-time
+API is explicitly unsuitable for security decisions, and ordinary Keystore
+expiration is generally enforced using untrusted system time. These platform
+facts rule out treating wall clock, boot count, generic Expo SecureStore, or
+ordinary Keystore expiry as the missing proof:
 [Android SystemClock](https://developer.android.com/reference/android/os/SystemClock),
-[Android boot count](https://developer.android.com/reference/android/provider/Settings.Global).
+[Android Keystore](https://developer.android.com/privacy-and-security/keystore),
+[AOSP Keystore enforcement](https://source.android.com/docs/security/features/keystore/features).
+
+The station protocol therefore has a required capability
+`OFFLINE_POST_REBOOT_TRUSTED_TIME_V1`. A native `TrustedTimeProvider` must return
+an authenticated current-time lower bound with a monotonic sequence, device
+binding, and evidence of the source; it cannot use the user-adjustable wall
+clock. The backend records the attested capability at enrollment and signs the
+offline manifest against it. The client verifies this capability and the
+manifest before every post-reboot unlock and final offline checkout. A missing,
+stale, rolled-back, or unverifiable time proof denies **new** offline work while
+leaving accepted receipts/outbox/recovery visible. No client field can assert
+the capability without server enrollment proof.
+
+TSO-7 must identify and certify supported POS hardware with a trusted clock
+that survives a disconnected reboot, or an authenticated external clock that
+meets the same isolated-device requirement. A Store Hub alone is insufficient
+for isolated-device mode, and an unverified GNSS fix cannot be assumed indoors.
+Until certification, this feature remains off on the general Android fleet,
+including the current Realme evidence device. This preserves the user's
+post-reboot offline requirement for **certified supported stations** and the
+handovers' clock-safety rule without claiming generic Android can provide it.
+If no suitable hardware is available, TSO-7 is blocked and rollout cannot
+claim offline operator access.
 
 NIST's current digital identity guidance recommends at least six characters
 for activation secrets and retry limits; OWASP recommends layered throttling
@@ -265,8 +293,9 @@ rewritten.
 ## Ten product decisions accepted in principle
 
 These values were proposed for review and accepted in principle by the user's
-`PROCEED` reply on 2026-10-30. Decision 4 remains conditional on the offline
-reboot policy above. None has been encoded as a default yet.
+`PROCEED` reply on 2026-10-30. For decision 4, the user additionally chose to
+retain offline unlock after reboot; the trusted-time mechanism remains open.
+None has been encoded as a default yet.
 
 | # | Open question | Proposed decision | Rationale |
 | --- | --- | --- | --- |
@@ -283,8 +312,29 @@ reboot policy above. None has been encoded as a default yet.
 
 ## TSO-1 gate and next step
 
-Gate result: **BLOCKED — offline reboot/clock policy remains open**. The native
-verifier protocol is a design input for TSO-7, not a certified implementation.
-After the reboot policy is decided, freeze this contract, record the TSO-1
-decision, and only then begin TSO-2 schema work. Grant API and unlock UI wait
-for their ordered slices.
+Gate result: **PASS — product choices and architecture are explicit**. The
+trusted-time capability is a required design constraint, not a certification
+claim. Hardware selection and physical proof remain **BLOCKED/NOT_RUN** for
+TSO-7/9; unsupported devices fail closed for rebooted offline unlock. TSO-2
+may begin with additive schema and compatibility work. Grant API and unlock UI
+wait for their ordered slices.
+
+## Slice report
+
+| Field | Result |
+| --- | --- |
+| Campaign slice | TSO-1 |
+| Starting commit | `a9b075b` |
+| Working-tree overlap check | **PASS** — shift recovery isolated at `8947c62`; no implementation files changed in TSO-1 |
+| Observed current behavior | Account-linked employee is current POS actor; no routine operator grant or shared attribution |
+| Architecture decision | Four separate identities, first-class shared operator, capability-gated post-reboot offline unlock |
+| Threats addressed | PIN guessing, stolen station, grant replay, scope swapping, hidden owner attribution, unsafe switching, stale policy, telemetry leakage |
+| Changed files | This document only |
+| Database/API/client compatibility | Additive and versioned design; no implementation yet |
+| Tenant/store/RLS impact | Must preserve authoritative scope and adversarial tests in TSO-2/3 |
+| Operator/shift/custody impact | Named custodian remains distinct from current operator; unsafe switches blocked |
+| Offline impact | Certified trusted-time capability required after reboot; unsupported stations deny new offline work without deleting custody |
+| Tests and exact results | **NOT_RUN** — documentation-only design; `git diff --check` **PASS** |
+| Physical evidence | **NOT_RUN** — required in TSO-7/9 |
+| Remaining limitations | No certified cross-reboot trusted-time hardware; no production rollout claim |
+| Next smallest safe slice | TSO-2 additive schema and RLS foundation |

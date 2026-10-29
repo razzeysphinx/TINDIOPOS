@@ -183,6 +183,7 @@
     "apply:mobile-sequence-conflict-replay": "node scripts/apply-mobile-sequence-conflict-replay.mjs",
     "test:mobile-local-receipts": "node --test scripts/mobile-local-receipts.test.mjs",
     "test:mobile-shift-finalization": "node --test scripts/mobile-shift-finalization-custody.test.mjs",
+    "test:mobile-register-recovery": "node --test scripts/mobile-register-recovery.test.mjs",
     "test:mobile-shift-custody-leases": "node --test scripts/mobile-shift-custody-leases.test.mjs",
     "test:mobile-request-timeout": "node --test scripts/mobile-request-timeout.test.mjs",
     "test:mobile-foreground-recovery": "node --test scripts/mobile-foreground-recovery.test.mjs",

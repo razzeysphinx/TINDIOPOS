@@ -24,11 +24,12 @@ import {
   POS_SHIFT_OPEN_PERMISSION,
   POS_SHIFT_OPEN_PERMISSION_MESSAGE,
   POS_SHIFT_OPEN_RPC,
-  POS_SHIFT_OPEN_UNAVAILABLE_MESSAGE,
   acquireShiftCustodySchema,
   cashMovementSchema,
   legacyMobileShiftCloseUpgrade,
+  mapOpenShiftDatabaseFailure,
   mobileCloseShiftSchema,
+  openShiftFailure,
   openShiftSubmissionSchema,
   type AcquireShiftCustodySubmission,
   type CashMovementSubmission,
@@ -76,9 +77,21 @@ export function shiftDatabaseMessage(error: DatabaseError, fallback: string): st
 }
 
 export function validateOpenShift(value: unknown, context: Permissions) {
-  if (!context.permissions.includes(POS_SHIFT_OPEN_PERMISSION)) return failure(POS_SHIFT_OPEN_PERMISSION_MESSAGE);
+  if (!context.permissions.includes(POS_SHIFT_OPEN_PERMISSION)) {
+    return {
+      ok: false as const,
+      status: 200 as const,
+      body: openShiftFailure("SHIFT_OPEN_PERMISSION_REQUIRED", POS_SHIFT_OPEN_PERMISSION_MESSAGE),
+    };
+  }
   const parsed = openShiftSubmissionSchema.safeParse(value);
-  return parsed.success ? { ok: true as const, input: parsed.data } : failure(POS_SHIFT_OPEN_INVALID_MESSAGE);
+  return parsed.success
+    ? { ok: true as const, input: parsed.data }
+    : {
+        ok: false as const,
+        status: 200 as const,
+        body: openShiftFailure("SHIFT_OPEN_INPUT_INVALID", POS_SHIFT_OPEN_INVALID_MESSAGE),
+      };
 }
 
 export function toOpenShiftRpcArguments(organizationId: string, input: OpenShiftSubmission) {
@@ -90,8 +103,8 @@ export function toOpenShiftRpcArguments(organizationId: string, input: OpenShift
 
 export function mapOpenShiftResult(input: OpenShiftSubmission, data: Array<Record<string, unknown>> | null, error: DatabaseError): { status: 200; body: PosOpenShiftV2Response } {
   const row = data?.[0];
-  if (error || !row) return { status: 200, body: { ok: false, message: shiftDatabaseMessage(error, POS_SHIFT_OPEN_UNAVAILABLE_MESSAGE) } };
-  return { status: 200, body: { ok: true, message: row.was_replayed ? "This shift is already open." : "Register shift opened.", shift: {
+  if (error || !row) return { status: 200, body: mapOpenShiftDatabaseFailure(error) };
+  return { status: 200, body: { ok: true, message: row.was_replayed ? "Shift resumed. This register was already open with the same details." : "Register shift opened.", resumed: Boolean(row.was_replayed), shift: {
     id: String(row.shift_id), storeId: input.storeId, registerId: input.registerId,
     openingCashMinor: shiftMoneyInputToMinor(input.openingCash), openedAt: String(row.opened_at),
   } } };

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { ShiftWorkspacePage } from "@/app/(back-office)/back-office/shifts/page";
+import { ShiftWorkspacePage } from "@/app/_components/shift-workspace-page";
 import { loadPosSupportWorkspace } from "@/features/pos/data";
 import { PosWorkspaceHeader } from "@/features/pos/pos-workspace-header";
 import { canAccessBackOffice, getPosNavigationCapabilities, getWorkspaceHome, hasAnyPermission, hasPermission, requireBusinessContext } from "@/lib/auth/dal";

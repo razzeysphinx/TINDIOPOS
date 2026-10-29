@@ -11,6 +11,8 @@ import {
 } from "@/features/shifts/shift-schema";
 import {
   legacyMobileShiftCloseUpgrade,
+  mapOpenShiftDatabaseFailure,
+  openShiftFailure,
 } from "@/features/shifts/mobile-shift-close-compatibility";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
 import { createBusinessContextClient } from "@/lib/supabase/context-client";
@@ -42,12 +44,18 @@ export async function openShift({
   input: unknown;
 }): Promise<OpenShiftActionResult> {
   if (!hasPermission(context, "shifts.open")) {
-    return { ok: false, message: "You do not have permission to open register shifts." };
+    return openShiftFailure(
+      "SHIFT_OPEN_PERMISSION_REQUIRED",
+      "You do not have permission to open register shifts.",
+    );
   }
 
   const parsed = openShiftSubmissionSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, message: "Choose an assigned register and enter a valid opening cash amount." };
+    return openShiftFailure(
+      "SHIFT_OPEN_INPUT_INVALID",
+      "Choose an assigned register and enter a valid opening cash amount.",
+    );
   }
 
   const supabase = await createBusinessContextClient(context, { headers: posDeviceRequestHeaders(parsed.data.device) });
@@ -60,15 +68,15 @@ export async function openShift({
   });
 
   if (error || !data?.[0]) {
-    return {
-      ok: false,
-      message: databaseMessage(error?.code, error?.message, "TINDIO could not open this register shift."),
-    };
+    return mapOpenShiftDatabaseFailure(error);
   }
 
   return {
     ok: true,
-    message: data[0].was_replayed ? "This shift is already open." : "Register shift opened.",
+    message: data[0].was_replayed
+      ? "Shift resumed. This register was already open with the same details."
+      : "Register shift opened.",
+    resumed: Boolean(data[0].was_replayed),
     shift: {
       id: data[0].shift_id,
       storeId: parsed.data.storeId,

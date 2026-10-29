@@ -147,8 +147,32 @@ export function isExplicitAuthorizationDenial(error: unknown) {
   return (
     error instanceof TindioApiError
     && (error.status === 401 || error.status === 403)
-    && error.reason.startsWith("HTTP_")
   );
+}
+
+function responseFailureReason(payload: unknown, status: number) {
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const value = payload as Record<string, unknown>;
+    if (typeof value.reason === "string" && value.reason.length <= 120) return value.reason;
+    if (typeof value.code === "string" && value.code.length <= 120) return value.code;
+  }
+  return `HTTP_${status}`;
+}
+
+function responseFailureMessage(reason: string, status: number) {
+  if (reason === "AUTH_REQUIRED" || reason === "AUTH_INVALID" || reason === "AUTH_INVALID_OR_UNAVAILABLE") {
+    return "Your sign-in could not be verified.";
+  }
+  if (reason === "ORGANIZATION_FORBIDDEN" || reason === "ORGANIZATION_INACTIVE") {
+    return "This business is not available to your account.";
+  }
+  if (reason === "DATABASE_UNAVAILABLE" || reason === "INVALID_CORE_RESPONSE" || reason === "INVALID_BUSINESS_CONTEXT") {
+    return "The register service is temporarily unavailable.";
+  }
+  if (status === 403) return "Your account is not authorized to use this register.";
+  if (status === 401) return "Sign in again to continue.";
+  if (status >= 500) return "TINDIO could not reach the register service.";
+  return `TINDIO request failed (${status}).`;
 }
 
 const endpoint = (pathname: string) =>
@@ -241,23 +265,25 @@ async function request(
   const response = await requestPosV2Raw(pathname, options);
 
   if (!response.ok) {
+    const payload = await response.clone().json().catch(() => null) as unknown;
     if (response.status === 426) {
-      const payload = await response.clone().json().catch(() => null) as
-        AuthClientUpgradeRequiredResponse | null;
-      if (payload?.code === "POS_CLIENT_UPGRADE_REQUIRED" && payload.preservesRecovery) {
+      const upgrade = payload as AuthClientUpgradeRequiredResponse | null;
+      if (upgrade?.code === "POS_CLIENT_UPGRADE_REQUIRED" && upgrade.preservesRecovery) {
         throw new TindioClientUpgradeRequiredError(
-          payload.message,
-          payload.requiredCapability,
+          upgrade.message,
+          upgrade.requiredCapability,
           true,
           response.headers.get("x-tindio-request-id"),
         );
       }
     }
 
+    const reason = responseFailureReason(payload, response.status);
+
     throw new TindioApiError(
-      `HTTP_${response.status}`,
+      responseFailureMessage(reason, response.status),
       response.status,
-      `HTTP_${response.status}`,
+      reason,
       response.headers.get("x-tindio-request-id"),
       retryAfterMs(response),
     );

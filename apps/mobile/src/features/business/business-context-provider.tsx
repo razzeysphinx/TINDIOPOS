@@ -28,6 +28,7 @@ import {
   fetchPosV2Core,
   isClientUpgradeRequired,
   isExplicitAuthorizationDenial,
+  TindioApiError,
 } from "../../lib/tindio-api";
 import {
   loadMobileDeviceIdentity,
@@ -73,6 +74,25 @@ export type MobileConnectionMode =
   | "DEVICE_ISOLATED"
   | "RECOVERING"
   | "SYNC_REVIEW";
+
+export function registerLoadFailureMessage(error: unknown) {
+  if (error instanceof TindioApiError) {
+    if (error.reason === "AUTH_REQUIRED" || error.reason === "AUTH_INVALID" || error.reason === "AUTH_INVALID_OR_UNAVAILABLE") {
+      return "Your sign-in could not be verified. Sign out, sign in again, then retry. Saved transactions remain on this device.";
+    }
+    if (error.reason === "ORGANIZATION_FORBIDDEN" || error.reason === "ORGANIZATION_INACTIVE" || error.status === 403) {
+      return "Your account does not have an active assignment for this business. Ask a manager to restore access, or sign in with another account.";
+    }
+    if (error.reason === "REQUEST_TIMEOUT") {
+      return "The register service did not respond in time. Check the connection, then retry. Saved transactions remain on this device.";
+    }
+    if (error.reason === "DATABASE_UNAVAILABLE" || error.status >= 500) {
+      return "The register service is temporarily unavailable. Retry after the connection recovers. Saved transactions remain on this device.";
+    }
+    return `${error.message} Retry after correcting the account or connection issue. Saved transactions remain on this device.`;
+  }
+  return "TINDIO could not reach the register service. Check the connection, then retry. Saved transactions remain on this device.";
+}
 
 type Value = {
   data: PosBootstrapV2CoreResponse | null;
@@ -379,16 +399,12 @@ export function BusinessContextProvider({
           ) {
             setData(null);
 
-            setError(
-              "TINDIO requires online authorization.",
-            );
+            setError(registerLoadFailureMessage(caught));
           } else if (isClientUpgradeRequired(caught)) {
             await loadOffline(true);
             setError(caught.message);
           } else if (!(await loadOffline())) {
-            setError(
-              "TINDIO could not load this business context.",
-            );
+            setError(registerLoadFailureMessage(caught));
           }
         } finally {
           setLoading(false);

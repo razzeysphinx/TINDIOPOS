@@ -1,4 +1,5 @@
 import * as Crypto from "expo-crypto";
+import { openShiftFailure, type PosOpenShiftV2Failure } from "@tindio/contracts/shift-control";
 import { useState } from "react";
 
 import { completeShiftFinalizationGuard } from "../../src/db/shift-custody";
@@ -24,6 +25,7 @@ export default function ShiftScreen() {
   const [countedCash, setCountedCash] = useState("0");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
+  const [openFailure, setOpenFailure] = useState<PosOpenShiftV2Failure | null>(null);
   const [movementAttempt, setMovementAttempt] = useState<MovementAttempt | null>(null);
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -43,12 +45,26 @@ export default function ShiftScreen() {
   const open = async () => {
     if (opening || offline || !canOpen || !binding || !terminal.identity) return;
     setOpening(true);
+    setOpenFailure(null);
     try {
       const result = await openPosV2Shift(core.organization.id, binding, terminal.identity.credential, { openingCash, openingNote: note.trim() });
-      setMessage(result.message);
-      if (result.ok) await reload(core.organization.id);
+      if (result.ok) {
+        setMessage(result.message);
+        await reload(core.organization.id);
+      } else {
+        setMessage("");
+        setOpenFailure(result);
+        if (result.code === "REGISTER_ALREADY_OPEN" || result.code === "EMPLOYEE_SHIFT_ALREADY_OPEN" || result.retryable) {
+          await reload(core.organization.id);
+        }
+      }
     } catch {
-      setMessage("Shift opening could not be confirmed.");
+      setMessage("");
+      setOpenFailure(openShiftFailure(
+        "SHIFT_OPEN_UNCONFIRMED",
+        "The connection ended before TINDIO could confirm the shift result.",
+      ));
+      await reload(core.organization.id);
     } finally {
       setOpening(false);
     }
@@ -150,6 +166,13 @@ export default function ShiftScreen() {
       )}
 
       {message ? <TindioFeedback description={message} kind="review" title="Shift update" /> : null}
+      {openFailure ? (
+        <TindioFeedback
+          description={`${openFailure.message}\n\nNext: ${openFailure.nextAction}`}
+          kind="error"
+          title={openFailure.retryable ? "Confirm shift status" : "Shift opening paused"}
+        />
+      ) : null}
     </TindioScreen>
   );
 }

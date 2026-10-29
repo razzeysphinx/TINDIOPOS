@@ -57,9 +57,13 @@ test("open shift maps new, replayed, and database failures exactly", () => {
   const input = { storeId: STORE_ID, registerId: REGISTER_ID, openingCash: "12.30", openingNote: "Ready", device: null };
   const row = { shift_id: SHIFT_ID, opened_at: "2026-10-23T08:00:00.000Z", was_replayed: false };
   assert.equal(mapOpenShiftResult(input, [row], null).body.message, "Register shift opened.");
-  assert.equal(mapOpenShiftResult(input, [{ ...row, was_replayed: true }], null).body.message, "This shift is already open.");
-  assert.equal(mapOpenShiftResult(input, null, { code: "23505", message: "This register already has an open shift." }).body.message,
-    "This register has an open shift. Ask a staff member with Shift closing permission to review and close it before opening another.");
+  const replay = mapOpenShiftResult(input, [{ ...row, was_replayed: true }], null).body;
+  assert.equal(replay.message, "Shift resumed. This register was already open with the same details.");
+  assert.equal(replay.resumed, true);
+  const conflict = mapOpenShiftResult(input, null, { code: "23505", message: "This register already has an open shift." }).body;
+  assert.equal(conflict.code, "REGISTER_ALREADY_OPEN");
+  assert.equal(conflict.retryable, false);
+  assert.match(conflict.nextAction, /Resume the existing shift/);
 });
 
 test("mobile close preserves permission, upgrade, validation, and exact checkpoint projection", () => {

@@ -58,9 +58,28 @@ export type TicketMutationResult =
       message: string;
     };
 
+export type PosOpenShiftFailureCode =
+  | "SHIFT_OPEN_PERMISSION_REQUIRED"
+  | "SHIFT_OPEN_INPUT_INVALID"
+  | "DEVICE_ENROLLMENT_REQUIRED"
+  | "DEVICE_ASSIGNMENT_REQUIRED"
+  | "EMPLOYEE_STORE_ASSIGNMENT_REQUIRED"
+  | "REGISTER_UNAVAILABLE"
+  | "REGISTER_ALREADY_OPEN"
+  | "EMPLOYEE_SHIFT_ALREADY_OPEN"
+  | "SHIFT_OPEN_UNCONFIRMED";
+
+export type PosOpenShiftV2Failure = {
+  ok: false;
+  code: PosOpenShiftFailureCode;
+  message: string;
+  nextAction: string;
+  retryable: boolean;
+};
+
 export type PosOpenShiftV2Response =
-  | { ok: true; message: string; shift: PosActiveShift }
-  | { ok: false; message: string };
+  | { ok: true; message: string; shift: PosActiveShift; resumed: boolean }
+  | PosOpenShiftV2Failure;
 
 export type PosClientUpgradeRequiredResponse = {
   ok: false;

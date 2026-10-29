@@ -26,6 +26,7 @@ import {
 import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { POS_FAVORITE_TILE_UPDATE_MESSAGE } from "@tindio/contracts/favorite-tile";
+import type { PosOpenShiftV2Failure } from "@tindio/contracts/shift-control";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -1778,6 +1779,7 @@ function PosShiftGate({
   const [openingCash, setOpeningCash] = useState("0.00");
   const [openingNote, setOpeningNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [openFailure, setOpenFailure] = useState<PosOpenShiftV2Failure | null>(null);
   const [isPending, startTransition] = useTransition();
   const selectedStore = stores.find((store) => store.id === storeId);
   const selectedRegister = registers.find((register) => register.id === registerId);
@@ -1788,16 +1790,21 @@ function PosShiftGate({
     const nextRegisters = registers.filter((register) => register.storeId === nextStoreId);
     setStoreId(nextStoreId);
     setRegisterId(nextRegisters.length === 1 ? nextRegisters[0].id : "");
+    setOpenFailure(null);
   };
 
   const submit = () => {
     startTransition(async () => {
+      setOpenFailure(null);
       const result = await openShiftAction({ storeId, registerId, openingCash, openingNote, device });
-      setMessage(result.message);
 
       if (result.ok) {
+        setMessage(result.message);
         onShiftOpened(result.shift);
         setIsDialogOpen(false);
+      } else {
+        setMessage(null);
+        setOpenFailure(result);
       }
     });
   };
@@ -1884,7 +1891,7 @@ function PosShiftGate({
               ) : (
                 <label className="grid gap-1.5 text-sm font-medium">
                   Register
-                  <select className={selectClassName} disabled={isPending || !storeId} onChange={(event) => setRegisterId(event.target.value)} value={registerId}>
+                  <select className={selectClassName} disabled={isPending || !storeId} onChange={(event) => { setRegisterId(event.target.value); setOpenFailure(null); }} value={registerId}>
                     <option value="">Choose a register</option>
                     {availableRegisters.map((register) => <option key={register.id} value={register.id}>{register.name} ({register.code})</option>)}
                   </select>
@@ -1903,7 +1910,15 @@ function PosShiftGate({
               Optional note
               <Input disabled={isPending} maxLength={500} onChange={(event) => setOpeningNote(event.target.value)} placeholder="e.g. Opening float counted" value={openingNote} />
             </label>
-            {message ? <p aria-live="polite" className="mt-3 text-sm text-destructive">{message}</p> : null}
+            {openFailure ? (
+              <div aria-live="assertive" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-left" role="alert">
+                <p className="text-sm font-semibold text-destructive">
+                  {openFailure.retryable ? "Shift status needs confirmation" : "This shift cannot open yet"}
+                </p>
+                <p className="mt-1 text-sm text-foreground">{openFailure.message}</p>
+                <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">Next:</span> {openFailure.nextAction}</p>
+              </div>
+            ) : null}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Button disabled={isPending} onClick={() => setIsDialogOpen(false)} type="button" variant="outline">Cancel</Button>
               <Button disabled={isPending || !storeId || !registerId} onClick={submit} type="button">

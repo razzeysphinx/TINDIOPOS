@@ -37,7 +37,14 @@ function databaseMessage(
 export async function openShiftAction(input: unknown): Promise<OpenShiftActionResult> {
   const context = await requireBusinessContext();
   const result = await openShift({ context, input });
-  if (result.ok) revalidateShiftViews();
+  if (
+    result.ok
+    || result.code === "REGISTER_ALREADY_OPEN"
+    || result.code === "EMPLOYEE_SHIFT_ALREADY_OPEN"
+    || result.code === "SHIFT_OPEN_UNCONFIRMED"
+  ) {
+    revalidateShiftViews();
+  }
   return result;
 }
 

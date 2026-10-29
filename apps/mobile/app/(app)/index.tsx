@@ -28,11 +28,27 @@ export default function MobileHomeScreen() {
   const { signOut } = useSession();
   const { data, loading, error, reload, mode, connectionMode, offlineExpiresAt, cashierReadinessState } = useBusinessContext();
   const [message, setMessage] = useState<string | null>(null);
+  const safeSignOut = async () => { const result = await signOut(); if (!result.ok) setMessage(result.message); };
 
   if (loading && !data) return <View accessibilityLabel="Loading register" style={styles.centeredState}><TindioProgressIndicator color={tindioTheme.color.brand.primary} label="Opening this register" /></View>;
 
   if (!data) {
-    return <TindioScreen contentContainerStyle={styles.unavailableScreen} edges={[]}><TindioCard style={styles.unavailableCard}><Text style={styles.eyebrow}>TINDIO POS</Text><Text accessibilityRole="header" style={styles.stateTitle}>We couldn’t open this register</Text><TindioFeedback description={error ?? "Business context is unavailable. Check the connection, then try again. Saved transactions remain on this device."} kind="error" title="Register unavailable" /><TindioButton accessibilityLabel="Try opening the register again" onPress={() => void reload()}>Try again</TindioButton></TindioCard></TindioScreen>;
+    return (
+      <TindioScreen contentContainerStyle={styles.unavailableScreen} edges={[]}>
+        <TindioCard style={styles.unavailableCard}>
+          <Text style={styles.eyebrow}>TINDIO POS</Text>
+          <Text accessibilityRole="header" style={styles.stateTitle}>We couldn’t open this register</Text>
+          <TindioFeedback
+            description={error ?? "The register service is unavailable. Check the connection, then try again. Saved transactions remain on this device."}
+            kind="error"
+            title="Register unavailable"
+          />
+          {message ? <TindioFeedback description={message} kind="restriction" title="Sign-out paused" /> : null}
+          <TindioButton accessibilityLabel="Try opening the register again" onPress={() => void reload()}>Try again</TindioButton>
+          <TindioButton accessibilityLabel="Sign out and use another account" onPress={() => void safeSignOut()} variant="ghost">Sign out</TindioButton>
+        </TindioCard>
+      </TindioScreen>
+    );
   }
 
   const { core } = data;
@@ -46,8 +62,6 @@ export default function MobileHomeScreen() {
     setMessage(null);
     await reload(organizationId);
   };
-  const safeSignOut = async () => { const result = await signOut(); if (!result.ok) setMessage(result.message); };
-
   return (
     <TindioScreen contentContainerStyle={[styles.screenContent, allowsColumns ? styles.screenContentTablet : null]} edges={[]} scroll testID="cashier-home-scroll">
       <CashierTerminalHeader connectionLabel={connectionLabel} employeeName={core.employee.name} organizationName={core.organization.name} readinessState={cashierReadinessState} />

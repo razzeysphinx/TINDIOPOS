@@ -466,6 +466,7 @@ export function PosV2TerminalShell() {
         currencyCode={core.organization.currencyCode}
         employeeName={core.employee.name}
         incomingTransfers={live.incomingTransfers}
+        key={core.activeShift?.id ?? "closed-register"}
         loyaltyProgram={
           capabilities.canUseCustomerLoyalty
             ? reference.loyaltyProgram

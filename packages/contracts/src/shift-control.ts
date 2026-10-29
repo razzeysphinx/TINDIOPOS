@@ -1,8 +1,17 @@
 import { z } from "zod";
 
 import { posDeviceCredentialSchema } from "@tindio/contracts/device";
-import type { PosClientUpgradeRequiredResponse } from "@tindio/contracts/pos-operations";
-export type { PosCloseShiftV2Response, PosOpenShiftV2Response } from "@tindio/contracts/pos-operations";
+import type {
+  PosClientUpgradeRequiredResponse,
+  PosOpenShiftFailureCode,
+  PosOpenShiftV2Failure,
+} from "@tindio/contracts/pos-operations";
+export type {
+  PosCloseShiftV2Response,
+  PosOpenShiftFailureCode,
+  PosOpenShiftV2Failure,
+  PosOpenShiftV2Response,
+} from "@tindio/contracts/pos-operations";
 
 export const POS_SHIFT_OPEN_PATH = "/api/pos/v2/shifts/open" as const;
 export const POS_SHIFT_CLOSE_PATH = "/api/pos/v2/shifts/close" as const;
@@ -22,7 +31,7 @@ export const MOBILE_SHIFT_CUSTODY_CAPABILITY = "SHIFT_CUSTODY_FINALIZATION_V1" a
 
 export const POS_SHIFT_OPEN_PERMISSION_MESSAGE = "You do not have permission to open register shifts." as const;
 export const POS_SHIFT_OPEN_INVALID_MESSAGE = "Choose an assigned register and enter a valid opening cash amount." as const;
-export const POS_SHIFT_OPEN_UNAVAILABLE_MESSAGE = "TINDIO could not open this register shift." as const;
+export const POS_SHIFT_OPEN_UNAVAILABLE_MESSAGE = "TINDIO could not confirm whether this register shift opened." as const;
 export const POS_SHIFT_CLOSE_PERMISSION_MESSAGE = "You do not have permission to close register shifts." as const;
 export const POS_SHIFT_CLOSE_INVALID_MESSAGE = "Enter the counted cash and provide a valid reconciled device checkpoint." as const;
 export const POS_SHIFT_CLOSE_UNAVAILABLE_MESSAGE = "TINDIO could not close this register shift." as const;
@@ -57,6 +66,85 @@ export type MobileCloseShiftSubmission = z.infer<typeof mobileCloseShiftSchema>;
 export type AcquireShiftCustodySubmission = z.infer<typeof acquireShiftCustodySchema>;
 export type CashMovementSubmission = z.infer<typeof cashMovementSchema>;
 export type MobileShiftCloseUpgradeRequired = PosClientUpgradeRequiredResponse;
+
+type DatabaseError = { code?: string; message?: string } | null | undefined;
+
+const OPEN_SHIFT_RECOVERY: Record<PosOpenShiftFailureCode, Pick<PosOpenShiftV2Failure, "nextAction" | "retryable">> = {
+  SHIFT_OPEN_PERMISSION_REQUIRED: {
+    nextAction: "Ask a manager to grant Shift opening permission, then try again.",
+    retryable: false,
+  },
+  SHIFT_OPEN_INPUT_INVALID: {
+    nextAction: "Choose an assigned active register and enter a valid non-negative opening cash amount.",
+    retryable: false,
+  },
+  DEVICE_ENROLLMENT_REQUIRED: {
+    nextAction: "Enroll this terminal for the selected store and register before opening the shift.",
+    retryable: false,
+  },
+  DEVICE_ASSIGNMENT_REQUIRED: {
+    nextAction: "Restore this terminal's register assignment or ask a manager to re-enroll it.",
+    retryable: false,
+  },
+  EMPLOYEE_STORE_ASSIGNMENT_REQUIRED: {
+    nextAction: "Ask a manager to assign you to this store or choose one of your assigned stores.",
+    retryable: false,
+  },
+  REGISTER_UNAVAILABLE: {
+    nextAction: "Choose an active register that belongs to the selected store.",
+    retryable: false,
+  },
+  REGISTER_ALREADY_OPEN: {
+    nextAction: "Refresh the register status. Resume the existing shift, or have an authorized manager close it.",
+    retryable: false,
+  },
+  EMPLOYEE_SHIFT_ALREADY_OPEN: {
+    nextAction: "Return to your currently open register and resume that shift before opening another.",
+    retryable: false,
+  },
+  SHIFT_OPEN_UNCONFIRMED: {
+    nextAction: "Refresh the current shift first. If no shift appears, retry with the same opening details.",
+    retryable: true,
+  },
+};
+
+export function openShiftFailure(
+  code: PosOpenShiftFailureCode,
+  message: string,
+): PosOpenShiftV2Failure {
+  return { ok: false, code, message, ...OPEN_SHIFT_RECOVERY[code] };
+}
+
+export function mapOpenShiftDatabaseFailure(error: DatabaseError): PosOpenShiftV2Failure {
+  const message = error?.message?.trim() ?? "";
+  const normalized = message.toLowerCase();
+
+  if (error?.code === "42501" && normalized.includes("enrolled")) {
+    return openShiftFailure("DEVICE_ENROLLMENT_REQUIRED", message);
+  }
+  if (error?.code === "42501" && normalized.includes("device")) {
+    return openShiftFailure("DEVICE_ASSIGNMENT_REQUIRED", message);
+  }
+  if (error?.code === "42501" && normalized.includes("employee assignment")) {
+    return openShiftFailure("EMPLOYEE_STORE_ASSIGNMENT_REQUIRED", message);
+  }
+  if (error?.code === "42501") {
+    return openShiftFailure("SHIFT_OPEN_PERMISSION_REQUIRED", POS_SHIFT_OPEN_PERMISSION_MESSAGE);
+  }
+  if (error?.code === "23505" && message === "This register already has an open shift.") {
+    return openShiftFailure("REGISTER_ALREADY_OPEN", message);
+  }
+  if (error?.code === "23505" && normalized.includes("existing register shift")) {
+    return openShiftFailure("EMPLOYEE_SHIFT_ALREADY_OPEN", message);
+  }
+  if ((error?.code === "23514" || error?.code === "P0002") && normalized.includes("register")) {
+    return openShiftFailure("REGISTER_UNAVAILABLE", message);
+  }
+  if ((error?.code === "23514" || error?.code === "P0002") && message) {
+    return openShiftFailure("SHIFT_OPEN_INPUT_INVALID", message);
+  }
+  return openShiftFailure("SHIFT_OPEN_UNCONFIRMED", POS_SHIFT_OPEN_UNAVAILABLE_MESSAGE);
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

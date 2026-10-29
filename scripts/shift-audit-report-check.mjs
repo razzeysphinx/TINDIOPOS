@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 const root = new URL("..", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
-const [workspace, manager, navigation, layout, drawerShell, quickViewAction, detailPage, detailData, migration, historyMigration] = await Promise.all([
+const [workspace, route, manager, navigation, layout, drawerShell, quickViewAction, detailPage, detailData, migration, historyMigration] = await Promise.all([
+  source("src/app/_components/shift-workspace-page.tsx"),
   source("src/app/(back-office)/back-office/shifts/page.tsx"),
   source("src/features/shifts/shift-manager.tsx"),
   source("src/components/back-office/back-office-navigation.tsx"),
@@ -21,7 +22,7 @@ assert.match(workspace, /canViewClosedShiftAudit/, "Shift workspace must derive 
 assert.match(workspace, /canViewClosedShiftAudit=\{canViewClosedShiftAudit\}/, "Shift workspace must pass the detail access state to the audit trail");
 assert.match(workspace, /get_shift_audit_history/, "Audit users must load closed shifts through the history-scoped RPC");
 assert.match(workspace, /isOperationsMode\s*\?\s*supabase/, "Report mode must not depend on operational-shift reads");
-assert.match(workspace, /requireBackOfficePermission\(\["shifts\.view_history", "settings\.manage"\]\)/, "Only Back Office users with shift-history access may reach the Shift Reports route");
+assert.match(route, /requireBackOfficePermission\(\["shifts\.view_history", "settings\.manage"\]\)/, "Only Back Office users with shift-history access may reach the Shift Reports route");
 assert.match(navigation, /access\.canViewShiftHistory === true/, "Shift Reports navigation must use its dedicated permission state");
 assert.match(layout, /canViewShiftHistory:[\s\S]*?shifts\.view_history[\s\S]*?settings\.manage/, "Layout must derive shift-history navigation access from authoritative permissions");
 assert.match(workspace, /<ShiftManager\s+auditFilters=\{!isOperationsMode/, "Report filters must be provided to the Shift Manager rather than rendered as a separate page card");

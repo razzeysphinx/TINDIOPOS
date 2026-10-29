@@ -62,11 +62,17 @@ test("owned shift control resolves context before malformed JSON", async () => {
 
 test("owned shift open preserves permission precedence, exact RPC, device custody, and replay", async () => {
   const input = { storeId: STORE_ID, registerId: REGISTER_ID, openingCash: "12.30", openingNote: " Ready ", device: DEVICE };
-  await assertBody(await handleOwnedShiftControl(request("/api/pos/v2/shifts/open", input), "open", dependencies({ loadCore: async () => ({ data: core({ permissions: [] }), error: null }) })), 200, { ok: false, message: "You do not have permission to open register shifts." });
+  await assertBody(await handleOwnedShiftControl(request("/api/pos/v2/shifts/open", input), "open", dependencies({ loadCore: async () => ({ data: core({ permissions: [] }), error: null }) })), 200, {
+    ok: false,
+    code: "SHIFT_OPEN_PERMISSION_REQUIRED",
+    message: "You do not have permission to open register shifts.",
+    nextAction: "Ask a manager to grant Shift opening permission, then try again.",
+    retryable: false,
+  });
   let observed;
   const response = await handleOwnedShiftControl(request("/api/pos/v2/shifts/open", input), "open", dependencies({ rpc: async (...args) => { observed = args; return { data: [{ shift_id: SHIFT_ID, opened_at: "2026-10-23T00:00:00.000Z", was_replayed: true }], error: null }; } }));
   assert.deepEqual(observed, [TOKEN, "open_register_shift", { target_organization_id: ORGANIZATION_ID, target_store_id: STORE_ID, target_register_id: REGISTER_ID, target_opening_cash_minor: 1230, target_opening_note: "Ready" }, DEVICE]);
-  assert.equal((await response.json()).message, "This shift is already open.");
+  assert.equal((await response.json()).message, "Shift resumed. This register was already open with the same details.");
 });
 
 test("owned mobile close preserves 426 upgrade before mutation", async () => {
@@ -105,5 +111,11 @@ test("owned cash movement preserves validation, approval fallback, idempotency, 
 
 test("owned shift control hides unexpected provider detail behind frozen failures", async () => {
   const response = await handleOwnedShiftControl(request("/api/pos/v2/shifts/open", { storeId: STORE_ID, registerId: REGISTER_ID, openingCash: "1.00" }), "open", dependencies({ rpc: async () => ({ data: null, error: { code: "XX000", message: "private" } }) }));
-  await assertBody(response, 200, { ok: false, message: "TINDIO could not open this register shift." });
+  await assertBody(response, 200, {
+    ok: false,
+    code: "SHIFT_OPEN_UNCONFIRMED",
+    message: "TINDIO could not confirm whether this register shift opened.",
+    nextAction: "Refresh the current shift first. If no shift appears, retry with the same opening details.",
+    retryable: true,
+  });
 });

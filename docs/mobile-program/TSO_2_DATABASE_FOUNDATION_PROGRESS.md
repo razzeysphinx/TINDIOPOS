@@ -1,6 +1,7 @@
 # TSO-2 — database foundation progress
 
-Status: **PARTIAL — migration prepared, replay gate open** (2026-10-30).
+Status: **PARTIAL — isolated incremental replay passed, full gate open**
+(2026-10-30).
 
 ## Scope delivered
 
@@ -13,7 +14,12 @@ inventory movements, and audit logs. Tenant keys are composite; financial
 records with store/register columns use a four-column session reference. A
 session insert checks the current active device binding, register store, policy
 scope, access mode, and policy version. This keeps historical sessions after a
-later audited device rebind.
+later audited device rebind. Follow-up migration
+`0021_tso_attribution_scope_constraints.sql` closes a same-organization,
+wrong-store attribution gap found during the first adversarial probe. It adds
+scope constraints for nullable approval, audit, and refund-request paths;
+binds access events to their session's store and device; and prevents rewriting
+issued session identity or reversing a lock/revocation.
 
 All five new tables have RLS enabled, no policies, and explicit revocation of
 direct access from application roles. The trigger function is private and its
@@ -44,12 +50,36 @@ storage only; TSO-3 must validate an explicit capability allowlist before use.
 
 ## Verification and gate
 
-Static canonical install checks and whitespace checks can run without a
-database. A clean replay of baseline plus `0002`–`0020`, RLS role probes,
-cross-tenant/store adversarial inserts, legacy read/write tests, and rollback
-rehearsal still require an identified disposable PostgreSQL target. No remote
-database mutation is authorized by this report. The TSO-2 gate remains open
-until those checks pass and the remaining server-owned write paths are staged.
+User approval on 2026-10-30 authorized direct testing on the existing expiring
+`phase-e2-auth-proof` branch (`br-spring-shape-b5qliuku`) of the
+`TINDIO PHASE E AUTH PROOF TEMP 2026-10-24` project. Neon rejected a child
+branch because this branch expires on 2026-10-31; it rejected a snapshot because
+the branch is not a root. The branch contained canonical tables through `0019`
+and zero business rows. The project main branch was not changed.
+
+`0020` and `0021` each applied in one transaction on that proof branch. Catalog
+probes found all five new tables, ten nullable operator-session attribution
+columns, and four additional scope FKs from `0021`. All five new tables have
+RLS enabled and no direct `authenticated` SELECT or `service_role` INSERT
+privilege. Valid, properly scoped individual and shared sessions inserted
+successfully; the shared session had no employee ID.
+
+The checked-in `database/tests/tso_2_access_foundation_probe.sql` passed on the
+proof branch. Its nine negative probes rejected wrong device/store, stale
+policy, cross-tenant device, wrong-store audit/access-event/refund attribution,
+cross-tenant credential/profile references, and session identity mutation.
+A legacy employee audit write with null operator session succeeded. Every
+fixture ran inside a rollback transaction; organization, session, and access
+event counts returned to zero afterward. Existing approval-request validation
+rejected the attempted test before its new scope FK ran, so that FK was verified
+from the catalog but not by an owned write-path probe.
+
+The repository's canonical install static checks passed (5/5), and staged
+whitespace checks passed. A **clean** baseline-plus-`0002`–`0021` install was not
+run, nor were complete legacy sale/refund/shift RPC compatibility tests. TSO-2
+remains open until those and the remaining server-owned write paths pass on a
+fresh disposable target. This branch is proof evidence only, not a production
+rollout target.
 
 ## Rollback plan
 

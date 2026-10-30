@@ -6,10 +6,10 @@ Date: 2026-10-30
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
 truth. This checkpoint adds the first framework-neutral station/operator
 contracts, a signed online operator grant, a pure backend principal resolver,
-station bootstrap/operator discovery, online PIN unlock for both modes, and
-refresh/lock/revoke of station sessions.
-No mutation route accepts an operator grant yet, and no shared transaction is
-enabled.
+station bootstrap/operator discovery, online PIN unlock for both modes,
+refresh/lock/revoke of station sessions, and an ordinary cash checkout route.
+The shared cash path is gated by an explicit policy flag that defaults off.
+This checkpoint has not passed the live API enablement gate.
 
 ## Implemented
 
@@ -87,11 +87,11 @@ enabled.
   electronic-payment fields. `station-cash-checkout-owned.ts` resolves the
   current station principal with `sales.create` and `payments.accept`, sends
   only server-derived scope/session IDs to a future database checkout, and
-  verifies the resulting financial attribution. It is **not mounted** because
-  the SQL transaction and station-role EXECUTE grant do not exist yet. Tests
+  verifies the resulting financial attribution. Tests
   cover both operator kinds, invalid cart shape, missing permission, attribution
   mismatch, shift closure, and an unconfirmed database outcome. The backend
-  suite passed 809 tests after this boundary was added.
+  suite passed 809 tests after this boundary was added. The route is now mounted
+  with migration `0030`, below.
 - Migration `0029_tso_shared_sales_report_attribution.sql` changes the existing
   reporting snapshot to emit an explicit `SHARED_LOCATION_OPERATOR` group with
   a null employee ID and a location ID. Named/legacy employee rows retain their
@@ -100,7 +100,32 @@ enabled.
   The replacement function applied on the disposable branch; read-back showed
   the grouping and confirmed that the station role still cannot execute the
   reporting function. Web typecheck and the four reports workspace checks pass.
-  No shared sale exists yet, so a live mixed-mode reconciliation is still due.
+  The cash probe creates a shared sale inside a rollback block; live mixed-mode
+  reconciliation under account authentication is still due.
+- Migration `0030_tso_station_cash_checkout.sql` installs a cash-only station
+  transaction. It keeps checkout idempotency, product pricing, stock locking,
+  payment settlement, and receipt issuance from the existing ordinary sale
+  path. It permits a null employee only when an issued shared operator session
+  is attached to the sale and its stock movements. Individual sessions retain
+  their real employee. The shared shift remains assigned to a distinct active
+  store custodian with shift and approval authority; that custodian is not
+  recorded as the cashier. Payments and receipts inherit the sale session.
+  Shared drawer sales require `allow_shared_drawer_sales`, which defaults false.
+  The public RPC checks the station secret, session, current permissions,
+  scope, cash method, and policy again inside its transaction. Only the
+  dedicated station role can execute it. The migration was applied on the
+  expiring disposable Neon proof branch, not the project main branch.
+- `api/pos/v2/station/checkout/cash.ts` mounts the signed-grant checkout
+  boundary under the scoped TLS station database role. Its dependency adapter
+  uses a fixed parameterized RPC call and returns an unconfirmed retry response
+  if the database outcome is unknown. The backend suite passed 810 tests.
+  The rollback-only SQL cash probe passed on the proof branch for individual
+  and shared sales, replay, payment/receipt/stock attribution, a disabled
+  shared drawer, a nonmanager shift custodian, station mismatch, key reuse,
+  changed permissions or policy, a closed shift, repricing, and insufficient
+  cash. The legacy sale attribution and online unlock probes also passed after
+  `0030`. The probe left zero organization, sale, checkout-request, and stock
+  movement fixtures.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -116,26 +141,21 @@ connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Build a station-owned ordinary cash checkout RPC and route. The existing
-   `checkout_advanced_sale` gets its actor from the account profile and cannot
-   represent a shared location. The lower-level `checkout_sale_v1` also writes
-   a required employee into `checkout_requests`, `sales`, and
-   `inventory_movements`. The `sales_assign_open_shift` trigger requires the
-   cashier to own the open shift. Change these together so a shared sale uses a
-   real human shift custodian and a distinct null-employee operator session,
-   without inventing an employee. Preserve idempotency, pricing, stock and
-   payment checks, and receipt/audit attribution.
-   `TSO_3_CASH_CHECKOUT_DEPENDENCIES.md` maps the schema, trigger, and reader
-   changes that must land together before a shared checkout is enabled.
-2. Wire the signed grant and principal resolver into protected mutation routes.
-   Station credential validation must precede every protected operation; the current
-   account-linked routes remain in their explicit compatibility window.
-3. Map each mutation/RPC to authoritative permissions and preserve the real
-   individual or `SHARED_LOCATION` attribution in the database write itself.
-4. Add a live API test that enrolls
+1. Complete the remaining cash-path proof cases: composite stock and live
+   receipt and report reconciliation under a real Neon Auth JWT. The direct
+   database probe cannot emulate the account JWT used by those readers.
+2. Wire the signed grant and principal resolver into each remaining protected
+   mutation route before it is exposed to a station. Cash checkout is the first
+   completed mutation. Station credential validation must precede every
+   protected operation; account-linked routes remain in their compatibility
+   window.
+3. Map each later mutation/RPC to current permissions and persist its actual
+   individual or shared session attribution in the same transaction.
+4. Run a live API test that enrolls
    and validates a station, unlocks both modes, rejects cross-scope use, and
-   verifies persisted attribution without UI. Provision a scoped station-role
-   connection and grant key for that test; owner credentials are forbidden.
+   verifies persisted attribution without UI. A scoped station-role connection
+   and grant key are required; the role currently has no password. Do not use
+   an owner credential as a substitute.
 
 The online grant code deliberately does not issue an offline credential.
 Offline Android unlock after reboot remains the product decision, gated on the

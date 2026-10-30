@@ -1,6 +1,7 @@
 import pg from "pg";
 
 import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
+import type { StationCashCheckoutDependencies } from "./station-cash-checkout-owned.js";
 
 type QueryPool = Pick<pg.Pool, "query">;
 type Options = {
@@ -69,6 +70,28 @@ export function createStationDiscoveryDependencies({
         throw new Error("Unknown station RPC");
       }
       const response = await database.query(query, params);
+      return response.rows[0]?.result ?? null;
+    },
+  };
+}
+
+export function createStationCashCheckoutDependencies(
+  options: Options & { signingKeyHex: string | undefined },
+): StationCashCheckoutDependencies {
+  const url = validatedConnectionString(options.connectionString);
+  const database = options.pool ?? pooledConnection(url);
+  return {
+    ...createStationDiscoveryDependencies(options),
+    signingKeyHex: options.signingKeyHex,
+    checkout: async (args) => {
+      const response = await database.query(
+        "select public.checkout_pos_station_cash_v1($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint) as result",
+        [args.target_organization_id, args.target_store_id, args.target_register_id,
+          args.target_device_id, args.target_secret, args.target_app_version,
+          args.target_session_id, args.target_idempotency_key,
+          JSON.stringify(args.target_items), args.target_cash_method_id,
+          args.target_tendered_minor],
+      );
       return response.rows[0]?.result ?? null;
     },
   };

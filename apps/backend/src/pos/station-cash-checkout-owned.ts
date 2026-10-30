@@ -40,8 +40,8 @@ function databaseReason(raw: unknown): PosOperatorErrorCode | null {
   return parsed.success ? parsed.data : null;
 }
 
-// This handler is intentionally not mounted until the cash checkout RPC can
-// repeat authorization and commit complete attribution in one transaction.
+// The database RPC repeats station authorization and commits sale, payment,
+// receipt, and stock attribution in one transaction.
 export async function handleOwnedStationCashCheckout(
   request: Request, dependencies: StationCashCheckoutDependencies,
 ): Promise<Response> {

@@ -575,14 +575,14 @@ export function ReportingOverview({
               title="Sales by category"
             />
             <BreakdownCard
-              columns={["Employee", "Transactions", "Sales"]}
-              empty="No employee sales in this period."
+              columns={["Operator", "Transactions", "Sales"]}
+              empty="No operator sales in this period."
               rows={snapshot.sales_by_employee.map((employee) => [
                 employee.name,
                 formatQuantity(employee.transaction_count),
                 formatMinorMoney(employee.sales_minor, currencyCode),
               ])}
-              title="Employee performance"
+              title="Sales by operator"
             />
             <BreakdownCard
               columns={["Store", "Transactions", "Sales"]}
@@ -739,7 +739,7 @@ function BusinessReportDetails({
   }
 
   if (section === "team-customers") {
-    return <section className="space-y-5"><SectionTitle description="Review employee sales contribution and customer-linked spend without changing team or customer records." title="Team & Customers" /><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Employee", "Transactions", "Sales"]} empty="No employee sales in this period." rows={snapshot.sales_by_employee.map((employee) => [employee.name, formatQuantity(employee.transaction_count), formatMinorMoney(employee.sales_minor, currencyCode)])} title="Employee performance" /><BreakdownCard columns={["Customer", "Transactions", "Sales"]} empty="No customer-linked sales in this period." rows={snapshot.sales_by_customer.map((customer) => [customer.name, formatQuantity(customer.transaction_count), formatMinorMoney(customer.sales_minor, currencyCode)])} title="Customer spend" /></div></section>;
+    return <section className="space-y-5"><SectionTitle description="Review named and shared-location sales alongside customer-linked spend." title="Operators & Customers" /><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Operator", "Transactions", "Sales"]} empty="No operator sales in this period." rows={snapshot.sales_by_employee.map((employee) => [employee.name, formatQuantity(employee.transaction_count), formatMinorMoney(employee.sales_minor, currencyCode)])} title="Sales by operator" /><BreakdownCard columns={["Customer", "Transactions", "Sales"]} empty="No customer-linked sales in this period." rows={snapshot.sales_by_customer.map((customer) => [customer.name, formatQuantity(customer.transaction_count), formatMinorMoney(customer.sales_minor, currencyCode)])} title="Customer spend" /></div></section>;
   }
 
   return <section className="space-y-5"><SectionTitle description="Review sensitive or accountable activity from refunds, approval audits, shift closures, and inventory movements." title="Security & Accountability" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard detail={`${snapshot.security.refund_count} refunds · ${snapshot.security.void_count} voids`} icon={TrendingDown} label="Refunds & voids" tone="negative" value={formatMinorMoney(summary.refunds_minor, currencyCode)} /><MetricCard detail={`${snapshot.security.high_discount_count} high discounts · ${snapshot.security.price_override_count} price overrides`} icon={ReceiptText} label="Discount controls" value={formatQuantity(snapshot.security.manager_approval_count)} /><MetricCard detail={`${formatQuantity(snapshot.security.cash_discrepancy_count)} closed shifts with a difference`} icon={CircleDollarSign} label="Cash discrepancy" tone={snapshot.security.cash_discrepancy_absolute_minor > 0 ? "negative" : "default"} value={formatMinorMoney(snapshot.security.cash_discrepancy_absolute_minor, currencyCode)} /><MetricCard detail="Manual adjustments, damage, loss, and counts" icon={Warehouse} label="Inventory changes" value={formatQuantity(snapshot.security.manual_inventory_change_count)} /></div><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Audit event", "Records"]} empty="No security-relevant audit records in this period." rows={snapshot.security.events.map((event) => [event.event_type.replaceAll("_", " "), formatQuantity(event.event_count)])} title="Audit events" /></div></section>;

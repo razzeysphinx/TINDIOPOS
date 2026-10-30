@@ -66,11 +66,15 @@ const reportSnapshotSchema = z.object({
   ),
   sales_by_employee: z.array(
     z.object({
-      employee_id: z.string().uuid(),
+      employee_id: z.string().uuid().nullable(),
+      attribution_kind: z.enum(["EMPLOYEE", "SHARED_LOCATION_OPERATOR"]).default("EMPLOYEE"),
+      store_id: z.string().uuid().nullable().default(null),
       name: z.string(),
       transaction_count: z.number(),
       sales_minor: z.number(),
-    }),
+    }).refine((row) => row.attribution_kind === "EMPLOYEE"
+      ? row.employee_id !== null && row.store_id === null
+      : row.employee_id === null && row.store_id !== null),
   ),
   sales_by_store: z.array(
     z.object({
@@ -354,7 +358,9 @@ function mergeReportingSnapshots(snapshots: ReportSnapshot[], filter: ReportFilt
       sales_minor: left.sales_minor + right.sales_minor,
       quantity_sold: left.quantity_sold + right.quantity_sold,
     })).sort((left, right) => right.sales_minor - left.sales_minor || left.name.localeCompare(right.name)),
-    sales_by_employee: mergeRows(snapshots.map((snapshot) => snapshot.sales_by_employee), (row) => row.employee_id, (left, right) => ({
+    sales_by_employee: mergeRows(snapshots.map((snapshot) => snapshot.sales_by_employee),
+      (row) => row.attribution_kind === "SHARED_LOCATION_OPERATOR"
+        ? `shared:${row.store_id}` : `employee:${row.employee_id}`, (left, right) => ({
       ...left,
       transaction_count: left.transaction_count + right.transaction_count,
       sales_minor: left.sales_minor + right.sales_minor,

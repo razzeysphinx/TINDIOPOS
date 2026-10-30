@@ -92,6 +92,15 @@ enabled.
   cover both operator kinds, invalid cart shape, missing permission, attribution
   mismatch, shift closure, and an unconfirmed database outcome. The backend
   suite passed 809 tests after this boundary was added.
+- Migration `0029_tso_shared_sales_report_attribution.sql` changes the existing
+  reporting snapshot to emit an explicit `SHARED_LOCATION_OPERATOR` group with
+  a null employee ID and a location ID. Named/legacy employee rows retain their
+  employee IDs and financial totals. The Web report parser, cross-store merge,
+  and visible labels accept the shared group without assigning it to a human.
+  The replacement function applied on the disposable branch; read-back showed
+  the grouping and confirmed that the station role still cannot execute the
+  reporting function. Web typecheck and the four reports workspace checks pass.
+  No shared sale exists yet, so a live mixed-mode reconciliation is still due.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;

@@ -60,6 +60,14 @@ enabled.
   signs only a new five-minute grant within the original session ceiling.
   Lock/revoke require both the grant and station credential. The SQL probe
   covers permission changes, idle auto-lock, explicit lock, and revoke.
+- Migration `0027_tso_sale_operator_attribution.sql` adds a sale-level operator
+  kind and display snapshot that the database derives from the issued session.
+  It makes sale identity immutable and binds new payments and receipts to the
+  sale's session, rejecting a mismatched child. The rollback-only SQL probe
+  passed on the disposable Neon branch for individual attribution, payment and
+  receipt inheritance, attempted session swaps, and zero remaining fixtures.
+  It deliberately retains the legacy employee requirement until a station
+  checkout path can write a complete shared transaction.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -75,12 +83,21 @@ connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Wire the signed grant and principal resolver into protected mutation routes.
+1. Build a station-owned ordinary cash checkout RPC and route. The existing
+   `checkout_advanced_sale` gets its actor from the account profile and cannot
+   represent a shared location. The lower-level `checkout_sale_v1` also writes
+   a required employee into `checkout_requests`, `sales`, and
+   `inventory_movements`. The `sales_assign_open_shift` trigger requires the
+   cashier to own the open shift. Change these together so a shared sale uses a
+   real human shift custodian and a distinct null-employee operator session,
+   without inventing an employee. Preserve idempotency, pricing, stock and
+   payment checks, and receipt/audit attribution.
+2. Wire the signed grant and principal resolver into protected mutation routes.
    Station credential validation must precede every protected operation; the current
    account-linked routes remain in their explicit compatibility window.
-2. Map each mutation/RPC to authoritative permissions and preserve the real
+3. Map each mutation/RPC to authoritative permissions and preserve the real
    individual or `SHARED_LOCATION` attribution in the database write itself.
-3. Add a live API test that enrolls
+4. Add a live API test that enrolls
    and validates a station, unlocks both modes, rejects cross-scope use, and
    verifies persisted attribution without UI. Provision a scoped station-role
    connection and grant key for that test; owner credentials are forbidden.

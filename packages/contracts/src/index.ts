@@ -9,6 +9,7 @@ export * from "./auth";
 export * from "./auth-client-compatibility";
 export * from "./checkout";
 export * from "./device";
+export * from "./station-operator";
 export * from "./attendance";
 export * from "./approval-control";
 export * from "./attendance-mutation";

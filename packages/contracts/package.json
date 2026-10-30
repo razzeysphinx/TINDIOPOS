@@ -28,6 +28,10 @@
       "types": "./src/device.ts",
       "default": "./src/device.ts"
     },
+    "./station-operator": {
+      "types": "./src/station-operator.ts",
+      "default": "./src/station-operator.ts"
+    },
     "./offline-checkout": {
       "types": "./src/offline-checkout.ts",
       "default": "./src/offline-checkout.ts"

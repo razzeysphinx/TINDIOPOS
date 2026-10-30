@@ -191,7 +191,12 @@ JWTs. No owner credential was used for a station API request.
 1. Complete the broader live API gate with account-led station enrollment and
    validation. The current cash-and-receipt proof uses a synthetic pre-enrolled
    station and verifies both modes, cross-scope rejection, persisted
-   attribution, account receipt privacy, and report reconciliation.
+   attribution, account receipt privacy, and report reconciliation. Existing
+   owned-route tests cover enrollment authorization and response mapping.
+   A live route test with the workspace's Supabase test account is pending:
+   automatic approval review rejected reading those credentials and sending
+   the resulting bearer token to the temporary Neon branch without explicit
+   authorization for that transfer. No such transfer was performed.
 2. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every

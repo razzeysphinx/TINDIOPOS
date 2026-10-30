@@ -1,4 +1,4 @@
--- Run only on an isolated branch after canonical migrations through 0021.
+-- Run only on an isolated branch after canonical migrations through 0023.
 -- All fixtures and the temporary assertion helper are rolled back.
 begin;
 
@@ -260,6 +260,57 @@ begin
     or (select count(*) from public.receipts where operator_session_id is null) <> 1
     or (select count(*) from public.refund_payments where operator_session_id is not null) <> 1 then
     raise exception 'Financial child compatibility probe failed.';
+  end if;
+end;
+$$;
+
+-- Database-owned audit events contain bounded codes and survive lock/revoke.
+select pg_temp.tso_expect_failure($sql$
+  update public.pos_access_policies set lock_after_checkout = true
+  where id = '00000000-0000-4000-8000-000000000701'
+$sql$, '23514');
+select pg_temp.tso_expect_failure($sql$
+  update public.pos_shared_permission_profiles set name = 'TSO Changed Profile'
+  where id = '00000000-0000-4000-8000-000000000901'
+$sql$, '23514');
+insert into private.pos_shared_pin_credentials
+  (organization_id, store_id, pin_hash, rotated_by_employee_id)
+values ('00000000-0000-4000-8000-000000000201',
+  '00000000-0000-4000-8000-000000000401', repeat('x', 60),
+  '00000000-0000-4000-8000-000000000301');
+update private.pos_shared_pin_credentials set failed_attempts = 1
+where organization_id = '00000000-0000-4000-8000-000000000201'
+  and store_id = '00000000-0000-4000-8000-000000000401';
+update private.pos_shared_pin_credentials set locked_until = now() + interval '1 minute'
+where organization_id = '00000000-0000-4000-8000-000000000201'
+  and store_id = '00000000-0000-4000-8000-000000000401';
+update private.pos_shared_pin_credentials
+set pin_hash = repeat('y', 60), credential_version = 2, failed_attempts = 0
+where organization_id = '00000000-0000-4000-8000-000000000201'
+  and store_id = '00000000-0000-4000-8000-000000000401';
+update private.pos_shared_pin_credentials set revoked_at = now()
+where organization_id = '00000000-0000-4000-8000-000000000201'
+  and store_id = '00000000-0000-4000-8000-000000000401';
+update public.pos_operator_sessions
+set locked_at = now(), revoked_at = now(), revoke_reason = 'TEST_REVOKE'
+where id = '00000000-0000-4000-8000-000000000801';
+select pg_temp.tso_expect_failure($sql$
+  update private.pos_access_events set reason_code = 'ALTERED'
+  where event_code = 'OPERATOR_UNLOCKED'
+$sql$, '23514');
+do $$
+begin
+  if (select count(*) from private.pos_access_events where event_code = 'POLICY_CREATED') <> 3
+    or (select count(*) from private.pos_access_events where event_code = 'POLICY_UPDATED') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'SHARED_PROFILE_CREATED') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'OPERATOR_UNLOCKED') <> 3
+    or (select count(*) from private.pos_access_events where event_code = 'OPERATOR_LOCKED') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'OPERATOR_REVOKED') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'SHARED_PIN_ROTATED') <> 2
+    or (select count(*) from private.pos_access_events where event_code = 'SHARED_PIN_FAILURE') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'SHARED_PIN_LOCKED') <> 1
+    or (select count(*) from private.pos_access_events where event_code = 'SHARED_PIN_REVOKED') <> 1 then
+    raise exception 'Access event coverage failed.';
   end if;
 end;
 $$;

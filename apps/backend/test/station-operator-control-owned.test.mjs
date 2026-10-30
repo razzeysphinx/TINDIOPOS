@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { issueOperatorGrant, verifyOperatorGrant } from "../dist/src/pos/station-grant.js";
+import { authorizeStationOperator } from "../dist/src/pos/station-authorize.js";
 import { handleOwnedStationOperatorControl } from "../dist/src/pos/station-operator-control-owned.js";
 
 const key = "ab".repeat(32);
@@ -123,4 +124,58 @@ test("stale policy and permission state cannot refresh a grant", async () => {
     assert.equal(response.status, 403);
     assert.equal((await response.json()).reason, reason);
   }
+});
+
+test("protected authorization requires every current permission and exact station scope", async () => {
+  const signed = await issueOperatorGrant(grantState, key, nowMs);
+  const input = { protocolVersion: 1, organizationId: grantState.organizationId,
+    device, grant: signed };
+  const authorized = await authorizeStationOperator(input, ["sales.create"],
+    deps(async () => state));
+  assert.equal(authorized.ok, true);
+  assert.equal(authorized.principal.employeeId, grantState.employeeId);
+  assert.equal(authorized.principal.sessionId, grantState.sessionId);
+  const missing = await authorizeStationOperator(input, ["payments.accept"],
+    deps(async () => state));
+  assert.deepEqual(missing, { ok: false, reason: "OPERATOR_UNAUTHORIZED" });
+  const swapped = await authorizeStationOperator({ ...input,
+    device: { ...device, deviceId: grantState.storeId } }, ["sales.create"],
+  deps(async () => { throw Error("should not reach database"); }));
+  assert.deepEqual(swapped, { ok: false, reason: "STATION_BINDING_INVALID" });
+});
+
+test("shared authorization remains a null employee and excludes management capabilities", async () => {
+  const sharedGrant = { ...grantState, kind: "SHARED_LOCATION_OPERATOR",
+    employeeId: null };
+  const signed = await issueOperatorGrant(sharedGrant, key, nowMs);
+  const sharedState = { ...state, session: { ...state.session,
+    kind: "SHARED_LOCATION_OPERATOR", employeeId: null,
+    employeeActive: null, employeeAssignedToStore: null,
+    permissions: ["pos.access", "sales.create", "payments.accept", "devices.manage"],
+  }, policy: { ...state.policy, mode: "SHARED_LOCATION_PIN" } };
+  const input = { protocolVersion: 1, organizationId: grantState.organizationId,
+    device, grant: signed };
+  const allowed = await authorizeStationOperator(input,
+    ["sales.create", "payments.accept"], deps(async () => sharedState));
+  assert.equal(allowed.ok, true);
+  assert.equal(allowed.principal.employeeId, null);
+  assert.equal(allowed.principal.permissions.includes("devices.manage"), false);
+  const denied = await authorizeStationOperator(input, ["devices.manage"],
+    deps(async () => sharedState));
+  assert.deepEqual(denied, { ok: false, reason: "OPERATOR_UNAUTHORIZED" });
+});
+
+test("protected authorization fails closed on malformed or unavailable state", async () => {
+  const signed = await issueOperatorGrant(grantState, key, nowMs);
+  const input = { protocolVersion: 1, organizationId: grantState.organizationId,
+    device, grant: signed };
+  const malformed = await authorizeStationOperator(input, ["sales.create"],
+    deps(async () => ({ ok: true })));
+  assert.deepEqual(malformed, { ok: false, reason: "SERVICE_UNAVAILABLE" });
+  const unavailable = await authorizeStationOperator(input, ["sales.create"],
+    deps(async () => { throw Error("database down"); }));
+  assert.deepEqual(unavailable, { ok: false, reason: "SERVICE_UNAVAILABLE" });
+  const revoked = await authorizeStationOperator(input, ["sales.create"],
+    deps(async () => ({ ok: false, reason: "GRANT_REVOKED" })));
+  assert.deepEqual(revoked, { ok: false, reason: "GRANT_REVOKED" });
 });

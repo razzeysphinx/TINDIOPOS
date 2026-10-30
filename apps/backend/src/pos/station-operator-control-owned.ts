@@ -3,12 +3,11 @@ import {
   posOperatorErrorCodeSchema,
   posOperatorGrantRequestSchema,
   posOperatorRevokeRequestSchema,
-  posOperatorStateDatabaseSuccessSchema,
   type PosOperatorErrorCode,
 } from "@tindio/contracts/station-operator";
 
 import { issueOperatorGrant, operatorGrantFailureReason, operatorGrantKeyIsValid, verifyOperatorGrant } from "./station-grant.js";
-import { resolveOperatorPrincipal } from "./station-principal.js";
+import { authorizeStationOperator } from "./station-authorize.js";
 import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
 
 export type StationOperatorControlAction = "refresh" | "lock" | "revoke";
@@ -49,6 +48,33 @@ export async function handleOwnedStationOperatorControl(
   }
   const input = parsed.data;
   const nowMs = dependencies.nowMs?.() ?? Date.now();
+  if (action === "refresh") {
+    const authorized = await authorizeStationOperator(input, [], {
+      rpc: dependencies.rpc, signingKeyHex: dependencies.signingKeyHex,
+      nowMs: () => nowMs,
+    });
+    if (!authorized.ok) {
+      return failure(authorized.reason,
+        authorized.reason === "OPERATOR_LOCKED" ? 423
+          : authorized.reason === "SERVICE_UNAVAILABLE" ? 503 : 403,
+        requestId);
+    }
+    const { grant, state } = authorized;
+    const { session, policy } = state;
+    const expiresAtMs = Math.min(
+      (Math.floor(nowMs / 1000) + 300) * 1000,
+      Date.parse(session.expiresAt),
+    );
+    try {
+      const renewed = await issueOperatorGrant({ ...grant, expiresAtMs },
+        dependencies.signingKeyHex, nowMs);
+      return json({ ok: true, grant: renewed, sessionId: session.sessionId,
+        expiresAt: new Date(expiresAtMs).toISOString(),
+        policyVersion: policy.version,
+        operator: { kind: session.kind, employeeId: session.employeeId,
+          displayName: session.displayName } }, 200, requestId);
+    } catch { return failure("SERVICE_UNAVAILABLE", 503, requestId); }
+  }
   const grant = await verifyOperatorGrant(input.grant, dependencies.signingKeyHex, nowMs);
   if (!grant) {
     const reason = await operatorGrantFailureReason(input.grant, dependencies.signingKeyHex, nowMs);
@@ -66,40 +92,6 @@ export async function handleOwnedStationOperatorControl(
     target_session_id: grant.sessionId,
   };
   try {
-    if (action === "refresh") {
-      const raw = await dependencies.rpc("validate_pos_operator_session_v1", args);
-      const parsedState = posOperatorStateDatabaseSuccessSchema.safeParse(raw);
-      if (!parsedState.success) {
-        const reason = databaseReason(raw);
-        return reason ? failure(reason, reason === "OPERATOR_LOCKED" ? 423 : 403, requestId)
-          : failure("SERVICE_UNAVAILABLE", 503, requestId);
-      }
-      const { station, session, policy } = parsedState.data;
-      const resolved = resolveOperatorPrincipal({
-        grant, nowMs, requiredPermission: "pos.access",
-        station,
-        session: {
-          ...session,
-          expiresAtMs: Date.parse(session.expiresAt),
-          lastSeenAtMs: Date.parse(session.lastSeenAt),
-          lockedAtMs: session.lockedAt ? Date.parse(session.lockedAt) : null,
-          revokedAtMs: session.revokedAt ? Date.parse(session.revokedAt) : null,
-        },
-        policy,
-      });
-      if (!resolved.ok) return failure(resolved.reason, 403, requestId);
-      const expiresAtMs = Math.min(
-        (Math.floor(nowMs / 1000) + 300) * 1000,
-        Date.parse(session.expiresAt),
-      );
-      const renewed = await issueOperatorGrant({ ...grant, expiresAtMs },
-        dependencies.signingKeyHex, nowMs);
-      return json({ ok: true, grant: renewed, sessionId: session.sessionId,
-        expiresAt: new Date(expiresAtMs).toISOString(),
-        policyVersion: policy.version,
-        operator: { kind: session.kind, employeeId: session.employeeId,
-          displayName: session.displayName } }, 200, requestId);
-    }
     const raw = await dependencies.rpc("end_pos_operator_session_v1", {
       ...args, target_action: action === "lock" ? "LOCK" : "REVOKE",
       target_reason: action === "revoke" && "reason" in input ? input.reason : null,

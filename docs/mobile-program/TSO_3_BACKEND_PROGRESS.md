@@ -68,6 +68,14 @@ enabled.
   receipt inheritance, attempted session swaps, and zero remaining fixtures.
   It deliberately retains the legacy employee requirement until a station
   checkout path can write a complete shared transaction.
+- `station-authorize.ts` centralizes the HTTP boundary for protected station
+  operations: signed grant verification, exact device/organization binding,
+  fresh database session validation, and current permission resolution. Refresh
+  now uses this path. Owned tests cover required permissions, shared null
+  employee attribution, forbidden shared management permissions, station swaps,
+  malformed state, and database failure. The backend suite passed 805 tests.
+  A financial RPC must repeat authorization under its own transaction lock;
+  the HTTP check alone is insufficient for a checkout write.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;

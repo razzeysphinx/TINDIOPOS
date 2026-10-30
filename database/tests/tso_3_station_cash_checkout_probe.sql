@@ -16,6 +16,7 @@ declare
   first_key uuid := '13000000-0000-4000-8000-000000000012';
   second_key uuid := '13000000-0000-4000-8000-000000000013';
   third_key uuid := '13000000-0000-4000-8000-000000000014';
+  composite_id uuid := '13000000-0000-4000-8000-000000000015';
   secret text := repeat('e', 64);
   items jsonb;
   unlocked jsonb;
@@ -226,6 +227,34 @@ begin
       where level.organization_id = org_id and level.store_id = store_id
         and level.product_id = product_id) <> 7 then
       raise exception 'Shared stock decrement failed.';
+    end if;
+    insert into public.products
+      (id, organization_id, name, price_minor, track_inventory, is_composite)
+      values (composite_id, org_id, 'TSO Composite', 150, true, true);
+    insert into public.product_store_settings (organization_id, store_id, product_id)
+      values (org_id, store_id, composite_id);
+    insert into public.product_components
+      (organization_id, product_id, component_product_id, quantity_per_composite)
+      values (org_id, composite_id, product_id, 2);
+    replay := public.checkout_pos_station_cash_v1(
+      org_id, store_id, register_id, device_id, secret, '1.0.0',
+      shared_session, third_key,
+      jsonb_build_array(jsonb_build_object(
+        'product_id', composite_id, 'variant_id', null, 'quantity', 1)),
+      method_id, 200);
+    if replay ->> 'ok' <> 'true'
+      or (replay ->> 'totalMinor')::bigint <> 150
+      or (select level.quantity from public.inventory_levels level
+        where level.organization_id = org_id and level.store_id = store_id
+          and level.product_id = product_id) <> 5
+      or not exists (select 1 from public.inventory_movements movement
+        where movement.source_id = (replay ->> 'saleId')::uuid
+          and movement.source_type = 'composite_sale'
+          and movement.product_id = product_id
+          and movement.quantity_delta = -2
+          and movement.actor_employee_id is null
+          and movement.operator_session_id = shared_session) then
+      raise exception 'Shared composite stock attribution failed: %', replay;
     end if;
     if public.checkout_pos_station_cash_v1(
       org_id, store_id, register_id, device_id, repeat('f', 64), '1.0.0',

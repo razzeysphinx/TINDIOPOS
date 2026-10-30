@@ -142,6 +142,19 @@ This checkpoint has not passed the live API enablement gate.
   eight-hour session ceiling; SQL still enforces the actual ceiling. A focused
   test accepts bounded skew and rejects a session beyond the tolerance. The
   backend suite passes 811 tests.
+- The rollback-only cash probe now covers made-to-order composite component
+  stock: a shared sale consumed two component units, and its movement retained
+  a null employee plus the shared session. It passed again on the proof branch
+  using a second synthetic ID range, leaving no probe fixtures.
+- A disposable Neon Auth reader linked to a store-assigned employee used a real
+  JWT through the Data API. `get_reports_snapshot` returned two transactions
+  totaling 300 minor units: 200 under the named cashier and 100 under a
+  `SHARED_LOCATION_OPERATOR` row with null employee ID and the store ID. Both
+  receipt details rendered their correct cashier labels. A second active,
+  store-assigned cashier with `sales.create` and `receipts.view`, but without
+  store-wide authority, received 403 for both receipts, including the shared
+  one. `apps/backend/scripts/station-reader-live-proof.mjs` preserves these
+  assertions without storing either JWT or password.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -157,9 +170,10 @@ connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Complete the remaining cash-path proof cases: composite stock and live
-   receipt and report reconciliation under a real Neon Auth JWT. The direct
-   database probe cannot emulate the account JWT used by those readers.
+1. Complete the broader live API gate with station enrollment and validation,
+   cross-scope requests, and a station-scoped receipt read. The cash-route
+   proof uses a synthetic pre-enrolled station and verifies both modes,
+   persisted attribution, account receipt privacy, and report reconciliation.
 2. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every
@@ -167,11 +181,10 @@ connection string; no owner credential should be supplied as a substitute.
    window.
 3. Map each later mutation/RPC to current permissions and persist its actual
    individual or shared session attribution in the same transaction.
-4. Complete the broader live API gate with station enrollment and validation,
-   cross-scope requests, and account-authenticated receipt/report reads. The
-   cash-route proof uses a synthetic pre-enrolled station and verifies both
-   modes and persisted attribution. The station-role password and throwaway
-   grant key used in that proof are not stored in this repository.
+4. Prepare the Android trusted-time and hardware certification evidence before
+   enabling offline unlock after a full reboot. The station-role password,
+   throwaway grant key, and Auth test credentials used in this proof are not
+   stored in this repository.
 
 The online grant code deliberately does not issue an offline credential.
 Offline Android unlock after reboot remains the product decision, gated on the

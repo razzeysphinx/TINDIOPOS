@@ -47,10 +47,19 @@ export function createStationDiscoveryDependencies({
     rpc: async (name, args) => {
       const params = [args.target_organization_id, args.target_device_id,
         args.target_secret, args.target_app_version];
-      const query = name === "get_pos_station_bootstrap_v1"
-        ? "select public.get_pos_station_bootstrap_v1($1::uuid,$2::uuid,$3::text,$4::text) as result"
-        : "select public.list_pos_station_operators_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
-      if (name === "list_pos_station_operators_v1") params.push(args.target_search);
+      let query: string;
+      if (name === "get_pos_station_bootstrap_v1") {
+        query = "select public.get_pos_station_bootstrap_v1($1::uuid,$2::uuid,$3::text,$4::text) as result";
+      } else if (name === "list_pos_station_operators_v1") {
+        query = "select public.list_pos_station_operators_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
+        params.push(args.target_search);
+      } else if (name === "unlock_pos_station_employee_v1") {
+        query = "select public.unlock_pos_station_employee_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text) as result";
+        params.push(args.target_employee_id, args.target_pin);
+      } else {
+        query = "select public.unlock_pos_station_shared_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
+        params.push(args.target_pin);
+      }
       const response = await database.query(query, params);
       return response.rows[0]?.result ?? null;
     },

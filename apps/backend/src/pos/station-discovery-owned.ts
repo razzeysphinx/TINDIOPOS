@@ -9,9 +9,14 @@ import {
 } from "@tindio/contracts/station-operator";
 
 export type StationDiscoveryAction = "bootstrap" | "operators";
+export type StationRpcName =
+  | "get_pos_station_bootstrap_v1"
+  | "list_pos_station_operators_v1"
+  | "unlock_pos_station_employee_v1"
+  | "unlock_pos_station_shared_v1";
 export type StationDiscoveryDependencies = {
   createRequestId: () => string;
-  rpc: (name: "get_pos_station_bootstrap_v1" | "list_pos_station_operators_v1", args: Record<string, unknown>) => Promise<unknown>;
+  rpc: (name: StationRpcName, args: Record<string, unknown>) => Promise<unknown>;
 };
 
 function json(body: unknown, status: number, requestId: string): Response {

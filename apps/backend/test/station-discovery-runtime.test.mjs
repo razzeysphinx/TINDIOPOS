@@ -27,3 +27,23 @@ test("station runtime rejects owner credentials and non-TLS connections", () => 
   assert.throws(() => create("postgresql://neondb_owner:password@ep-example.neon.tech/neondb?sslmode=require"));
   assert.throws(() => create("postgresql://tindio_station_api:password@ep-example.neon.tech/neondb"));
 });
+
+test("unlock RPC keeps PIN in parameters and selects a fixed function", async () => {
+  let seen;
+  const dependencies = createStationDiscoveryDependencies({
+    connectionString: "postgresql://tindio_station_api:password@ep-example-pooler.neon.tech/neondb?sslmode=require",
+    createRequestId: () => "request-id",
+    pool: { query: async (sql, params) => {
+      seen = { sql, params };
+      return { rows: [{ result: { ok: false, reason: "PIN_INVALID" } }] };
+    } },
+  });
+  await dependencies.rpc("unlock_pos_station_employee_v1", {
+    target_organization_id: "org", target_device_id: "device",
+    target_secret: "secret", target_app_version: "app",
+    target_employee_id: "employee", target_pin: "123456",
+  });
+  assert.equal(seen.sql, "select public.unlock_pos_station_employee_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text) as result");
+  assert.deepEqual(seen.params, ["org", "device", "secret", "app", "employee", "123456"]);
+  assert.equal(seen.sql.includes("123456"), false);
+});

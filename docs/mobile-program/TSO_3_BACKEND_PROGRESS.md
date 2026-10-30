@@ -6,8 +6,9 @@ Date: 2026-10-30
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
 truth. This checkpoint adds the first framework-neutral station/operator
 contracts, a signed online operator grant, a pure backend principal resolver,
-and station bootstrap/operator discovery. No route accepts an operator grant
-yet, and no shared transaction is enabled.
+station bootstrap/operator discovery, and online PIN unlock for both modes.
+No mutation route accepts an operator grant yet, and no shared transaction is
+enabled.
 
 ## Implemented
 
@@ -29,13 +30,26 @@ yet, and no shared transaction is enabled.
   operator discovery RPCs. The API uses POST for both so a device secret never
   enters a URL. The functions return bounded policy/operator fields and no PIN
   hash or secret. The station-only `tindio_station_api` database role can
-  execute exactly these two public functions and cannot select protected
+  execute exactly the station functions and cannot select protected
   tables. Its password and pooled TLS URL must be provisioned outside SQL.
 - The owned backend routes use parameterized node-postgres calls under that
   dedicated role. A missing or owner-role connection URL returns 503.
 - The rollback-only SQL probe passed on disposable Neon branch
   `br-twilight-pond-b5h21qy5`, including wrong-secret, cross-organization,
   grant-surface, and fixture-cleanup checks. The branch expires November 1.
+- Migration `0025_tso_online_pin_unlock.sql` adds credential, device, store,
+  and organization lockout counters; a bounded permission-version projection;
+  individual/shared PIN checks; and five-minute session issuance. Incorrect
+  PINs return stable codes so their counters commit. A successful shared PIN
+  safely resets its credential counter. The access-event trigger records
+  success and shared failures; the individual verifier records failures.
+- The two owned unlock routes validate the database session response before
+  signing a short online grant. The grant key must be configured before a PIN
+  call. Wrong actor/scope or malformed session results fail closed.
+- The rollback-only online unlock SQL probe passed on the same branch for both
+  modes, lockout, forbidden shared management capability, failure persistence,
+  audit events, and honest null employee attribution. Its fixture rows are
+  absent after the probe.
 
 The Data API on this branch requires a JWT even when its configured anonymous
 database role is available. A live request without a JWT returned HTTP 400
@@ -45,21 +59,19 @@ connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Add database-owned individual/shared PIN verification, server-controlled
-   session issuance, refresh, lock, and revoke. Failed PIN counters and access
-   events must commit independently of a failed unlock response, without
-   returning or logging secrets.
-2. Produce the permission-version projection from authoritative employee role
-   and shared profile state. Session and policy versions in the resolver are
-   inputs to be fetched by trusted backend code, never from request JSON.
-3. Wire the signed grant and principal resolver into unlock and mutation routes. Station
-   credential validation must precede every protected operation; the current
+1. Add database-owned grant refresh, lock, and revoke with live permission,
+   policy, employee, session, and station checks. The permission-version
+   projection is implemented but still needs fresh verification on each
+   protected request.
+2. Wire the signed grant and principal resolver into protected mutation routes.
+   Station credential validation must precede every protected operation; the current
    account-linked routes remain in their explicit compatibility window.
-4. Map each mutation/RPC to authoritative permissions and preserve the real
+3. Map each mutation/RPC to authoritative permissions and preserve the real
    individual or `SHARED_LOCATION` attribution in the database write itself.
-5. Add unlock route tests, adversarial SQL probes, and an API test that enrolls
+4. Add a live API test that enrolls
    and validates a station, unlocks both modes, rejects cross-scope use, and
-   verifies persisted attribution without UI.
+   verifies persisted attribution without UI. Provision a scoped station-role
+   connection and grant key for that test; owner credentials are forbidden.
 
 The online grant code deliberately does not issue an offline credential.
 Offline Android unlock after reboot remains the product decision, gated on the

@@ -14,6 +14,11 @@ function keyBytes(secret: string): Uint8Array {
   return Uint8Array.from(Buffer.from(secret, "hex"));
 }
 
+export function operatorGrantKeyIsValid(secret: string | undefined): secret is string {
+  return typeof secret === "string" && /^[0-9a-f]{64,}$/i.test(secret)
+    && secret.length % 2 === 0;
+}
+
 function validGrant(value: VerifiedOperatorGrant): boolean {
   return [value.sessionId, value.organizationId, value.storeId, value.registerId,
     value.deviceId, value.policyId].every((id) => UUID.test(id))

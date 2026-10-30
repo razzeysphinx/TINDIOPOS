@@ -103,6 +103,23 @@ export const posOperatorListSuccessSchema = z.object({
   })).max(100),
 });
 
+const posOperatorUnlockDatabaseBaseSchema = z.object({
+  ok: z.literal(true),
+  sessionId: z.uuid(), organizationId: z.uuid(), deviceId: z.uuid(),
+  storeId: z.uuid(), registerId: z.uuid(), displayName: z.string().min(1),
+  policyId: z.uuid(), policyVersion: z.number().int().positive().safe(),
+  permissionVersion: z.number().int().positive().safe(),
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+export const posOperatorUnlockDatabaseSuccessSchema = z.union([
+  posOperatorUnlockDatabaseBaseSchema.extend({
+    kind: z.literal("INDIVIDUAL_OPERATOR"), employeeId: z.uuid(),
+  }),
+  posOperatorUnlockDatabaseBaseSchema.extend({
+    kind: z.literal("SHARED_LOCATION_OPERATOR"), employeeId: z.null(),
+  }),
+]);
+
 export type PosOperatorGrantResponse =
   | { ok: true; grant: string; sessionId: string; expiresAt: string; operator: PosOperatorAttribution; policyVersion: number }
   | { ok: false; reason: PosOperatorErrorCode; requestId: string; retryAfterSeconds?: number };

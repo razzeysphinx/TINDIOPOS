@@ -100,8 +100,7 @@ This checkpoint has not passed the live API enablement gate.
   The replacement function applied on the disposable branch; read-back showed
   the grouping and confirmed that the station role still cannot execute the
   reporting function. Web typecheck and the four reports workspace checks pass.
-  The cash probe creates a shared sale inside a rollback block; live mixed-mode
-  reconciliation under account authentication is still due.
+  A later authenticated live proof reconciled both modes, below.
 - Migration `0030_tso_station_cash_checkout.sql` installs a cash-only station
   transaction. It keeps checkout idempotency, product pricing, stock locking,
   payment settlement, and receipt issuance from the existing ordinary sale
@@ -155,6 +154,19 @@ This checkpoint has not passed the live API enablement gate.
   store-wide authority, received 403 for both receipts, including the shared
   one. `apps/backend/scripts/station-reader-live-proof.mjs` preserves these
   assertions without storing either JWT or password.
+- Migration `0031_tso_station_receipt_read.sql` adds a station-only receipt
+  detail RPC. It revalidates the device and current session, requires
+  `pos.access` and `receipts.view`, and returns only a receipt issued under that
+  exact operator session, store, and register. Its detail body matches the
+  account-linked receipt shape. The HTTP route verifies the signed grant and
+  persisted scope again before returning it. Migration `0032` adds `receiptId`
+  to cash checkout so the app can open the newly issued receipt. Both
+  migrations were applied only to the expiring proof branch.
+- The expanded rollback probe passed for individual and shared receipt reads,
+  receipt ID matching, cross-session denial, wrong station secret, and role
+  grants. The live cash-to-receipt API proof passed in both modes. A current
+  session was denied an older session's receipt; the station role cannot
+  select the receipts table directly. The backend suite passes 815 tests.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -164,16 +176,16 @@ TSO-5/6 must review unresolved local financial work before changing actor.
 
 The Data API on this branch requires a JWT even when its configured anonymous
 database role is available. A live request without a JWT returned HTTP 400
-`missing authentication credentials`. The station routes therefore use a
-dedicated Postgres role. A live route test awaits a scoped station-role
-connection string; no owner credential should be supplied as a substitute.
+`missing authentication credentials`. Station routes use the dedicated
+Postgres role; account report and receipt reads were tested with real Auth
+JWTs. No owner credential was used for a station API request.
 
 ## Remaining before TSO-3 passes
 
-1. Complete the broader live API gate with station enrollment and validation,
-   cross-scope requests, and a station-scoped receipt read. The cash-route
-   proof uses a synthetic pre-enrolled station and verifies both modes,
-   persisted attribution, account receipt privacy, and report reconciliation.
+1. Complete the broader live API gate with station enrollment and validation
+   and cross-scope requests. The current cash-and-receipt proof uses a synthetic
+   pre-enrolled station and verifies both modes, persisted attribution, account
+   receipt privacy, and report reconciliation.
 2. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every

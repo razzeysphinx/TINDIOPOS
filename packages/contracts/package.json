@@ -36,6 +36,10 @@
       "types": "./src/station-checkout.ts",
       "default": "./src/station-checkout.ts"
     },
+    "./station-receipt": {
+      "types": "./src/station-receipt.ts",
+      "default": "./src/station-receipt.ts"
+    },
     "./offline-checkout": {
       "types": "./src/offline-checkout.ts",
       "default": "./src/offline-checkout.ts"

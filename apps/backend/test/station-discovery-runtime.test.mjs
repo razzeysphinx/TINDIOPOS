@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createStationCashCheckoutDependencies, createStationDiscoveryDependencies } from "../dist/src/pos/station-discovery-runtime.js";
+import { createStationCashCheckoutDependencies, createStationDiscoveryDependencies,
+  createStationReceiptDependencies } from "../dist/src/pos/station-discovery-runtime.js";
 
 test("station RPC uses a parameterized query under the dedicated database role", async () => {
   let seen;
@@ -94,4 +95,26 @@ test("station cash runtime sends cart JSON and secrets only as parameters", asyn
   assert.equal(seen.sql.includes("sensitive"), false);
   assert.deepEqual(seen.params, ["org", "store", "register", "device",
     "sensitive", "1.0.0", "session", "key", JSON.stringify(items), "cash", 250]);
+});
+
+test("station receipt runtime binds all scope and secret fields as parameters", async () => {
+  let seen;
+  const dependencies = createStationReceiptDependencies({
+    connectionString: "postgresql://tindio_station_api:password@ep-example-pooler.neon.tech/neondb?sslmode=require",
+    signingKeyHex: "ab".repeat(32), createRequestId: () => "request-id",
+    pool: { query: async (sql, params) => {
+      seen = { sql, params };
+      return { rows: [{ result: { ok: false, reason: "OPERATOR_UNAUTHORIZED" } }] };
+    } },
+  });
+  const result = await dependencies.loadReceipt({
+    target_organization_id: "org", target_device_id: "device",
+    target_secret: "sensitive", target_app_version: "1.0.0",
+    target_session_id: "session", target_receipt_id: "receipt",
+  });
+  assert.deepEqual(result, { ok: false, reason: "OPERATOR_UNAUTHORIZED" });
+  assert.equal(seen.sql,
+    "select public.get_pos_station_receipt_detail_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result");
+  assert.equal(seen.sql.includes("sensitive"), false);
+  assert.deepEqual(seen.params, ["org", "device", "sensitive", "1.0.0", "session", "receipt"]);
 });

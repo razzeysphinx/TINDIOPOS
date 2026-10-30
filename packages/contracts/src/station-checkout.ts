@@ -33,6 +33,7 @@ export type PosStationCashCheckoutRequest = z.infer<typeof posStationCashCheckou
 export const posStationCashCheckoutDatabaseSuccessSchema = z.object({
   ok: z.literal(true),
   saleId: z.uuid(),
+  receiptId: z.uuid(),
   receiptNumber: z.number().int().positive().safe(),
   totalMinor: z.number().int().positive().safe(),
   changeMinor: z.number().int().min(0).safe(),

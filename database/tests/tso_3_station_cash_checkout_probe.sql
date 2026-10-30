@@ -25,6 +25,9 @@ declare
   shared_sale jsonb;
   individual_session uuid;
   shared_session uuid;
+  first_receipt uuid;
+  shared_receipt uuid;
+  receipt_detail jsonb;
   failure_context text;
 begin
   if not has_function_privilege('tindio_station_api',
@@ -35,6 +38,14 @@ begin
       'EXECUTE')
     or has_table_privilege('tindio_station_api', 'public.sales', 'INSERT') then
     raise exception 'Station checkout role boundary is unsafe.';
+  end if;
+  if not has_function_privilege('tindio_station_api',
+    'public.get_pos_station_receipt_detail_v1(uuid,uuid,text,text,uuid,uuid)',
+    'EXECUTE')
+    or has_function_privilege('tindio_anon',
+      'public.get_pos_station_receipt_detail_v1(uuid,uuid,text,text,uuid,uuid)',
+      'EXECUTE') then
+    raise exception 'Station receipt role boundary is unsafe.';
   end if;
   begin
     insert into public.profiles (id, full_name, email)
@@ -118,6 +129,18 @@ begin
           and movement.operator_session_id = individual_session) then
       raise exception 'Individual stock attribution failed.';
     end if;
+    select receipt.id into first_receipt from public.receipts receipt
+      where receipt.sale_id = (first_sale ->> 'saleId')::uuid;
+    if first_sale ->> 'receiptId' <> first_receipt::text then
+      raise exception 'Individual checkout returned the wrong receipt ID.';
+    end if;
+    receipt_detail := public.get_pos_station_receipt_detail_v1(
+      org_id, device_id, secret, '1.0.0', individual_session, first_receipt);
+    if receipt_detail ->> 'ok' <> 'true'
+      or receipt_detail #>> '{detail,sale,cashierName}' <> 'TSO Cashier'
+      or receipt_detail #>> '{detail,receipt,id}' <> first_receipt::text then
+      raise exception 'Individual station receipt read failed: %', receipt_detail;
+    end if;
     begin
       update public.products set price_minor = 300 where id = product_id;
       perform public.checkout_pos_station_cash_v1(
@@ -149,7 +172,7 @@ begin
       (id, organization_id, name, permission_codes,
        created_by_employee_id, updated_by_employee_id)
       values (shared_profile_id, org_id, 'Shared Cash',
-        array['pos.access', 'sales.create', 'payments.accept'],
+        array['pos.access', 'sales.create', 'payments.accept', 'receipts.view'],
         employee_id, employee_id);
     update public.pos_access_policies set
       access_mode = 'SHARED_LOCATION_PIN', shared_permission_profile_id = shared_profile_id,
@@ -227,6 +250,29 @@ begin
       where level.organization_id = org_id and level.store_id = store_id
         and level.product_id = product_id) <> 7 then
       raise exception 'Shared stock decrement failed.';
+    end if;
+    select receipt.id into shared_receipt from public.receipts receipt
+      where receipt.sale_id = (shared_sale ->> 'saleId')::uuid;
+    if shared_sale ->> 'receiptId' <> shared_receipt::text then
+      raise exception 'Shared checkout returned the wrong receipt ID.';
+    end if;
+    receipt_detail := public.get_pos_station_receipt_detail_v1(
+      org_id, device_id, secret, '1.0.0', shared_session, shared_receipt);
+    if receipt_detail ->> 'ok' <> 'true'
+      or receipt_detail #>> '{detail,sale,cashierName}' <> 'Shared location'
+      or receipt_detail #>> '{detail,receipt,id}' <> shared_receipt::text
+      or receipt_detail -> 'employeeId' <> 'null'::jsonb then
+      raise exception 'Shared station receipt read failed: %', receipt_detail;
+    end if;
+    if public.get_pos_station_receipt_detail_v1(
+      org_id, device_id, secret, '1.0.0', shared_session, first_receipt)
+      ->> 'reason' <> 'OPERATOR_UNAUTHORIZED' then
+      raise exception 'Shared session read another operator receipt.';
+    end if;
+    if public.get_pos_station_receipt_detail_v1(
+      org_id, device_id, repeat('f', 64), '1.0.0', shared_session, shared_receipt)
+      ->> 'reason' <> 'STATION_BINDING_INVALID' then
+      raise exception 'Wrong device secret read a station receipt.';
     end if;
     insert into public.products
       (id, organization_id, name, price_minor, track_inventory, is_composite)

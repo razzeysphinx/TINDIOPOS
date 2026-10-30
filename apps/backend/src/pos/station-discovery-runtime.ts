@@ -2,6 +2,7 @@ import pg from "pg";
 
 import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
 import type { StationCashCheckoutDependencies } from "./station-cash-checkout-owned.js";
+import type { StationReceiptDependencies } from "./station-receipt-owned.js";
 
 type QueryPool = Pick<pg.Pool, "query">;
 type Options = {
@@ -91,6 +92,25 @@ export function createStationCashCheckoutDependencies(
           args.target_session_id, args.target_idempotency_key,
           JSON.stringify(args.target_items), args.target_cash_method_id,
           args.target_tendered_minor],
+      );
+      return response.rows[0]?.result ?? null;
+    },
+  };
+}
+
+export function createStationReceiptDependencies(
+  options: Options & { signingKeyHex: string | undefined },
+): StationReceiptDependencies {
+  const url = validatedConnectionString(options.connectionString);
+  const database = options.pool ?? pooledConnection(url);
+  return {
+    ...createStationDiscoveryDependencies(options),
+    signingKeyHex: options.signingKeyHex,
+    loadReceipt: async (args) => {
+      const response = await database.query(
+        "select public.get_pos_station_receipt_detail_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result",
+        [args.target_organization_id, args.target_device_id, args.target_secret,
+          args.target_app_version, args.target_session_id, args.target_receipt_id],
       );
       return response.rows[0]?.result ?? null;
     },

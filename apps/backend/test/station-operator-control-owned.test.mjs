@@ -197,6 +197,7 @@ const cashRequest = (grant, checkout = cashCheckout) => new Request(
 );
 const cashSuccess = (actor) => ({ ok: true,
   saleId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  receiptId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   receiptNumber: 25, totalMinor: 400, changeMinor: 100,
   wasReplayed: false,
   organizationId: actor.organizationId, storeId: actor.storeId,

@@ -98,7 +98,7 @@ export async function handleOwnedStationCashCheckout(
     || sale.changeMinor !== input.checkout.cash.tenderedMinor - sale.totalMinor) {
     return unconfirmed(requestId);
   }
-  return json({ ok: true, saleId: sale.saleId,
+  return json({ ok: true, saleId: sale.saleId, receiptId: sale.receiptId,
     receiptNumber: sale.receiptNumber, totalMinor: sale.totalMinor,
     changeMinor: sale.changeMinor, wasReplayed: sale.wasReplayed,
     operator: { kind: principal.kind, employeeId: principal.employeeId,

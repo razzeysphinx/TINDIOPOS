@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { POST as unlockEmployee } from "../dist/api/pos/v2/station/unlock/employee.js";
 import { POST as unlockShared } from "../dist/api/pos/v2/station/unlock/shared.js";
 import { POST as checkoutCash } from "../dist/api/pos/v2/station/checkout/cash.js";
+import { POST as receiptDetail } from "../dist/api/pos/v2/station/receipts/detail.js";
 
 const fixture = {
   organizationId: "13000000-0000-4000-8000-000000000001",
@@ -60,6 +61,15 @@ assert.equal(first.totalMinor, mode === "individual" ? 200 : 100);
 assert.equal(first.changeMinor, 250 - first.totalMinor);
 assert.equal(first.operator.employeeId, mode === "individual" ? fixture.employeeId : null);
 assert.equal(first.operator.sessionId, unlock.sessionId);
+assert.match(first.receiptId, /^[0-9a-f-]{36}$/);
+const receiptResponse = await receiptDetail(request("/api/pos/v2/station/receipts/detail",
+  { ...base, grant: unlock.grant, receiptId: first.receiptId }));
+const receipt = await receiptResponse.json();
+assert.equal(receiptResponse.status, 200, JSON.stringify(receipt));
+assert.equal(receipt.receipt.id, first.receiptId);
+assert.equal(receipt.sale.id, first.saleId);
+assert.equal(receipt.sale.cashierName,
+  mode === "individual" ? "TSO Cashier" : "Shared location");
 
 const replayResponse = await checkoutCash(request("/api/pos/v2/station/checkout/cash", body));
 const replay = await replayResponse.json();
@@ -74,5 +84,6 @@ assert.equal(wrongSecret.ok, false);
 assert.equal(wrongSecret.reason, "STATION_BINDING_INVALID");
 
 console.log(JSON.stringify({ mode, saleId: first.saleId, sessionId: unlock.sessionId,
+  receiptId: first.receiptId,
   totalMinor: first.totalMinor, changeMinor: first.changeMinor,
   replay: replay.wasReplayed, wrongSecret: wrongSecret.reason }));

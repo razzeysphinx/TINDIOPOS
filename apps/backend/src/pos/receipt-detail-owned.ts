@@ -249,7 +249,7 @@ function isRefund(value: unknown): boolean {
     && value.items.every(isRefundItem);
 }
 
-function isReceiptDetail(value: unknown): value is PosReceiptDetail {
+export function isReceiptDetail(value: unknown): value is PosReceiptDetail {
   if (!isRecord(value) || !isRecord(value.receipt) || !isRecord(value.sale)) {
     return false;
   }

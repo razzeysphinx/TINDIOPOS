@@ -36,7 +36,7 @@ This checkpoint has not passed the live API enablement gate.
 - The owned backend routes use parameterized node-postgres calls under that
   dedicated role. A missing or owner-role connection URL returns 503.
 - The rollback-only SQL probe passed on disposable Neon branch
-  `br-twilight-pond-b5h21qy5`, including wrong-secret, cross-organization,
+  `tso2-canonical-replay-20261030` (`br-twilight-pond-b5h21qy5`), including wrong-secret, cross-organization,
   grant-surface, and fixture-cleanup checks. The branch expires November 1.
 - Migration `0025_tso_online_pin_unlock.sql` adds credential, device, store,
   and organization lockout counters; a bounded permission-version projection;
@@ -171,8 +171,7 @@ This checkpoint has not passed the live API enablement gate.
   same scoped station role: bootstrap and operator discovery returned 200 for
   the pre-enrolled station, while the wrong organization, device ID, and
   device secret each returned 403. This covers the station discovery boundary
-  with real database calls and leaves account-led enrollment as the remaining
-  setup proof.
+  with real database calls.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -186,37 +185,36 @@ database role is available. A live request without a JWT returned HTTP 400
 Postgres role; account report and receipt reads were tested with real Auth
 JWTs. No owner credential was used for a station API request.
 
+The separate `phase-e2-auth-proof` branch (`br-spring-shape-b5qliuku`, expiring
+October 31) passed the account-led setup proof. Its Data API was configured
+with the Supabase test project's public JWKS after user approval. Migration
+`0023` (audit events) and `0024` (station discovery) were applied there; the
+branch has a synthetic organization, store, register, access policy, and
+test-account employee with only `devices.manage`. Three scoped bootstrap RPC
+checks returned HTTP 200 with a valid account context. The owned enrollment
+route returned 200, the newly enrolled station bootstrap returned 200, and
+the same route rejected a wrong station secret with HTTP 403
+`STATION_BINDING_INVALID`. Two proof devices remain on this disposable branch;
+no test credential, JWT, or device secret is stored in the repository. The
+project main branch was untouched.
+
+The first attempt at this proof mistakenly changed the replay branch's Data
+API provider. With user approval, that branch was restored to its original
+Neon Auth provider and settings; its temporary public JWKS function, SQL
+diagnostic, and exact synthetic account records were removed. Verification
+found no proof device there. The replay branch's earlier cash, receipt, and
+discovery evidence remains separate from the account-led enrollment proof.
+
 ## Remaining before TSO-3 passes
 
-1. Complete the broader live API gate with account-led station enrollment and
-   validation. The current cash-and-receipt proof uses a synthetic pre-enrolled
-   station and verifies both modes, cross-scope rejection, persisted
-   attribution, account receipt privacy, and report reconciliation. Existing
-   owned-route tests cover enrollment authorization and response mapping.
-   The user authorized sending the workspace's Supabase test-account bearer
-   to the disposable `phase-e2-auth-proof` Neon branch. The test token is
-   RS256-signed and its key ID is present in Supabase's public JWKS. The user
-   also authorized replacing that branch's Neon Data API provider with the
-   Supabase JWKS. The replacement used the previous Data API settings and did
-   not request default grants; the project main branch was not changed. A
-   synthetic profile, identity link, employee, store assignment, and
-   `devices.manage`-only role
-   were added to the proof branch for this account. One bootstrap RPC
-   returned HTTP 200 after the provider switch; subsequent requests returned
-   HTTP 400 `jwk not found`, including the owned enrollment route's bootstrap
-   lookup, so no live device enrollment was confirmed. Supabase's public JWKS
-   currently contains both ES256 and RS256 keys. The cause of Neon's
-   intermittent key lookup remains unverified. Complete this live gate only
-   after the Data API consistently validates the Supabase JWT and the owned
-   enrollment plus station bootstrap and wrong-secret checks pass.
-2. Wire the signed grant and principal resolver into each remaining protected
+1. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every
    protected operation; account-linked routes remain in their compatibility
    window.
-3. Map each later mutation/RPC to current permissions and persist its actual
+2. Map each later mutation/RPC to current permissions and persist its actual
    individual or shared session attribution in the same transaction.
-4. Prepare the Android trusted-time and hardware certification evidence before
+3. Prepare the Android trusted-time and hardware certification evidence before
    enabling offline unlock after a full reboot. The station-role password,
    throwaway grant key, and Auth test credentials used in this proof are not
    stored in this repository.

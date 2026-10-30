@@ -80,9 +80,11 @@ export async function handleOwnedStationUnlock(
     const nowMs = dependencies.nowMs?.() ?? Date.now();
     const expiresAtMs = Date.parse(session.expiresAt);
     const sessionExpiresAtMs = Date.parse(session.sessionExpiresAt);
+    // Neon and the API host can differ by a few seconds. SQL owns the actual
+    // eight-hour limit; this response check allows one minute of clock skew.
     if (!Number.isSafeInteger(expiresAtMs) || !Number.isSafeInteger(sessionExpiresAtMs)
       || sessionExpiresAtMs <= expiresAtMs
-      || sessionExpiresAtMs - nowMs > 8 * 60 * 60_000) {
+      || sessionExpiresAtMs - nowMs > 8 * 60 * 60_000 + 60_000) {
       return failure("SERVICE_UNAVAILABLE", 503, requestId);
     }
     const grant = await issueOperatorGrant({

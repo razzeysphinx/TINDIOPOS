@@ -126,6 +126,22 @@ This checkpoint has not passed the live API enablement gate.
   cash. The legacy sale attribution and online unlock probes also passed after
   `0030`. The probe left zero organization, sale, checkout-request, and stock
   movement fixtures.
+- The dedicated `tindio_station_api` role received a random password on the
+  expiring proof branch only. A scoped pooled TLS connection successfully ran
+  the owned unlock and cash checkout routes in both modes. The repeatable
+  `apps/backend/scripts/station-cash-live-proof.mjs` verifies sale, replay,
+  and wrong-secret rejection. Read-back of the two committed synthetic sales
+  confirmed real employee attribution for the individual sale, null employee
+  attribution for the shared sale, the same human shift custodian, matching
+  payment/receipt/stock sessions, and stock decreasing from 10 to 7. The
+  station role can execute the public checkout RPC but cannot select or insert
+  directly into `sales`, and cannot access the private schema. These synthetic
+  fixtures remain on the disposable branch until it expires.
+- The live proof exposed several seconds of database-to-API clock skew. The
+  HTTP unlock response now tolerates one minute when checking the database's
+  eight-hour session ceiling; SQL still enforces the actual ceiling. A focused
+  test accepts bounded skew and rejects a session beyond the tolerance. The
+  backend suite passes 811 tests.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -151,11 +167,11 @@ connection string; no owner credential should be supplied as a substitute.
    window.
 3. Map each later mutation/RPC to current permissions and persist its actual
    individual or shared session attribution in the same transaction.
-4. Run a live API test that enrolls
-   and validates a station, unlocks both modes, rejects cross-scope use, and
-   verifies persisted attribution without UI. A scoped station-role connection
-   and grant key are required; the role currently has no password. Do not use
-   an owner credential as a substitute.
+4. Complete the broader live API gate with station enrollment and validation,
+   cross-scope requests, and account-authenticated receipt/report reads. The
+   cash-route proof uses a synthetic pre-enrolled station and verifies both
+   modes and persisted attribution. The station-role password and throwaway
+   grant key used in that proof are not stored in this repository.
 
 The online grant code deliberately does not issue an offline credential.
 Offline Android unlock after reboot remains the product decision, gated on the

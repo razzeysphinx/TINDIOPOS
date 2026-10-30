@@ -89,3 +89,18 @@ test("invalid key, wrong actor, and malformed session fail closed", async () => 
   assert.equal(invalid.status, 400);
   assert.equal(calls, 0);
 });
+
+test("unlock tolerates bounded database clock skew but rejects an extended session", async () => {
+  const skewed = { ...session,
+    expiresAt: new Date(nowMs + 5 * 60_000 + 30_000).toISOString(),
+    sessionExpiresAt: new Date(nowMs + 8 * 60 * 60_000 + 30_000).toISOString(),
+  };
+  const accepted = await handleOwnedStationUnlock(request(), "employee",
+    deps(async () => skewed));
+  assert.equal(accepted.status, 200);
+  const overlong = await handleOwnedStationUnlock(request(), "employee",
+    deps(async () => ({ ...skewed,
+      sessionExpiresAt: new Date(nowMs + 8 * 60 * 60_000 + 61_000).toISOString(),
+    })));
+  assert.equal(overlong.status, 503);
+});

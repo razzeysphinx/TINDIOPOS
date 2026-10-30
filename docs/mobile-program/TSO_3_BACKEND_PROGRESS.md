@@ -6,7 +6,8 @@ Date: 2026-10-30
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
 truth. This checkpoint adds the first framework-neutral station/operator
 contracts, a signed online operator grant, a pure backend principal resolver,
-station bootstrap/operator discovery, and online PIN unlock for both modes.
+station bootstrap/operator discovery, online PIN unlock for both modes, and
+refresh/lock/revoke of station sessions.
 No mutation route accepts an operator grant yet, and no shared transaction is
 enabled.
 
@@ -39,7 +40,8 @@ enabled.
   grant-surface, and fixture-cleanup checks. The branch expires November 1.
 - Migration `0025_tso_online_pin_unlock.sql` adds credential, device, store,
   and organization lockout counters; a bounded permission-version projection;
-  individual/shared PIN checks; and five-minute session issuance. Incorrect
+  individual/shared PIN checks; an eight-hour maximum session; and a separate
+  five-minute grant expiry. The access policy auto-locks idle sessions. Incorrect
   PINs return stable codes so their counters commit. A successful shared PIN
   safely resets its credential counter. The access-event trigger records
   success and shared failures; the individual verifier records failures.
@@ -50,6 +52,20 @@ enabled.
   modes, lockout, forbidden shared management capability, failure persistence,
   audit events, and honest null employee attribution. Its fixture rows are
   absent after the probe.
+- Migration `0026_tso_operator_session_lifecycle.sql` validates fresh station,
+  session, policy, employee assignment, permissions, and inactivity before a
+  refresh. It atomically advances activity or locks an idle session. Its
+  station-bound end RPC locks or revokes a session and retains history. Backend
+  refresh requires a valid signed grant, reruns the principal resolver, and
+  signs only a new five-minute grant within the original session ceiling.
+  Lock/revoke require both the grant and station credential. The SQL probe
+  covers permission changes, idle auto-lock, explicit lock, and revoke.
+
+The repository is preproduction. The unapplied canonical `0024`/`0025`
+migration files were corrected here to distinguish session and grant expiry;
+the disposable proof branch's function definitions were replaced to match.
+The local client must call refresh only during active foreground use, and
+TSO-5/6 must review unresolved local financial work before changing actor.
 
 The Data API on this branch requires a JWT even when its configured anonymous
 database role is available. A live request without a JWT returned HTTP 400
@@ -59,16 +75,12 @@ connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Add database-owned grant refresh, lock, and revoke with live permission,
-   policy, employee, session, and station checks. The permission-version
-   projection is implemented but still needs fresh verification on each
-   protected request.
-2. Wire the signed grant and principal resolver into protected mutation routes.
+1. Wire the signed grant and principal resolver into protected mutation routes.
    Station credential validation must precede every protected operation; the current
    account-linked routes remain in their explicit compatibility window.
-3. Map each mutation/RPC to authoritative permissions and preserve the real
+2. Map each mutation/RPC to authoritative permissions and preserve the real
    individual or `SHARED_LOCATION` attribution in the database write itself.
-4. Add a live API test that enrolls
+3. Add a live API test that enrolls
    and validates a station, unlocks both modes, rejects cross-scope use, and
    verifies persisted attribution without UI. Provision a scoped station-role
    connection and grant key for that test; owner credentials are forbidden.

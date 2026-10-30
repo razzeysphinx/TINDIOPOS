@@ -15,6 +15,7 @@ declare
   secret text := repeat('c', 64);
   answer jsonb;
   issued_session uuid;
+  stale_session uuid;
   failure_index integer;
 begin
   if not has_function_privilege('tindio_station_api',
@@ -74,7 +75,9 @@ begin
         where credential.employee_id = employee_id) <> 0
       or not exists (select 1 from public.pos_operator_sessions session
         where session.id = issued_session and session.employee_id = employee_id
-          and session.store_id = store_id and session.device_id = device_id) then
+          and session.store_id = store_id and session.device_id = device_id
+          and session.expires_at = (answer ->> 'sessionExpiresAt')::timestamptz
+          and session.expires_at > (answer ->> 'expiresAt')::timestamptz) then
       raise exception 'Individual unlock attribution failed: %', answer;
     end if;
 
@@ -83,8 +86,34 @@ begin
     if answer ->> 'reason' <> 'OPERATOR_LOCKED' then
       raise exception 'Second active operator was accepted: %', answer;
     end if;
-    update public.pos_operator_sessions set locked_at = now()
-      where id = issued_session;
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'ok' <> 'true'
+      or answer #>> '{session,employeeId}' <> employee_id::text
+      or answer #>> '{station,storeId}' <> store_id::text then
+      raise exception 'Individual session state failed: %', answer;
+    end if;
+    insert into public.role_permissions (organization_id, role_id, permission_code)
+      values (org_id, role_id, 'sales.create');
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'reason' <> 'PERMISSION_CHANGED' then
+      raise exception 'Individual role change did not invalidate grant: %', answer;
+    end if;
+    delete from public.role_permissions role_permission
+      where role_permission.organization_id = org_id
+        and role_permission.role_id = role_id
+        and role_permission.permission_code = 'sales.create';
+    answer := public.end_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session, 'LOCK');
+    if answer ->> 'state' <> 'LOCKED' then
+      raise exception 'Individual lock failed: %', answer;
+    end if;
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'reason' <> 'GRANT_REVOKED' then
+      raise exception 'Locked grant stayed active: %', answer;
+    end if;
 
     insert into public.pos_shared_permission_profiles
       (id, organization_id, name, permission_codes,
@@ -118,11 +147,28 @@ begin
         where credential.organization_id = org_id and credential.store_id = store_id) <> 0
       or not exists (select 1 from public.pos_operator_sessions session
         where session.id = issued_session and session.employee_id is null
-          and session.operator_kind = 'SHARED_LOCATION_OPERATOR') then
+          and session.operator_kind = 'SHARED_LOCATION_OPERATOR'
+          and session.expires_at > (answer ->> 'expiresAt')::timestamptz) then
       raise exception 'Shared unlock attribution/reset failed: %', answer;
     end if;
-    update public.pos_operator_sessions set locked_at = now()
-      where id = issued_session;
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'ok' <> 'true'
+      or answer #>> '{session,kind}' <> 'SHARED_LOCATION_OPERATOR'
+      or answer #> '{session,employeeId}' <> 'null'::jsonb then
+      raise exception 'Shared session state failed: %', answer;
+    end if;
+    answer := public.end_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session,
+      'REVOKE', 'MANUAL_REVOKE');
+    if answer ->> 'state' <> 'REVOKED' then
+      raise exception 'Shared revoke failed: %', answer;
+    end if;
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'reason' <> 'GRANT_REVOKED' then
+      raise exception 'Revoked grant stayed active: %', answer;
+    end if;
 
     update public.pos_shared_permission_profiles
       set permission_codes = array['pos.access', 'devices.manage'],
@@ -137,6 +183,47 @@ begin
       set permission_codes = array['pos.access', 'sales.create'],
         version = 3, updated_at = now()
       where id = shared_profile_id;
+
+    insert into public.pos_operator_sessions
+      (organization_id, device_id, store_id, register_id,
+       operator_kind, employee_id, access_policy_id,
+       access_policy_version, permission_version, verification_method,
+       opened_at, last_seen_at, expires_at)
+    values (org_id, device_id, store_id, register_id,
+      'SHARED_LOCATION_OPERATOR', null, policy_id, 2,
+      private.pos_shared_permission_version(org_id, store_id, shared_profile_id),
+      'ONLINE_PIN', now() - interval '10 minutes',
+      now() - interval '10 minutes', now() + interval '8 hours')
+    returning id into issued_session;
+    answer := public.validate_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session);
+    if answer ->> 'reason' <> 'OPERATOR_LOCKED'
+      or not exists (select 1 from public.pos_operator_sessions session
+        where session.id = issued_session and session.locked_at is not null) then
+      raise exception 'Inactive session was not locked: %', answer;
+    end if;
+
+    insert into public.pos_operator_sessions
+      (organization_id, device_id, store_id, register_id,
+       operator_kind, employee_id, access_policy_id,
+       access_policy_version, permission_version, verification_method,
+       opened_at, last_seen_at, expires_at)
+    values (org_id, device_id, store_id, register_id,
+      'SHARED_LOCATION_OPERATOR', null, policy_id, 2,
+      private.pos_shared_permission_version(org_id, store_id, shared_profile_id),
+      'ONLINE_PIN', now() - interval '10 minutes',
+      now() - interval '10 minutes', now() + interval '8 hours')
+    returning id into stale_session;
+    answer := public.unlock_pos_station_shared_v1(
+      org_id, device_id, secret, '1.0.0', '654321');
+    issued_session := (answer ->> 'sessionId')::uuid;
+    if answer ->> 'ok' <> 'true'
+      or not exists (select 1 from public.pos_operator_sessions session
+        where session.id = stale_session and session.locked_at is not null) then
+      raise exception 'New unlock did not retire stale session: %', answer;
+    end if;
+    perform public.end_pos_operator_session_v1(
+      org_id, device_id, secret, '1.0.0', issued_session, 'LOCK');
 
     for failure_index in 1..5 loop
       answer := public.unlock_pos_station_shared_v1(
@@ -155,7 +242,7 @@ begin
       raise exception 'Wrong station secret reached PIN verifier: %', answer;
     end if;
     if (select count(*) from private.pos_access_events event
-        where event.organization_id = org_id and event.event_code = 'OPERATOR_UNLOCKED') <> 2
+        where event.organization_id = org_id and event.event_code = 'OPERATOR_UNLOCKED') <> 5
       or not exists (select 1 from private.pos_access_events event
         where event.organization_id = org_id and event.device_id = device_id
           and event.event_code = 'EMPLOYEE_PIN_FAILED')

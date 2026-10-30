@@ -80,6 +80,7 @@ begin
     and session.register_id = station.register_id
     and session.locked_at is null and session.revoked_at is null
     and session.expires_at > now()
+    and session.last_seen_at > now() - make_interval(secs => access_policy.auto_lock_seconds)
     and session.access_policy_id = access_policy.id
     and session.access_policy_version = access_policy.policy_version
   order by session.opened_at desc, session.id desc

@@ -56,9 +56,17 @@ export function createStationDiscoveryDependencies({
       } else if (name === "unlock_pos_station_employee_v1") {
         query = "select public.unlock_pos_station_employee_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text) as result";
         params.push(args.target_employee_id, args.target_pin);
-      } else {
+      } else if (name === "unlock_pos_station_shared_v1") {
         query = "select public.unlock_pos_station_shared_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
         params.push(args.target_pin);
+      } else if (name === "validate_pos_operator_session_v1") {
+        query = "select public.validate_pos_operator_session_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid) as result";
+        params.push(args.target_session_id);
+      } else if (name === "end_pos_operator_session_v1") {
+        query = "select public.end_pos_operator_session_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::text) as result";
+        params.push(args.target_session_id, args.target_action, args.target_reason);
+      } else {
+        throw new Error("Unknown station RPC");
       }
       const response = await database.query(query, params);
       return response.rows[0]?.result ?? null;

@@ -13,7 +13,9 @@ export type StationRpcName =
   | "get_pos_station_bootstrap_v1"
   | "list_pos_station_operators_v1"
   | "unlock_pos_station_employee_v1"
-  | "unlock_pos_station_shared_v1";
+  | "unlock_pos_station_shared_v1"
+  | "validate_pos_operator_session_v1"
+  | "end_pos_operator_session_v1";
 export type StationDiscoveryDependencies = {
   createRequestId: () => string;
   rpc: (name: StationRpcName, args: Record<string, unknown>) => Promise<unknown>;

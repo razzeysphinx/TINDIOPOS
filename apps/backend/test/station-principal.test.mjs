@@ -23,7 +23,9 @@ function fixture(shared = false) {
     grant,
     station: { organizationId: org, storeId: store, registerId: register, deviceId: device, active: true },
     session: {
-      ...grant, lockedAtMs: null, revokedAtMs: null,
+      ...grant, expiresAtMs: 100_000 + 8 * 60 * 60_000,
+      lastSeenAtMs: 100_000, verificationMethod: "ONLINE_PIN",
+      lockedAtMs: null, revokedAtMs: null,
       employeeActive: shared ? null : true,
       employeeAssignedToStore: shared ? null : true,
       permissions: shared
@@ -33,7 +35,7 @@ function fixture(shared = false) {
     policy: {
       id: policyId, organizationId: org, storeId: store,
       mode: shared ? "SHARED_LOCATION_PIN" : "INDIVIDUAL_OPERATOR_PIN",
-      version: 2, permissionVersion: 3,
+      version: 2, permissionVersion: 3, autoLockSeconds: 300,
     },
     nowMs: 100_000,
     requiredPermission: "sales.create",
@@ -78,6 +80,7 @@ test("lock, revoke, expiry, policy and permission changes invalidate grants", ()
     [(input) => { input.policy.permissionVersion = 4; }, "PERMISSION_CHANGED"],
     [(input) => { input.session.employeeAssignedToStore = false; }, "OPERATOR_UNAUTHORIZED"],
     [(input) => { input.station.active = false; }, "STATION_REVOKED"],
+    [(input) => { input.session.lastSeenAtMs = input.nowMs - 300_000; }, "OPERATOR_LOCKED"],
   ];
   for (const [mutate, reason] of cases) {
     const input = fixture();

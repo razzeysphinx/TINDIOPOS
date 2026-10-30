@@ -195,6 +195,7 @@ declare
   permission_version bigint;
   issued_session_id uuid;
   expiry timestamptz;
+  session_expiry timestamptz;
   store_id uuid;
   register_id uuid;
 begin
@@ -214,6 +215,16 @@ begin
   if access_policy.id is null then
     return jsonb_build_object('ok', false, 'reason', 'POLICY_CHANGED');
   end if;
+  update public.pos_operator_sessions session
+  set locked_at = now()
+  where session.organization_id = target_organization_id
+    and session.device_id = target_device_id
+    and session.locked_at is null and session.revoked_at is null
+    and session.expires_at > now()
+    and (session.last_seen_at <= now()
+      - make_interval(secs => access_policy.auto_lock_seconds)
+      or session.access_policy_id <> access_policy.id
+      or session.access_policy_version <> access_policy.policy_version);
   if exists (
     select 1 from public.pos_operator_sessions session
     where session.organization_id = target_organization_id
@@ -286,13 +297,14 @@ begin
   permission_version := private.pos_employee_permission_version(
     target_organization_id, target_employee_id);
   expiry := date_trunc('second', clock_timestamp() + interval '5 minutes');
+  session_expiry := date_trunc('second', clock_timestamp() + interval '8 hours');
   insert into public.pos_operator_sessions
     (organization_id, device_id, store_id, register_id,
      operator_kind, employee_id, access_policy_id, access_policy_version,
      permission_version, verification_method, expires_at)
   values (target_organization_id, target_device_id, store_id, register_id,
     'INDIVIDUAL_OPERATOR', target_employee_id, access_policy.id,
-    access_policy.policy_version, permission_version, 'ONLINE_PIN', expiry)
+    access_policy.policy_version, permission_version, 'ONLINE_PIN', session_expiry)
   returning id into issued_session_id;
   select coalesce(nullif(profile.full_name, ''), profile.email, actor.employee_number)
     into display_name from public.profiles profile where profile.id = actor.profile_id;
@@ -302,7 +314,8 @@ begin
     'kind', 'INDIVIDUAL_OPERATOR', 'employeeId', target_employee_id,
     'displayName', display_name, 'policyId', access_policy.id,
     'policyVersion', access_policy.policy_version,
-    'permissionVersion', permission_version, 'expiresAt', expiry);
+    'permissionVersion', permission_version, 'expiresAt', expiry,
+    'sessionExpiresAt', session_expiry);
 end;
 $$;
 
@@ -322,6 +335,7 @@ declare
   permission_version bigint;
   issued_session_id uuid;
   expiry timestamptz;
+  session_expiry timestamptz;
   store_id uuid;
   register_id uuid;
 begin
@@ -341,6 +355,16 @@ begin
   if access_policy.id is null then
     return jsonb_build_object('ok', false, 'reason', 'POLICY_CHANGED');
   end if;
+  update public.pos_operator_sessions session
+  set locked_at = now()
+  where session.organization_id = target_organization_id
+    and session.device_id = target_device_id
+    and session.locked_at is null and session.revoked_at is null
+    and session.expires_at > now()
+    and (session.last_seen_at <= now()
+      - make_interval(secs => access_policy.auto_lock_seconds)
+      or session.access_policy_id <> access_policy.id
+      or session.access_policy_version <> access_policy.policy_version);
   if exists (
     select 1 from public.pos_operator_sessions session
     where session.organization_id = target_organization_id
@@ -402,13 +426,14 @@ begin
   permission_version := private.pos_shared_permission_version(
     target_organization_id, store_id, shared_profile.id);
   expiry := date_trunc('second', clock_timestamp() + interval '5 minutes');
+  session_expiry := date_trunc('second', clock_timestamp() + interval '8 hours');
   insert into public.pos_operator_sessions
     (organization_id, device_id, store_id, register_id,
      operator_kind, employee_id, access_policy_id, access_policy_version,
      permission_version, verification_method, expires_at)
   values (target_organization_id, target_device_id, store_id, register_id,
     'SHARED_LOCATION_OPERATOR', null, access_policy.id,
-    access_policy.policy_version, permission_version, 'ONLINE_PIN', expiry)
+    access_policy.policy_version, permission_version, 'ONLINE_PIN', session_expiry)
   returning id into issued_session_id;
   return jsonb_build_object('ok', true, 'sessionId', issued_session_id,
     'organizationId', target_organization_id, 'deviceId', target_device_id,
@@ -416,7 +441,8 @@ begin
     'kind', 'SHARED_LOCATION_OPERATOR', 'employeeId', null,
     'displayName', 'Shared location', 'policyId', access_policy.id,
     'policyVersion', access_policy.policy_version,
-    'permissionVersion', permission_version, 'expiresAt', expiry);
+    'permissionVersion', permission_version, 'expiresAt', expiry,
+    'sessionExpiresAt', session_expiry);
 end;
 $$;
 

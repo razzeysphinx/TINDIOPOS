@@ -79,6 +79,12 @@ export async function handleOwnedStationUnlock(
     }
     const nowMs = dependencies.nowMs?.() ?? Date.now();
     const expiresAtMs = Date.parse(session.expiresAt);
+    const sessionExpiresAtMs = Date.parse(session.sessionExpiresAt);
+    if (!Number.isSafeInteger(expiresAtMs) || !Number.isSafeInteger(sessionExpiresAtMs)
+      || sessionExpiresAtMs <= expiresAtMs
+      || sessionExpiresAtMs - nowMs > 8 * 60 * 60_000) {
+      return failure("SERVICE_UNAVAILABLE", 503, requestId);
+    }
     const grant = await issueOperatorGrant({
       sessionId: session.sessionId, organizationId: session.organizationId,
       storeId: session.storeId, registerId: session.registerId,

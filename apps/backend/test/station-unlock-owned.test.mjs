@@ -23,6 +23,7 @@ const session = {
   registerId: register, kind: "INDIVIDUAL_OPERATOR", employeeId,
   displayName: "Alice", policyId, policyVersion: 2,
   permissionVersion: 3, expiresAt: new Date(nowMs + 5 * 60_000).toISOString(),
+  sessionExpiresAt: new Date(nowMs + 8 * 60 * 60_000).toISOString(),
 };
 const request = (body = input) => new Request("https://backend.test/api/pos/v2/station/unlock/employee", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),

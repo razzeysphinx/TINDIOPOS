@@ -41,9 +41,8 @@ export const posSharedUnlockRequestSchema = posStationRequestSchema.extend({
 export const posOperatorGrantRequestSchema = posStationRequestSchema.extend({
   grant: z.string().min(1).max(8192),
 });
-export const posOperatorRevokeRequestSchema = posStationRequestSchema.extend({
-  sessionId: z.uuid(),
-  reason: z.string().trim().min(2).max(100),
+export const posOperatorRevokeRequestSchema = posOperatorGrantRequestSchema.extend({
+  reason: z.enum(["MANUAL_REVOKE", "DEVICE_SECURITY", "ACCOUNT_SECURITY"]),
 });
 
 export const posAccessModeSchema = z.enum(["INDIVIDUAL_OPERATOR_PIN", "SHARED_LOCATION_PIN"]);
@@ -110,6 +109,7 @@ const posOperatorUnlockDatabaseBaseSchema = z.object({
   policyId: z.uuid(), policyVersion: z.number().int().positive().safe(),
   permissionVersion: z.number().int().positive().safe(),
   expiresAt: z.iso.datetime({ offset: true }),
+  sessionExpiresAt: z.iso.datetime({ offset: true }),
 });
 export const posOperatorUnlockDatabaseSuccessSchema = z.union([
   posOperatorUnlockDatabaseBaseSchema.extend({
@@ -119,6 +119,39 @@ export const posOperatorUnlockDatabaseSuccessSchema = z.union([
     kind: z.literal("SHARED_LOCATION_OPERATOR"), employeeId: z.null(),
   }),
 ]);
+
+export const posOperatorStateDatabaseSuccessSchema = z.object({
+  ok: z.literal(true),
+  station: z.object({
+    organizationId: z.uuid(), storeId: z.uuid(), registerId: z.uuid(),
+    deviceId: z.uuid(), active: z.literal(true),
+  }),
+  session: z.object({
+    sessionId: z.uuid(), organizationId: z.uuid(), storeId: z.uuid(),
+    registerId: z.uuid(), deviceId: z.uuid(), kind: posOperatorKindSchema,
+    employeeId: z.uuid().nullable(), policyId: z.uuid(),
+    policyVersion: z.number().int().positive().safe(),
+    permissionVersion: z.number().int().positive().safe(),
+    expiresAt: z.iso.datetime({ offset: true }),
+    lastSeenAt: z.iso.datetime({ offset: true }),
+    lockedAt: z.iso.datetime({ offset: true }).nullable(),
+    revokedAt: z.iso.datetime({ offset: true }).nullable(),
+    verificationMethod: z.enum(["ONLINE_PIN", "OFFLINE_PIN"]),
+    employeeActive: z.boolean().nullable(),
+    employeeAssignedToStore: z.boolean().nullable(),
+    permissions: z.array(z.string().min(1)).max(128),
+    displayName: z.string().min(1),
+  }),
+  policy: z.object({
+    id: z.uuid(), organizationId: z.uuid(), storeId: z.uuid().nullable(),
+    mode: posAccessModeSchema, version: z.number().int().positive().safe(),
+    permissionVersion: z.number().int().positive().safe(),
+    autoLockSeconds: z.number().int().min(60).max(900),
+  }),
+});
+export const posOperatorEndDatabaseSuccessSchema = z.object({
+  ok: z.literal(true), sessionId: z.uuid(), state: z.enum(["LOCKED", "REVOKED"]),
+});
 
 export type PosOperatorGrantResponse =
   | { ok: true; grant: string; sessionId: string; expiresAt: string; operator: PosOperatorAttribution; policyVersion: number }

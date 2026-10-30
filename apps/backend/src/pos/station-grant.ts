@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, errors, jwtVerify } from "jose";
 
 import type { VerifiedOperatorGrant } from "./station-principal.js";
 
@@ -78,4 +78,19 @@ export async function verifyOperatorGrant(token: string, signingKeyHex: string, 
     };
     return validGrant(grant) ? grant : null;
   } catch { return null; }
+}
+
+export async function operatorGrantFailureReason(
+  token: string, signingKeyHex: string, nowMs = Date.now(),
+): Promise<"GRANT_EXPIRED" | "GRANT_INVALID"> {
+  if (!token || token.length > 8192 || !operatorGrantKeyIsValid(signingKeyHex)) return "GRANT_INVALID";
+  try {
+    await jwtVerify(token, keyBytes(signingKeyHex), {
+      issuer: ISSUER, audience: AUDIENCE, algorithms: ["HS256"],
+      clockTolerance: 0, currentDate: new Date(nowMs),
+    });
+    return "GRANT_INVALID";
+  } catch (error) {
+    return error instanceof errors.JWTExpired ? "GRANT_EXPIRED" : "GRANT_INVALID";
+  }
 }

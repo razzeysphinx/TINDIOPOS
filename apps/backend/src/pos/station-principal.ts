@@ -41,8 +41,10 @@ export type AuthoritativeOperator = {
   policyVersion: number;
   permissionVersion: number;
   expiresAtMs: number;
+  lastSeenAtMs: number;
   lockedAtMs: number | null;
   revokedAtMs: number | null;
+  verificationMethod: "ONLINE_PIN" | "OFFLINE_PIN";
   employeeActive: boolean | null;
   employeeAssignedToStore: boolean | null;
   permissions: readonly string[];
@@ -54,6 +56,7 @@ export type AuthoritativePolicy = {
   mode: "INDIVIDUAL_OPERATOR_PIN" | "SHARED_LOCATION_PIN";
   version: number;
   permissionVersion: number;
+  autoLockSeconds: number;
 };
 export type PrincipalResolutionInput = {
   grant: VerifiedOperatorGrant;
@@ -86,16 +89,19 @@ export function resolveOperatorPrincipal(input: PrincipalResolutionInput): Princ
     || session.storeId !== grant.storeId || session.registerId !== grant.registerId
     || session.deviceId !== grant.deviceId || session.kind !== grant.kind
     || session.employeeId !== grant.employeeId || session.policyId !== grant.policyId
-    || session.expiresAtMs !== grant.expiresAtMs || session.expiresAtMs <= nowMs
+    || session.expiresAtMs < grant.expiresAtMs || session.expiresAtMs <= nowMs
   ) return denied("GRANT_INVALID");
   if (session.revokedAtMs !== null || session.lockedAtMs !== null) return denied("GRANT_REVOKED");
+  if (session.verificationMethod !== "ONLINE_PIN" || grant.onlineOnly !== true) return denied("OFFLINE_UNLOCK_UNAVAILABLE");
   if (
     policy.organizationId !== grant.organizationId || policy.id !== grant.policyId
     || (policy.storeId !== null && policy.storeId !== grant.storeId)
     || policy.version !== grant.policyVersion || session.policyVersion !== grant.policyVersion
   ) return denied("POLICY_CHANGED");
   if (policy.permissionVersion !== grant.permissionVersion || session.permissionVersion !== grant.permissionVersion) return denied("PERMISSION_CHANGED");
-  if (grant.onlineOnly !== true) return denied("OFFLINE_UNLOCK_UNAVAILABLE");
+  if (!Number.isSafeInteger(policy.autoLockSeconds) || policy.autoLockSeconds < 60
+    || !Number.isFinite(session.lastSeenAtMs) || session.lastSeenAtMs > nowMs + 5_000
+    || nowMs - session.lastSeenAtMs >= policy.autoLockSeconds * 1000) return denied("OPERATOR_LOCKED");
   if (shift && (shift.organizationId !== grant.organizationId || shift.storeId !== grant.storeId || shift.registerId !== grant.registerId)) return denied("SHIFT_CONFLICT");
   if (shift && !shift.open) return denied("SHIFT_CLOSED");
   if (grant.kind === "INDIVIDUAL_OPERATOR") {

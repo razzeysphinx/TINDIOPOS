@@ -167,6 +167,12 @@ This checkpoint has not passed the live API enablement gate.
   grants. The live cash-to-receipt API proof passed in both modes. A current
   session was denied an older session's receipt; the station role cannot
   select the receipts table directly. The backend suite passes 815 tests.
+- `apps/backend/scripts/station-discovery-live-proof.mjs` passed against the
+  same scoped station role: bootstrap and operator discovery returned 200 for
+  the pre-enrolled station, while the wrong organization, device ID, and
+  device secret each returned 403. This covers the station discovery boundary
+  with real database calls and leaves account-led enrollment as the remaining
+  setup proof.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -182,10 +188,10 @@ JWTs. No owner credential was used for a station API request.
 
 ## Remaining before TSO-3 passes
 
-1. Complete the broader live API gate with station enrollment and validation
-   and cross-scope requests. The current cash-and-receipt proof uses a synthetic
-   pre-enrolled station and verifies both modes, persisted attribution, account
-   receipt privacy, and report reconciliation.
+1. Complete the broader live API gate with account-led station enrollment and
+   validation. The current cash-and-receipt proof uses a synthetic pre-enrolled
+   station and verifies both modes, cross-scope rejection, persisted
+   attribution, account receipt privacy, and report reconciliation.
 2. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every

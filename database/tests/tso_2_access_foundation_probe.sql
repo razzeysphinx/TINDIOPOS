@@ -2,13 +2,17 @@
 -- All fixtures and the temporary assertion helper are rolled back.
 begin;
 
-create function pg_temp.tso_expect_failure(command text, expected_state text)
+create function pg_temp.tso_expect_failure(
+  command text, expected_state text, expected_message text default null)
 returns void language plpgsql as $$
 begin
   execute command;
   raise exception 'Expected SQLSTATE %, but statement succeeded', expected_state using errcode = 'P0001';
 exception when others then
-  if sqlstate = 'P0001' or sqlstate <> expected_state then raise; end if;
+  if sqlstate = 'P0001' or sqlstate <> expected_state
+    or (expected_message is not null and position(expected_message in sqlerrm) = 0) then
+    raise;
+  end if;
 end;
 $$;
 
@@ -154,6 +158,111 @@ select pg_temp.tso_expect_failure($sql$
   set store_id = '00000000-0000-4000-8000-000000000402'
   where id = '00000000-0000-4000-8000-000000000801'
 $sql$, '23514');
+
+-- Financial child records retain legacy writes and reject an operator from
+-- another store in the same organization.
+insert into public.shifts (id, organization_id, store_id, register_id, opened_by_employee_id)
+values ('00000000-0000-4000-8000-000000000b01',
+  '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000401',
+  '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000301');
+insert into public.sales
+  (id, organization_id, store_id, register_id, cashier_employee_id, currency_code,
+   organization_name_snapshot, store_name_snapshot, register_name_snapshot,
+   cashier_name_snapshot, subtotal_minor, discount_minor, tax_minor, total_minor)
+values
+  ('00000000-0000-4000-8000-000000000a01', '00000000-0000-4000-8000-000000000201',
+   '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000501',
+   '00000000-0000-4000-8000-000000000301', 'PHP', 'TSO Test Org One', 'TSO Store One',
+   'TSO Register One', 'TSO Test One', 100, 0, 0, 100),
+  ('00000000-0000-4000-8000-000000000a02', '00000000-0000-4000-8000-000000000201',
+   '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000501',
+   '00000000-0000-4000-8000-000000000301', 'PHP', 'TSO Test Org One', 'TSO Store One',
+   'TSO Register One', 'TSO Test One', 100, 0, 0, 100);
+insert into public.payment_methods (id, organization_id, name, code, payment_type)
+values ('00000000-0000-4000-8000-000000000c01',
+  '00000000-0000-4000-8000-000000000201', 'TSO Cash', 'TSO_CASH', 'CASH');
+insert into public.payments
+  (organization_id, sale_id, amount_minor, amount_tendered_minor, change_given_minor,
+   payment_method_id, payment_method_name_snapshot, payment_method_code_snapshot,
+   payment_method_type_snapshot, operator_session_id)
+values
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000a01',
+   100, 100, 0, '00000000-0000-4000-8000-000000000c01', 'TSO Cash', 'TSO_CASH',
+   'CASH', '00000000-0000-4000-8000-000000000801'),
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000a02',
+   100, 100, 0, '00000000-0000-4000-8000-000000000c01', 'TSO Cash', 'TSO_CASH',
+   'CASH', null);
+insert into public.receipts (organization_id, sale_id, receipt_number, operator_session_id)
+values
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000a01',
+   1, '00000000-0000-4000-8000-000000000801'),
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000a02',
+   2, null);
+insert into public.refunds
+  (id, organization_id, sale_id, store_id, register_id, refunded_by_employee_id,
+   refund_number, currency_code, reason, total_minor)
+values
+  ('00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-000000000201',
+   '00000000-0000-4000-8000-000000000a01', '00000000-0000-4000-8000-000000000401',
+   '00000000-0000-4000-8000-000000000501', '00000000-0000-4000-8000-000000000301',
+   1, 'PHP', 'TSO test refund', 100);
+insert into public.refund_payments
+  (organization_id, refund_id, payment_method_id, payment_method_name_snapshot,
+   payment_method_code_snapshot, payment_method_type_snapshot, amount_minor,
+   operator_session_id)
+values ('00000000-0000-4000-8000-000000000201',
+  '00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-000000000c01',
+  'TSO Cash', 'TSO_CASH', 'CASH', 100, '00000000-0000-4000-8000-000000000801');
+
+insert into public.pos_devices
+  (id, organization_id, store_id, register_id, name, registered_by_employee_id)
+values ('00000000-0000-4000-8000-000000000602',
+  '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000402',
+  '00000000-0000-4000-8000-000000000502', 'TSO Station Two',
+  '00000000-0000-4000-8000-000000000301');
+insert into public.pos_operator_sessions
+  (id, organization_id, device_id, store_id, register_id, operator_kind, employee_id,
+   access_policy_id, access_policy_version, permission_version, verification_method, expires_at)
+values ('00000000-0000-4000-8000-000000000803',
+  '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000602',
+  '00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000502',
+  'INDIVIDUAL_OPERATOR', '00000000-0000-4000-8000-000000000301',
+  '00000000-0000-4000-8000-000000000702', 1, 1, 'ONLINE_PIN',
+  now() + interval '5 minutes');
+
+select pg_temp.tso_expect_failure($sql$
+  insert into public.payments
+    (organization_id, sale_id, amount_minor, amount_tendered_minor, change_given_minor,
+     payment_method_id, payment_method_name_snapshot, payment_method_code_snapshot,
+     payment_method_type_snapshot, operator_session_id)
+  values ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000a01',
+    1, 1, 0, '00000000-0000-4000-8000-000000000c01', 'TSO Cash', 'TSO_CASH',
+    'CASH', '00000000-0000-4000-8000-000000000803')
+$sql$, '23514', 'Financial operator session scope mismatch.');
+select pg_temp.tso_expect_failure($sql$
+  insert into public.receipts (organization_id, sale_id, receipt_number, operator_session_id)
+  values ('00000000-0000-4000-8000-000000000201',
+    '00000000-0000-4000-8000-000000000a01', 3,
+    '00000000-0000-4000-8000-000000000803')
+$sql$, '23514', 'Financial operator session scope mismatch.');
+select pg_temp.tso_expect_failure($sql$
+  insert into public.refund_payments
+    (organization_id, refund_id, payment_method_id, payment_method_name_snapshot,
+     payment_method_code_snapshot, payment_method_type_snapshot, amount_minor,
+     operator_session_id)
+  values ('00000000-0000-4000-8000-000000000201',
+    '00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-000000000c01',
+    'TSO Cash', 'TSO_CASH', 'CASH', 1, '00000000-0000-4000-8000-000000000803')
+$sql$, '23514', 'Financial operator session scope mismatch.');
+do $$
+begin
+  if (select count(*) from public.payments where operator_session_id is null) <> 1
+    or (select count(*) from public.receipts where operator_session_id is null) <> 1
+    or (select count(*) from public.refund_payments where operator_session_id is not null) <> 1 then
+    raise exception 'Financial child compatibility probe failed.';
+  end if;
+end;
+$$;
 
 -- No application role receives direct access to the new tables.
 do $$

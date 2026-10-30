@@ -20,6 +20,10 @@ wrong-store attribution gap found during the first adversarial probe. It adds
 scope constraints for nullable approval, audit, and refund-request paths;
 binds access events to their session's store and device; and prevents rewriting
 issued session identity or reversing a lock/revocation.
+Migration `0022_tso_payment_receipt_attribution.sql` adds nullable session
+references to payments, receipts, and refund payments. Its private trigger
+checks each attributed child against the parent sale/refund location and keeps
+an established non-null attribution from being rewritten.
 
 All five new tables have RLS enabled, no policies, and explicit revocation of
 direct access from application roles. The trigger function is private and its
@@ -57,18 +61,22 @@ branch because this branch expires on 2026-10-31; it rejected a snapshot because
 the branch is not a root. The branch contained canonical tables through `0019`
 and zero business rows. The project main branch was not changed.
 
-`0020` and `0021` each applied in one transaction on that proof branch. Catalog
-probes found all five new tables, ten nullable operator-session attribution
+`0020`, `0021`, and `0022` each applied in one transaction on that proof branch. Catalog
+probes found all five new tables, thirteen nullable operator-session attribution
 columns, and four additional scope FKs from `0021`. All five new tables have
 RLS enabled and no direct `authenticated` SELECT or `service_role` INSERT
 privilege. Valid, properly scoped individual and shared sessions inserted
 successfully; the shared session had no employee ID.
 
 The checked-in `database/tests/tso_2_access_foundation_probe.sql` passed on the
-proof branch. Its nine negative probes rejected wrong device/store, stale
+proof branch. Its twelve negative probes rejected wrong device/store, stale
 policy, cross-tenant device, wrong-store audit/access-event/refund attribution,
 cross-tenant credential/profile references, and session identity mutation.
-A legacy employee audit write with null operator session succeeded. Every
+A legacy employee audit write with null operator session succeeded. A legacy
+sale, payment, and receipt with null operator session also succeeded under an
+open shift. Correctly scoped payment, receipt, and refund-payment rows accepted
+an individual operator session; wrong-store sessions were rejected by the
+financial scope trigger. Every
 fixture ran inside a rollback transaction; organization, session, and access
 event counts returned to zero afterward. Existing approval-request validation
 rejected the attempted test before its new scope FK ran, so that FK was verified
@@ -76,7 +84,7 @@ from the catalog but not by an owned write-path probe.
 
 The repository's canonical install static checks passed (5/5), and staged
 whitespace checks passed. A **clean** baseline-plus-`0002`–`0021` install was not
-run, nor were complete legacy sale/refund/shift RPC compatibility tests. TSO-2
+run, nor were complete legacy sale/refund/shift **RPC** compatibility tests. TSO-2
 remains open until those and the remaining server-owned write paths pass on a
 fresh disposable target. This branch is proof evidence only, not a production
 rollout target.

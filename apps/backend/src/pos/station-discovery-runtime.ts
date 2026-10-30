@@ -1,0 +1,58 @@
+import pg from "pg";
+
+import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
+
+type QueryPool = Pick<pg.Pool, "query">;
+type Options = {
+  connectionString: string | undefined;
+  createRequestId: () => string;
+  pool?: QueryPool;
+};
+
+let stationPool: pg.Pool | null = null;
+let stationPoolUrl: string | null = null;
+
+function validatedConnectionString(value: string | undefined): string {
+  if (!value) throw new Error("NEON_STATION_DATABASE_URL is required");
+  const url = new URL(value);
+  if (!["postgres:", "postgresql:"].includes(url.protocol)
+    || decodeURIComponent(url.username) !== "tindio_station_api"
+    || !url.password || !url.hostname
+    || url.searchParams.get("sslmode") !== "require") {
+    throw new Error("NEON_STATION_DATABASE_URL must use the dedicated TLS station role");
+  }
+  return value;
+}
+
+function pooledConnection(connectionString: string): pg.Pool {
+  if (stationPool && stationPoolUrl === connectionString) return stationPool;
+  if (stationPool) throw new Error("Station database connection cannot change during one process lifetime");
+  stationPool = new pg.Pool({
+    connectionString, max: 4, connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 30_000, statement_timeout: 5_000,
+    query_timeout: 8_000,
+  });
+  stationPool.on("error", () => { /* A later query reconnects; never log credentials. */ });
+  stationPoolUrl = connectionString;
+  return stationPool;
+}
+
+export function createStationDiscoveryDependencies({
+  connectionString, createRequestId, pool,
+}: Options): StationDiscoveryDependencies {
+  const url = validatedConnectionString(connectionString);
+  const database = pool ?? pooledConnection(url);
+  return {
+    createRequestId,
+    rpc: async (name, args) => {
+      const params = [args.target_organization_id, args.target_device_id,
+        args.target_secret, args.target_app_version];
+      const query = name === "get_pos_station_bootstrap_v1"
+        ? "select public.get_pos_station_bootstrap_v1($1::uuid,$2::uuid,$3::text,$4::text) as result"
+        : "select public.list_pos_station_operators_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
+      if (name === "list_pos_station_operators_v1") params.push(args.target_search);
+      const response = await database.query(query, params);
+      return response.rows[0]?.result ?? null;
+    },
+  };
+}

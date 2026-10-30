@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { posDeviceCredentialSchema } from "./device.js";
+import { posDeviceCredentialSchema } from "@tindio/contracts/device";
 
 export const POS_OPERATOR_PROTOCOL_VERSION = 1 as const;
 export const POS_STATION_BOOTSTRAP_PATH = "/api/pos/v2/station/bootstrap" as const;
@@ -25,11 +25,15 @@ export type PosOperatorErrorCode = z.infer<typeof posOperatorErrorCodeSchema>;
 
 export const posStationRequestSchema = z.object({
   protocolVersion: z.literal(POS_OPERATOR_PROTOCOL_VERSION),
+  organizationId: z.uuid(),
   device: posDeviceCredentialSchema,
 });
 export const posEmployeeUnlockRequestSchema = posStationRequestSchema.extend({
   employeeId: z.uuid(),
   pin: z.string().regex(/^[0-9]{4,12}$/),
+});
+export const posStationOperatorListRequestSchema = posStationRequestSchema.extend({
+  search: z.string().trim().max(80).optional(),
 });
 export const posSharedUnlockRequestSchema = posStationRequestSchema.extend({
   pin: z.string().regex(/^[0-9]{4,12}$/),
@@ -66,13 +70,38 @@ export type PosStationPolicy = {
 };
 
 export type PosStationBootstrapResponse =
-  | { ok: true; protocolVersion: typeof POS_OPERATOR_PROTOCOL_VERSION; organizationId: string; storeId: string; registerId: string; deviceId: string; policy: PosStationPolicy; currentOperator: PosOperatorAttribution | null }
+  | { ok: true; protocolVersion: typeof POS_OPERATOR_PROTOCOL_VERSION; organizationId: string; storeId: string; registerId: string; deviceId: string; deviceName: string; policy: PosStationPolicy; currentOperator: PosOperatorAttribution | null }
   | { ok: false; reason: PosOperatorErrorCode; requestId: string };
 
 export type PosEligibleOperator = { employeeId: string; displayName: string; employeeNumber: string; pinReady: boolean };
 export type PosOperatorListResponse =
   | { ok: true; operators: PosEligibleOperator[] }
   | { ok: false; reason: PosOperatorErrorCode; requestId: string };
+
+export const posStationBootstrapSuccessSchema = z.object({
+  ok: z.literal(true),
+  protocolVersion: z.literal(POS_OPERATOR_PROTOCOL_VERSION),
+  organizationId: z.uuid(), storeId: z.uuid(), registerId: z.uuid(), deviceId: z.uuid(),
+  deviceName: z.string().min(1),
+  policy: z.object({
+    id: z.uuid(), version: z.number().int().positive(), mode: posAccessModeSchema,
+    pinMinLength: z.number().int().min(4).max(12),
+    autoLockSeconds: z.number().int().positive(),
+    lockOnBackground: z.boolean(), lockAfterCheckout: z.boolean(),
+    offlineUnlockEnabled: z.boolean(),
+  }),
+  currentOperator: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("INDIVIDUAL_OPERATOR"), employeeId: z.uuid(), displayName: z.string().min(1) }),
+    z.object({ kind: z.literal("SHARED_LOCATION_OPERATOR"), employeeId: z.null(), displayName: z.string().min(1) }),
+  ]).nullable(),
+});
+export const posOperatorListSuccessSchema = z.object({
+  ok: z.literal(true),
+  operators: z.array(z.object({
+    employeeId: z.uuid(), displayName: z.string().min(1),
+    employeeNumber: z.string().min(1), pinReady: z.boolean(),
+  })).max(100),
+});
 
 export type PosOperatorGrantResponse =
   | { ok: true; grant: string; sessionId: string; expiresAt: string; operator: PosOperatorAttribution; policyVersion: number }

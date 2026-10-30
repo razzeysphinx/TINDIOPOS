@@ -9,11 +9,15 @@
   "dependencies": {
     "@supabase/supabase-js": "2.112.3",
     "@tindio/contracts": "workspace:*",
-    "jose": "6.2.5"
+    "jose": "6.2.5",
+    "pg": "8.23.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "pnpm run build && node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

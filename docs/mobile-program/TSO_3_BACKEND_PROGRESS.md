@@ -5,9 +5,9 @@ Date: 2026-10-30
 
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
 truth. This checkpoint adds the first framework-neutral station/operator
-contracts, a signed online operator grant, and a pure backend principal
-resolver. No route accepts an operator grant yet, and no shared transaction is
-enabled.
+contracts, a signed online operator grant, a pure backend principal resolver,
+and station bootstrap/operator discovery. No route accepts an operator grant
+yet, and no shared transaction is enabled.
 
 ## Implemented
 
@@ -25,22 +25,39 @@ enabled.
 - Owned tests cover signature tampering, wrong key, expiry, unsafe issuance,
   wrong station/session/shift scope, stale policy/permission versions,
   deactivation, lock/revoke, and shared capability limits.
+- Migration `0024_tso_station_discovery.sql` adds credential-gated bootstrap and
+  operator discovery RPCs. The API uses POST for both so a device secret never
+  enters a URL. The functions return bounded policy/operator fields and no PIN
+  hash or secret. The station-only `tindio_station_api` database role can
+  execute exactly these two public functions and cannot select protected
+  tables. Its password and pooled TLS URL must be provisioned outside SQL.
+- The owned backend routes use parameterized node-postgres calls under that
+  dedicated role. A missing or owner-role connection URL returns 503.
+- The rollback-only SQL probe passed on disposable Neon branch
+  `br-twilight-pond-b5h21qy5`, including wrong-secret, cross-organization,
+  grant-surface, and fixture-cleanup checks. The branch expires November 1.
+
+The Data API on this branch requires a JWT even when its configured anonymous
+database role is available. A live request without a JWT returned HTTP 400
+`missing authentication credentials`. The station routes therefore use a
+dedicated Postgres role. A live route test awaits a scoped station-role
+connection string; no owner credential should be supplied as a substitute.
 
 ## Remaining before TSO-3 passes
 
-1. Add database-owned station bootstrap, operator listing, individual/shared
-   PIN verification, server-controlled session issuance, refresh, lock, and
-   revoke. Failed PIN counters and access events must commit independently of
-   a failed unlock response, without returning or logging secrets.
+1. Add database-owned individual/shared PIN verification, server-controlled
+   session issuance, refresh, lock, and revoke. Failed PIN counters and access
+   events must commit independently of a failed unlock response, without
+   returning or logging secrets.
 2. Produce the permission-version projection from authoritative employee role
    and shared profile state. Session and policy versions in the resolver are
    inputs to be fetched by trusted backend code, never from request JSON.
-3. Wire the signed grant and principal resolver into backend routes. Station
+3. Wire the signed grant and principal resolver into unlock and mutation routes. Station
    credential validation must precede every protected operation; the current
    account-linked routes remain in their explicit compatibility window.
 4. Map each mutation/RPC to authoritative permissions and preserve the real
    individual or `SHARED_LOCATION` attribution in the database write itself.
-5. Add owned route tests, adversarial SQL probes, and an API test that enrolls
+5. Add unlock route tests, adversarial SQL probes, and an API test that enrolls
    and validates a station, unlocks both modes, rejects cross-scope use, and
    verifies persisted attribution without UI.
 

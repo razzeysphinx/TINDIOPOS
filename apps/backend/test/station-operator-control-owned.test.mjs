@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { issueOperatorGrant, verifyOperatorGrant } from "../dist/src/pos/station-grant.js";
 import { authorizeStationOperator } from "../dist/src/pos/station-authorize.js";
+import { handleOwnedStationCashCheckout } from "../dist/src/pos/station-cash-checkout-owned.js";
 import { handleOwnedStationOperatorControl } from "../dist/src/pos/station-operator-control-owned.js";
 
 const key = "ab".repeat(32);
@@ -178,4 +179,114 @@ test("protected authorization fails closed on malformed or unavailable state", a
   const revoked = await authorizeStationOperator(input, ["sales.create"],
     deps(async () => ({ ok: false, reason: "GRANT_REVOKED" })));
   assert.deepEqual(revoked, { ok: false, reason: "GRANT_REVOKED" });
+});
+
+const cashCheckout = {
+  idempotencyKey: "88888888-8888-4888-8888-888888888888",
+  items: [{ productId: "99999999-9999-4999-8999-999999999999",
+    variantId: null, quantity: 2 }],
+  cash: { paymentMethodId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    tenderedMinor: 500 },
+};
+const cashRequest = (grant, checkout = cashCheckout) => new Request(
+  "https://backend.test/api/pos/v2/station/checkout/cash", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ protocolVersion: 1,
+      organizationId: grantState.organizationId, device, grant, checkout }),
+  },
+);
+const cashSuccess = (actor) => ({ ok: true,
+  saleId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  receiptNumber: 25, totalMinor: 400, changeMinor: 100,
+  wasReplayed: false,
+  organizationId: actor.organizationId, storeId: actor.storeId,
+  registerId: actor.registerId, deviceId: actor.deviceId,
+  operatorSessionId: actor.sessionId, operatorKind: actor.kind,
+  employeeId: actor.employeeId,
+  paymentMethodId: cashCheckout.cash.paymentMethodId,
+  paymentType: "CASH",
+});
+
+test("station cash checkout rejects advanced fields and duplicate cart items", async () => {
+  const signed = await issueOperatorGrant(grantState, key, nowMs);
+  let calls = 0;
+  const dependencies = { ...deps(async () => { calls++; return state; }),
+    checkout: async () => { calls++; return cashSuccess(grantState); } };
+  for (const invalid of [
+    { ...cashCheckout, discountId: grantState.policyId },
+    { ...cashCheckout, items: [...cashCheckout.items, cashCheckout.items[0]] },
+    { ...cashCheckout, cash: { ...cashCheckout.cash, paymentType: "CARD" } },
+    { ...cashCheckout, cash: { ...cashCheckout.cash, tenderedMinor: 0 } },
+  ]) {
+    const response = await handleOwnedStationCashCheckout(
+      cashRequest(signed, invalid), dependencies);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(calls, 0);
+});
+
+test("station cash checkout binds the transaction to the verified principal", async () => {
+  const signed = await issueOperatorGrant(grantState, key, nowMs);
+  const allowedState = { ...state, session: { ...state.session,
+    permissions: ["pos.access", "sales.create", "payments.accept"] } };
+  let argumentsSent;
+  const response = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => allowedState),
+    checkout: async (args) => { argumentsSent = args; return cashSuccess(grantState); },
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).operator.employeeId, grantState.employeeId);
+  assert.equal(argumentsSent.target_session_id, grantState.sessionId);
+  assert.equal(argumentsSent.target_store_id, grantState.storeId);
+  assert.equal(argumentsSent.target_tendered_minor, 500);
+  assert.deepEqual(argumentsSent.target_items, [{ product_id: cashCheckout.items[0].productId,
+    variant_id: null, quantity: 2 }]);
+  assert.equal("target_employee_id" in argumentsSent, false);
+});
+
+test("station cash checkout rejects missing authority and unconfirmed writes", async () => {
+  const signed = await issueOperatorGrant(grantState, key, nowMs);
+  let checkoutCalls = 0;
+  const unauthorized = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => state), checkout: async () => { checkoutCalls++; return cashSuccess(grantState); },
+  });
+  assert.equal(unauthorized.status, 403);
+  assert.equal((await unauthorized.json()).reason, "OPERATOR_UNAUTHORIZED");
+  assert.equal(checkoutCalls, 0);
+  const allowedState = { ...state, session: { ...state.session,
+    permissions: ["pos.access", "sales.create", "payments.accept"] } };
+  const mismatched = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => allowedState),
+    checkout: async () => ({ ...cashSuccess(grantState),
+      operatorSessionId: grantState.policyId }),
+  });
+  assert.equal(mismatched.status, 503);
+  assert.equal((await mismatched.json()).retryable, true);
+  const unavailable = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => allowedState), checkout: async () => { throw Error("connection lost"); },
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).retryable, true);
+  const closed = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => allowedState),
+    checkout: async () => ({ ok: false, reason: "SHIFT_CLOSED" }),
+  });
+  assert.equal(closed.status, 409);
+  assert.equal((await closed.json()).reason, "SHIFT_CLOSED");
+});
+
+test("station cash checkout preserves null employee for a shared operator", async () => {
+  const shared = { ...grantState, kind: "SHARED_LOCATION_OPERATOR", employeeId: null };
+  const signed = await issueOperatorGrant(shared, key, nowMs);
+  const sharedState = { ...state,
+    session: { ...state.session, kind: shared.kind, employeeId: null,
+      employeeActive: null, employeeAssignedToStore: null,
+      permissions: ["pos.access", "sales.create", "payments.accept"] },
+    policy: { ...state.policy, mode: "SHARED_LOCATION_PIN" },
+  };
+  const response = await handleOwnedStationCashCheckout(cashRequest(signed), {
+    ...deps(async () => sharedState), checkout: async () => cashSuccess(shared),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).operator.employeeId, null);
 });

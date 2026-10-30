@@ -32,6 +32,10 @@
       "types": "./src/station-operator.ts",
       "default": "./src/station-operator.ts"
     },
+    "./station-checkout": {
+      "types": "./src/station-checkout.ts",
+      "default": "./src/station-checkout.ts"
+    },
     "./offline-checkout": {
       "types": "./src/offline-checkout.ts",
       "default": "./src/offline-checkout.ts"

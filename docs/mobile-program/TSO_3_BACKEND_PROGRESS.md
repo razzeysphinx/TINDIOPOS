@@ -82,6 +82,16 @@ enabled.
   branch of that check. The replacement differs from the canonical function by
   this comparison alone and was applied on the disposable Neon branch. A
   read-back confirmed the new definition and its null/non-null SQL behavior.
+- `station-checkout.ts` defines a narrow request for an ordinary cart and one
+  cash tender; it rejects customer, discount, ticket, manual-price, and
+  electronic-payment fields. `station-cash-checkout-owned.ts` resolves the
+  current station principal with `sales.create` and `payments.accept`, sends
+  only server-derived scope/session IDs to a future database checkout, and
+  verifies the resulting financial attribution. It is **not mounted** because
+  the SQL transaction and station-role EXECUTE grant do not exist yet. Tests
+  cover both operator kinds, invalid cart shape, missing permission, attribution
+  mismatch, shift closure, and an unconfirmed database outcome. The backend
+  suite passed 809 tests after this boundary was added.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;

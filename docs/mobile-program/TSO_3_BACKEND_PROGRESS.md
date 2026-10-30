@@ -193,10 +193,22 @@ JWTs. No owner credential was used for a station API request.
    station and verifies both modes, cross-scope rejection, persisted
    attribution, account receipt privacy, and report reconciliation. Existing
    owned-route tests cover enrollment authorization and response mapping.
-   A live route test with the workspace's Supabase test account is pending:
-   automatic approval review rejected reading those credentials and sending
-   the resulting bearer token to the temporary Neon branch without explicit
-   authorization for that transfer. No such transfer was performed.
+   The user authorized sending the workspace's Supabase test-account bearer
+   to the disposable `phase-e2-auth-proof` Neon branch. The test token is
+   RS256-signed and its key ID is present in Supabase's public JWKS. The user
+   also authorized replacing that branch's Neon Data API provider with the
+   Supabase JWKS. The replacement used the previous Data API settings and did
+   not request default grants; the project main branch was not changed. A
+   synthetic profile, identity link, employee, store assignment, and
+   `devices.manage`-only role
+   were added to the proof branch for this account. One bootstrap RPC
+   returned HTTP 200 after the provider switch; subsequent requests returned
+   HTTP 400 `jwk not found`, including the owned enrollment route's bootstrap
+   lookup, so no live device enrollment was confirmed. Supabase's public JWKS
+   currently contains both ES256 and RS256 keys. The cause of Neon's
+   intermittent key lookup remains unverified. Complete this live gate only
+   after the Data API consistently validates the Supabase JWT and the owned
+   enrollment plus station bootstrap and wrong-secret checks pass.
 2. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
    completed mutation. Station credential validation must precede every

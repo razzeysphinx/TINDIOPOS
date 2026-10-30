@@ -76,6 +76,12 @@ enabled.
   malformed state, and database failure. The backend suite passed 805 tests.
   A financial RPC must repeat authorization under its own transaction lock;
   the HTTP check alone is insufficient for a checkout write.
+- Migration `0028_tso_receipt_null_cashier_guard.sql` changes the existing
+  account-linked receipt detail authorization to a null-safe cashier comparison.
+  Without it, a future shared sale's null cashier could bypass the owner-only
+  branch of that check. The replacement differs from the canonical function by
+  this comparison alone and was applied on the disposable Neon branch. A
+  read-back confirmed the new definition and its null/non-null SQL behavior.
 
 The repository is preproduction. The unapplied canonical `0024`/`0025`
 migration files were corrected here to distinguish session and grant expiry;
@@ -100,6 +106,8 @@ connection string; no owner credential should be supplied as a substitute.
    real human shift custodian and a distinct null-employee operator session,
    without inventing an employee. Preserve idempotency, pricing, stock and
    payment checks, and receipt/audit attribution.
+   `TSO_3_CASH_CHECKOUT_DEPENDENCIES.md` maps the schema, trigger, and reader
+   changes that must land together before a shared checkout is enabled.
 2. Wire the signed grant and principal resolver into protected mutation routes.
    Station credential validation must precede every protected operation; the current
    account-linked routes remain in their explicit compatibility window.

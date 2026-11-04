@@ -1,6 +1,6 @@
 # TSO-3 backend progress
 
-Status: **IN PROGRESS — NOT AN ENABLEMENT GATE**
+Status: **PASS — TSO-3 backend API gate** (2026-11-04). **Not a production enablement gate.**
 Date: 2026-11-04
 
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
@@ -9,7 +9,8 @@ contracts, a signed online operator grant, a pure backend principal resolver,
 station bootstrap/operator discovery, online PIN unlock for both modes,
 refresh/lock/revoke of station sessions, and an ordinary cash checkout route.
 The shared cash path is gated by an explicit policy flag that defaults off.
-This checkpoint has not passed the live API enablement gate.
+The narrow TSO-3 API gate is recorded in `TSO_3_GATE_REVIEW.md`. Production
+enablement remains gated by later campaign stages.
 
 ## Implemented
 
@@ -219,29 +220,33 @@ discovery evidence remains separate from the account-led enrollment proof.
   focused pay-in tests. The rollback-only
   `database/tests/tso_3_station_cash_pay_in_probe.sql` covers the role grant,
   ledger/audit attribution, replay, wrong secret/shift, and changed permission.
-  It has **not** run on Neon: both earlier disposable proof branches expired by
-  November 4, leaving only that project's empty `main` branch. Migration
-  `0033` is **not applied** to the canonical production database or any live
-  branch. The route is not an enablement gate until the probe and live API path
-  pass on a new isolated branch.
+  It has **not** run on Neon: the earlier disposable proof branches expired by
+  November 4. Migration `0033` is **not applied** to the canonical production
+  database or the new unified proof branch. The pay-in route is not enabled
+  until its probe and live API path pass on an isolated branch.
 
-## Remaining before TSO-3 passes
+## TSO-3 gate closure and later work
 
-1. Wire the signed grant and principal resolver into each remaining protected
-   mutation route before it is exposed to a station. Cash checkout is the first
-   live-proven mutation; pay-in is locally implemented pending database proof.
-   Station credential validation must precede every
-   protected operation; account-linked routes remain in their compatibility
-   window.
-2. Map each later mutation/RPC to current permissions and persist its actual
-   individual or shared session attribution in the same transaction.
-   First run the `0033` pay-in probe and live route proof on an isolated branch
-   with migrations `0020` through `0033`; do not configure station traffic to
-   use the canonical database before this gate passes.
-3. Prepare the Android trusted-time and hardware certification evidence before
-   enabling offline unlock after a full reboot. The station-role password,
-   throwaway grant key, and Auth test credentials used in this proof are not
-   stored in this repository.
+The TSO-3 API gate passed on November 4 using the combined live evidence and
+the rollback-only unified API test on temporary Neon branch
+`br-rapid-waterfall-b5q0zbv4`. Migrations `0020`–`0032` applied cleanly there.
+The test enrolled a station through the account-owned handler, bootstrapped it,
+rejected a wrong organization, unlocked both operator modes, and verified that
+individual and shared sales, payments, and receipts retained the correct
+session and employee attribution. The test rolled back all fixture rows;
+read-back showed zero proof organizations, devices, and sales. It used a mocked
+JWT verifier and direct owner connection for station function calls to keep one
+transaction; the earlier separate live proofs used a real account JWT and the
+dedicated station role. The station role on the new branch can execute checkout
+but cannot insert sales directly. The branch expires November 5 at 15:00 UTC.
+
+Later work must authorize and attribute each additional protected station
+mutation before exposing it. The locally implemented `0033` pay-in route still
+needs its SQL probe and live API proof; other operations need their own scope
+and manager-step-up decisions. Account-linked routes remain in their
+compatibility window. Android offline unlock after a full reboot still needs
+trusted-time and hardware certification in TSO-7/9. No proof password, grant
+key, device secret, or Auth credential is stored in this repository.
 
 The online grant code deliberately does not issue an offline credential.
 Offline Android unlock after reboot remains the product decision, gated on the

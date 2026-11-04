@@ -1,7 +1,7 @@
 # TSO-3 backend progress
 
 Status: **IN PROGRESS — NOT AN ENABLEMENT GATE**
-Date: 2026-10-30
+Date: 2026-11-04
 
 The handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the product source of
 truth. This checkpoint adds the first framework-neutral station/operator
@@ -205,15 +205,39 @@ diagnostic, and exact synthetic account records were removed. Verification
 found no proof device there. The replay branch's earlier cash, receipt, and
 discovery evidence remains separate from the account-led enrollment proof.
 
+- Migration `0033_tso_station_cash_pay_in.sql` and the owned
+  `POST /api/pos/v2/station/shifts/pay-in` route implement the next narrow
+  financial mutation. Only an individual operator with current `cash.pay_in`
+  and `pos.access` authority can add cash to the exact open shift that employee
+  opened on the station's store/register. The database repeats station-secret,
+  session, policy, permission, and shift checks under transaction locks. It
+  stores both employee and operator session on the movement and its audit row;
+  a same-key retry returns the original movement. Shared pay-in and all pay-out
+  requests remain denied pending manager step-up. The HTTP boundary rejects
+  payout fields and checks returned scope before confirming a write. Contracts
+  and backend typechecks pass; all 819 backend tests pass, including four new
+  focused pay-in tests. The rollback-only
+  `database/tests/tso_3_station_cash_pay_in_probe.sql` covers the role grant,
+  ledger/audit attribution, replay, wrong secret/shift, and changed permission.
+  It has **not** run on Neon: both earlier disposable proof branches expired by
+  November 4, leaving only that project's empty `main` branch. Migration
+  `0033` is **not applied** to the canonical production database or any live
+  branch. The route is not an enablement gate until the probe and live API path
+  pass on a new isolated branch.
+
 ## Remaining before TSO-3 passes
 
 1. Wire the signed grant and principal resolver into each remaining protected
    mutation route before it is exposed to a station. Cash checkout is the first
-   completed mutation. Station credential validation must precede every
+   live-proven mutation; pay-in is locally implemented pending database proof.
+   Station credential validation must precede every
    protected operation; account-linked routes remain in their compatibility
    window.
 2. Map each later mutation/RPC to current permissions and persist its actual
    individual or shared session attribution in the same transaction.
+   First run the `0033` pay-in probe and live route proof on an isolated branch
+   with migrations `0020` through `0033`; do not configure station traffic to
+   use the canonical database before this gate passes.
 3. Prepare the Android trusted-time and hardware certification evidence before
    enabling offline unlock after a full reboot. The station-role password,
    throwaway grant key, and Auth test credentials used in this proof are not

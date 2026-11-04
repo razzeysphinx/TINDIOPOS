@@ -22,6 +22,11 @@ trusted-station policies in production.
   six- to twelve-digit minimum PIN, a 60- to 900-second inactivity timeout,
   and disables offline unlock and shared drawer sales. It cannot create or
   rotate a shared PIN.
+- The account-owned `POST /api/pos/v2/access-policy` route verifies a human
+  Supabase JWT, binds the selected organization header to the request, validates
+  read/save inputs, and calls the narrow RPC through Neon's Data API with that
+  account token. It checks the returned organization and store scope and never
+  uses a station credential.
 
 ## Verification
 
@@ -35,9 +40,15 @@ adapter because a direct owner SQL connection has no Data API JWT. Its
 synthetic organizations, policies, events, and adapter were absent or restored
 after rollback. The production branch was not changed.
 
+The owned API tests pass for missing/invalid accounts, organization mismatch,
+malformed saves, exact RPC arguments, error mapping, and wrong-scope database
+responses. The backend TypeScript build passes. A live JWT-to-Data-API call for
+this new route remains unverified on the disposable branch.
+
 ## Remaining TSO-4 work
 
-- Account-owned API and accessible Back Office screens for policy settings.
+- Accessible Back Office screens for policy settings and a live account-token
+  route test.
 - Access mode selection, shared permission profile, accountability warning,
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after

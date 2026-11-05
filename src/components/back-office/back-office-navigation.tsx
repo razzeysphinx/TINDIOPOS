@@ -37,6 +37,7 @@ export type BackOfficeNavigationAccess = {
   canViewReports?: boolean;
   canViewShiftHistory?: boolean;
   canManageSettings?: boolean;
+  canManageStationPolicy?: boolean;
   canViewKitchen?: boolean;
   canUseApprovals?: boolean;
   canUseInventory?: boolean;
@@ -299,6 +300,15 @@ const navigationGroups: NavigationGroup[] = [
         accessibleLabel: "Receipt settings",
         icon: ReceiptText,
         isVisible: (access) => access.canManageSettings === true,
+      },
+      {
+        href: "/back-office/station-access",
+        label: "Station Access",
+        breadcrumbLabel: "Station access settings",
+        pageTitle: "Station access settings",
+        accessibleLabel: "Station access settings",
+        icon: ShieldCheck,
+        isVisible: (access) => access.canManageStationPolicy === true,
       },
       {
         href: "/back-office/advanced-sales",

@@ -23,6 +23,8 @@ export default async function BackOfficeLayout({ children }: { children: ReactNo
     && context.permissions.includes("sales.create");
   const navigationAccess = {
     canManageSettings: context.permissions.includes("settings.manage"),
+    canManageStationPolicy: context.permissions.includes("settings.manage")
+      && process.env.TINDIO_TSO_4_UI_ENABLED === "true",
     canManageCustomers: context.permissions.includes("customers.manage"),
     canViewReceipts: context.permissions.includes("receipts.view"),
     canViewReports: context.permissions.includes("reports.view"),

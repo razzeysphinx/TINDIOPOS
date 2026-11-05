@@ -1,6 +1,7 @@
 # TSO-4 Back Office configuration progress
 
-Status: **IN PROGRESS — individual policy database slice** (2026-11-04).
+Status: **IN PROGRESS — individual policy database, account API, and guarded
+Back Office screen** (2026-11-06).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
 product source of truth. This checkpoint does not pass the TSO-4 gate or enable
@@ -27,6 +28,11 @@ trusted-station policies in production.
   read/save inputs, and calls the narrow RPC through Neon's Data API with that
   account token. It checks the returned organization and store scope and never
   uses a station credential.
+- `/back-office/station-access` provides an individual PIN policy form for the
+  organization default and authorized location overrides. It requires
+  `settings.manage`, gives version-conflict and ceiling feedback, and is hidden
+  unless `TINDIO_TSO_4_UI_ENABLED=true`. The flag is off by default because
+  migration `0034` is not on the canonical production branch.
 
 ## Verification
 
@@ -42,13 +48,24 @@ after rollback. The production branch was not changed.
 
 The owned API tests pass for missing/invalid accounts, organization mismatch,
 malformed saves, exact RPC arguments, error mapping, and wrong-scope database
-responses. The backend TypeScript build passes. A live JWT-to-Data-API call for
-this new route remains unverified on the disposable branch.
+responses. The backend TypeScript build passes. On a new 48-hour isolated branch
+`br-green-queen-b5jz9o7c`, migrations `0020`–`0032` and `0034` were applied.
+The designated real Supabase test account signed in, then the owned account API
+read, saved an organization policy, saved a stricter store override, and read
+both back. Two clean reruns passed. One earlier run returned 403 on the first
+read immediately after creating the synthetic organization, while its saves
+and read-back succeeded; this did not recur. The exact test fixture and its
+generated defaults, sync changes, and audit events were removed. The
+append-only event trigger was restored and verified enabled. The branch expires
+2026-11-08 00:49 China time. The canonical production branch was not changed.
+The guarded Back Office screen passes `web:typecheck` and an optimized Next.js
+build. The first sandboxed build could not fetch the project's existing Google
+fonts; the build passed with network access.
 
 ## Remaining TSO-4 work
 
-- Accessible Back Office screens for policy settings and a live account-token
-  route test.
+- In-browser accessibility and end-to-end UI verification for the guarded
+  individual policy screen.
 - Access mode selection, shared permission profile, accountability warning,
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after

@@ -13,12 +13,14 @@ import {
   CreateInvitationForm,
   RevokeInvitationButton,
 } from "@/features/management/management-forms";
+import { employeePinReadinessResponseSchema } from "@/features/management/employee-pin-readiness-schema";
 import { loadManagementEmployees } from "@/features/management/data";
 import {
   loadAuthorizedBackOfficeStores,
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Employees" };
 
@@ -49,6 +51,31 @@ export default async function EmployeesPage({
     invitations,
   } = await loadManagementEmployees(context, { includeInvitations: canManage });
   const authorizedStores = await loadAuthorizedBackOfficeStores(context);
+  const pinReadinessEnabled = process.env.TINDIO_TSO_4_UI_ENABLED === "true";
+  const pinReadiness = new Map<string, boolean>();
+  if (pinReadinessEnabled) {
+    const supabase = await createClient();
+    const database = supabase as unknown as {
+      rpc: (name: string, args: Record<string, unknown>) => Promise<{
+        data: unknown; error: { message: string } | null;
+      }>;
+    };
+    const { data, error } = await database.rpc("list_pos_employee_pin_readiness_back_office_v1", {
+      target_organization_id: context.organization.id,
+    });
+    if (error) throw new Error("Unable to load employee PIN readiness.");
+    const parsed = employeePinReadinessResponseSchema.safeParse(data);
+    const employeeIds = new Set(employees.map((employee) => employee.id));
+    const readinessIds = new Set(parsed.success
+      ? parsed.data.employees.map((row) => row.employeeId) : []);
+    if (!parsed.success || parsed.data.organizationId !== context.organization.id
+      || parsed.data.employees.length !== employees.length
+      || readinessIds.size !== parsed.data.employees.length
+      || parsed.data.employees.some((row) => !employeeIds.has(row.employeeId))) {
+      throw new Error("Invalid employee PIN readiness response.");
+    }
+    for (const row of parsed.data.employees) pinReadiness.set(row.employeeId, row.pinIsSet);
+  }
 
   const profiles = new Map(profilesData.map((profile) => [profile.id, profile]));
   const roles = new Map(rolesData.map((role) => [role.id, role.name]));
@@ -67,6 +94,9 @@ export default async function EmployeesPage({
   const scopedEmployees = storeScope.selectedStoreId
     ? employees.filter((employee) => storeLinks.some((link) => link.employee_id === employee.id && link.store_id === storeScope.selectedStoreId))
     : employees;
+  const activeMissingPinCount = pinReadinessEnabled
+    ? scopedEmployees.filter((employee) => employee.status === "active"
+      && pinReadiness.get(employee.id) === false).length : 0;
   const visibleEmployees = scopedEmployees.filter((employee) => {
     const statusMatches = selectedStatus === "inactive" ? ["inactive", "suspended"].includes(employee.status) : employee.status === selectedStatus;
     const profile = profiles.get(employee.profile_id);
@@ -85,6 +115,10 @@ export default async function EmployeesPage({
         ) : undefined}
       />
       <GlobalFilterBar action="/back-office/employees" namePrefix="employee-filter" showDateRange={false} storeId={storeScope.selectedStoreId} stores={authorizedStores} />
+      {pinReadinessEnabled ? <Card><CardContent className="py-4 text-sm">
+        <strong>{activeMissingPinCount} active {activeMissingPinCount === 1 ? "employee needs" : "employees need"} PIN setup</strong>
+        <p className="mt-1 text-muted-foreground">Open an employee to set or reset a PIN securely. Existing PINs cannot be viewed.</p>
+      </CardContent></Card> : null}
       <form action="/back-office/employees" className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row">
         {storeScope.selectedStoreId ? <input name="store" type="hidden" value={storeScope.selectedStoreId} /> : null}
         <label className="relative flex-1"><span className="sr-only">Search employees</span><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" /><Input className="pl-9" defaultValue={parameters.q} name="q" placeholder="Search employees..." /></label>
@@ -166,6 +200,9 @@ export default async function EmployeesPage({
                     <p className="mt-1 truncate text-xs text-muted-foreground">
                       {profile?.email || "Email unavailable"}
                     </p>
+                    {pinReadinessEnabled && employee.status === "active" ? <Badge className="mt-2" variant={pinReadiness.get(employee.id) ? "secondary" : "outline"}>
+                      {pinReadiness.get(employee.id) ? "PIN ready" : "PIN setup required"}
+                    </Badge> : null}
                   </div>
                 </div>
                 <Badge variant={employee.status === "active" ? "secondary" : "outline"}>

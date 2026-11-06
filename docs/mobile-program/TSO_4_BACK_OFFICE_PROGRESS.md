@@ -48,6 +48,11 @@ trusted-station policies in production.
   codes and identifiers, without PINs, tokens, email, or customer data.
 - `/back-office/station-access-history` provides an authorized location filter
   and older-event navigation, behind the default-off TSO-4 UI flag.
+- Migration `0037_tso_employee_pin_readiness.sql` exposes only employee IDs and
+  credential-existence flags to a human account with `employees.manage`, within
+  its employee store scope. The guarded Employees page shows a count of active
+  staff needing setup and a readiness badge, linking to the existing hashed
+  PIN set/reset form. No PIN, hash, or credential metadata is returned.
 
 ## Verification
 
@@ -109,6 +114,14 @@ operator revocation, and Back Office revocation records. With explicit approval,
 the 60 exact event IDs, fixed-ID session, and fixed-ID policy were removed from
 the isolated branch. The test organization's event count and both fixture row
 counts returned to zero; the append-only event trigger was verified enabled.
+Migration `0037` was applied only to the same isolated branch. Grants permit
+`tindio_authenticated` and deny station and anonymous roles. A real account
+read one scoped readiness row; a different organization was denied. One first
+RPC call returned `ACCESS_FORBIDDEN` before a same-session repeat succeeded,
+so first-call identity behavior remains a verification risk. In a 390px browser
+run, the employee page showed one active employee needing PIN setup and linked
+to the existing secure PIN form, with no browser errors. No credential was
+created or reset during this proof.
 
 ## Remaining TSO-4 work
 
@@ -117,7 +130,7 @@ counts returned to zero; the append-only event trigger was verified enabled.
 - Access mode selection, shared permission profile, accountability warning,
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after
-  creation; employee PIN readiness and reset.
+  creation; live PIN reset and grant-invalidation proof.
 - End-to-end permission, accessibility, and organization/store isolation gate.
 
 Migration `0033` for station pay-in remains separate and uncertified.

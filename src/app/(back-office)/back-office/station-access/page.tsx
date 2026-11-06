@@ -3,6 +3,12 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/back-office/page-header";
 import { StationAccessPolicyManager } from "@/features/pos/station-access-policy-manager";
 import { stationAccessConfigurationSchema } from "@/features/pos/station-access-policy-schema";
+import { SharedModeControl } from "@/features/pos/shared-mode-control";
+import { sharedModeControlResponseSchema } from "@/features/pos/shared-mode-control-schema";
+import { SharedProfileControl } from "@/features/pos/shared-profile-control";
+import { sharedProfileResponseSchema } from "@/features/pos/shared-profile-schema";
+import { SharedPinControl } from "@/features/pos/shared-pin-control";
+import { sharedPinStatusSchema } from "@/features/pos/shared-pin-schema";
 import { requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores } from "@/lib/server/back-office-store-scope";
 import { createClient } from "@/lib/supabase/server";
@@ -35,12 +41,58 @@ export default async function StationAccessPage({
       && parsed.data.storeOverride !== null)) {
     throw new Error("Invalid station access settings response.");
   }
+  const sharedControlResult = await database.rpc("get_pos_shared_mode_control_v1", {
+    target_organization_id: context.organization.id,
+  });
+  if (sharedControlResult.error) throw new Error("Unable to load shared access control.");
+  const sharedControl = sharedModeControlResponseSchema.safeParse(sharedControlResult.data);
+  if (!sharedControl.success
+    || sharedControl.data.organizationId !== context.organization.id) {
+    throw new Error("Invalid shared access control response.");
+  }
+  const sharedProfileResult = await database.rpc("get_pos_shared_profile_configuration_v1", {
+    target_organization_id: context.organization.id,
+  });
+  if (sharedProfileResult.error) throw new Error("Unable to load shared permissions.");
+  const sharedProfile = sharedProfileResponseSchema.safeParse(sharedProfileResult.data);
+  if (!sharedProfile.success
+    || sharedProfile.data.organizationId !== context.organization.id) {
+    throw new Error("Invalid shared permissions response.");
+  }
+  const canManageShared = context.permissions.includes("organization.manage")
+    && context.permissions.includes("stores.manage");
+  let sharedPinStatus = null;
+  if (selectedStoreId) {
+    const sharedPinResult = await database.rpc("get_pos_shared_pin_status_v1", {
+      target_organization_id: context.organization.id,
+      target_store_id: selectedStoreId,
+    });
+    if (sharedPinResult.error) throw new Error("Unable to load shared PIN status.");
+    const parsedPin = sharedPinStatusSchema.safeParse(sharedPinResult.data);
+    if (!parsedPin.success || parsedPin.data.organizationId !== context.organization.id
+      || parsedPin.data.storeId !== selectedStoreId) {
+      throw new Error("Invalid shared PIN status response.");
+    }
+    sharedPinStatus = parsedPin.data;
+  }
   return <div className="space-y-8">
     <PageHeader eyebrow="Settings" title="Station Access"
-      description="Configure individual operator PIN rules for trusted POS stations." />
-    <StationAccessPolicyManager key={selectedStoreId ?? "organization"}
+      description="Configure operator PIN rules and organization shared-access policy for trusted POS stations." />
+    <SharedModeControl control={sharedControl.data} canManage={canManageShared} />
+    <SharedProfileControl key={sharedProfile.data.profile?.version ?? 0}
+      profile={sharedProfile.data.profile} canManage={canManageShared} />
+    <StationAccessPolicyManager key={`${selectedStoreId ?? "organization"}:${parsed.data.storeOverride?.version ?? parsed.data.organizationPolicy?.version ?? 0}`}
       organizationPolicy={parsed.data.organizationPolicy}
       storeOverride={parsed.data.storeOverride}
-      selectedStoreId={selectedStoreId} stores={stores} />
+      selectedStoreId={selectedStoreId} stores={stores}
+      sharedModeAllowed={sharedControl.data.allowed}
+      sharedProfileConfigured={sharedProfile.data.profile !== null}
+      canManageOrganizationDefault={context.permissions.includes("stores.manage")} />
+    {sharedPinStatus && selectedStoreId ? <SharedPinControl
+      key={`${selectedStoreId}:${sharedPinStatus.credentialVersion}:${sharedPinStatus.isSet}`}
+      status={sharedPinStatus}
+      locationName={stores.find((store) => store.id === selectedStoreId)?.name ?? "this location"}
+      sharedPolicyActive={sharedControl.data.allowed
+        && parsed.data.effectivePolicy?.mode === "SHARED_LOCATION_PIN"} /> : null}
   </div>;
 }

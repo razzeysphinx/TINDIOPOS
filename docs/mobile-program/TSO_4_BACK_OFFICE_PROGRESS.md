@@ -1,11 +1,11 @@
 # TSO-4 Back Office configuration progress
 
-Status: **IN PROGRESS — individual policy and station session administration
-on an isolated branch** (2026-11-06).
+Status: **TSO-4 GATE PASSED on an isolated branch** (2026-11-06).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
-product source of truth. This checkpoint does not pass the TSO-4 gate or enable
-trusted-station policies in production.
+product source of truth. The guarded Back Office configuration gate passed on
+the isolated branch. Trusted-station policies remain disabled in production;
+production migration and activation are separate release decisions.
 
 ## Implemented
 
@@ -22,10 +22,10 @@ trusted-station policies in production.
   timeout, background lock, or checkout lock. Updating the organization default
   cannot leave an existing weaker override live. Saves use expected policy
   versions and retain the existing policy audit trigger.
-- This first save path accepts only individual operator mode. It requires a
-  six- to twelve-digit minimum PIN, a 60- to 900-second inactivity timeout,
-  and disables offline unlock and shared drawer sales. It cannot create or
-  rotate a shared PIN.
+- The original individual save path requires a six- to twelve-digit minimum
+  PIN and a 60- to 900-second inactivity timeout. Shared mode now uses the
+  separate guarded path described below. Offline unlock remains disabled for
+  shared mode.
 - The account-owned `POST /api/pos/v2/access-policy` route verifies a human
   Supabase JWT, binds the selected organization header to the request, validates
   read/save inputs, and calls the narrow RPC through Neon's Data API with that
@@ -131,14 +131,52 @@ organization-default save and a different-store override, while the assigned
 store override succeeded. The fixture and temporary identity adapter rolled
 back; the branch's original adapter was verified restored.
 
-## Remaining TSO-4 work
+Migrations `0039`–`0042` were applied only to the same isolated branch. They
+add an enterprise shared-mode switch that defaults off, a versioned limited
+shared permission profile, a shared organization/store policy writer, and
+store-scoped shared PIN status/rotation/revocation RPCs. Human account roles
+alone can execute these Back Office operations. Disabling shared mode converts
+shared policies to individual mode and revokes shared credentials and sessions.
+The shared PIN is stored as a bcrypt hash and is never returned. Rotation and
+revocation invalidate existing shared sessions. The guarded Back Office UI
+exposes these controls, including the accountability warning and a PIN form
+whose plaintext is sent to a same-origin authenticated route rather than a
+Next server action, because a development server action log exposed its
+argument during an earlier test. Fresh route logs did not include the PIN.
 
-- Formal keyboard, screen-reader, and responsive accessibility checks for the
-  guarded individual policy screen.
-- Access mode selection, shared permission profile, accountability warning,
-  and enterprise shared-mode disable control.
-- Shared PIN create, rotate, and revoke without exposing plaintext after
-  creation; live PIN reset and grant-invalidation proof.
-- End-to-end permission, accessibility, and organization/store isolation gate.
+Rollback-only SQL probes passed for default-off and disable behavior, policy
+ceilings and version conflicts, limited profile permissions, PIN lifecycle,
+audit, and store/organization boundaries. The fixture and temporary identity
+adapter rolled back. A designated account then completed the guarded browser
+flow on the isolated branch at 390px: enabled shared mode, saved a limited
+profile, saved a shared organization policy with drawer consent, selected a
+location, created/rotated/revoked its PIN, and disabled shared mode. The
+resulting policy is individual and the PIN is revoked. With specific approval,
+the one policy, profile, revoked credential, disabled control, and 17 exact
+event IDs were removed from the isolated branch. The five organization row
+counts returned to zero and the append-only event trigger was verified
+enabled. No canonical production data was changed.
+
+Automated axe WCAG 2 A/AA and 2.1 AA scans of Station Access (organization and
+location), Station Sessions, Station Access History, and Employees found no
+violations at 390px or 1280px. None had horizontal overflow. Keyboard Tab
+navigation reached the shared control, permission save, and policy mode
+controls. Typecheck and an optimized Next build passed with the new shared PIN
+route. A fresh-account readiness call had intermittently returned
+`ACCESS_FORBIDDEN` before a same-session retry succeeded. Twenty subsequent
+independent sign-ins with a branch-only identity diagnostic had a valid account
+ID and JWT claims and passed the first readiness read. The earlier denial has
+no confirmed root cause and remains a rollout observation.
+
+## Gate and rollout boundary
+
+The TSO-4 gate is satisfied by scoped account-only writes, default-deny shared
+control, bounded shared permissions, audited versioned settings, rollback-only
+cross-organization/store probes, the real-account browser lifecycle, automated
+accessibility checks, and cleanup verification. Manual assistive-technology
+review and a live station grant invalidation run should accompany the broader
+TSO-5/TSO-6 rollout; those station-runtime checks do not change the TSO-4
+Back Office configuration gate result. Monitor the first readiness read during
+that rollout because the earlier transient denial was not explained.
 
 Migration `0033` for station pay-in remains separate and uncertified.

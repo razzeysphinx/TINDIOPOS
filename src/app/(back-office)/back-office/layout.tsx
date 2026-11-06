@@ -58,6 +58,8 @@ export default async function BackOfficeLayout({ children }: { children: ReactNo
     canManageRegisters: context.permissions.includes("registers.manage"),
     canUseTimeClock: context.features.time_clock && context.permissions.includes("employees.manage"),
     canManageDevices: context.permissions.includes("devices.manage"),
+    canManageStationSessions: context.permissions.includes("devices.manage")
+      && process.env.TINDIO_TSO_4_UI_ENABLED === "true",
   };
 
   return (

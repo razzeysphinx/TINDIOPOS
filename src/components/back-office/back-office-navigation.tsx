@@ -45,6 +45,7 @@ export type BackOfficeNavigationAccess = {
   canManageInventory?: boolean;
   canUseTimeClock?: boolean;
   canManageDevices?: boolean;
+  canManageStationSessions?: boolean;
   canManageCatalog?: boolean;
   canManageAdvancedSales?: boolean;
   canManageEmployees?: boolean;
@@ -248,6 +249,15 @@ const navigationGroups: NavigationGroup[] = [
         accessibleLabel: "POS Devices",
         icon: MonitorSmartphone,
         isVisible: (access) => access.canManageDevices === true,
+      },
+      {
+        href: "/back-office/station-sessions",
+        label: "Station Sessions",
+        breadcrumbLabel: "Station sessions",
+        pageTitle: "Station sessions",
+        accessibleLabel: "Station sessions",
+        icon: MonitorSmartphone,
+        isVisible: (access) => access.canManageStationSessions === true,
       },
       {
         href: "/back-office/offline-sync",

@@ -41,6 +41,13 @@ trusted-station policies in production.
 - `/back-office/station-sessions` lists recent sessions in authorized stores,
   allows a location filter, and offers confirmed revocation. It requires
   `devices.manage` and the same default-off `TINDIO_TSO_4_UI_ENABLED` flag.
+- Migration `0036_tso_back_office_access_history.sql` exposes a bounded,
+  cursor-paginated view of immutable access events to human accounts with
+  `audit.view`. Store events require readable store scope; organization-wide
+  events additionally require `stores.manage`. The response contains bounded
+  codes and identifiers, without PINs, tokens, email, or customer data.
+- `/back-office/station-access-history` provides an authorized location filter
+  and older-event navigation, behind the default-off TSO-4 UI flag.
 
 ## Verification
 
@@ -84,6 +91,12 @@ list through the API, and a 390px browser run loaded Station Sessions with the
 expected location selector and no browser errors. This UI run did not exercise
 the revoke button against a live session; the rollback-only SQL probe covered
 revocation and its audit event.
+Migration `0036` was applied only on the same isolated branch. The designated
+account read the audit RPC successfully. An invalid page limit and another
+organization returned denials. A 390px browser run opened Station Access
+History with its location selector and empty state and no browser errors.
+The branch had no retained proof events, so a populated history page and its
+pagination still need a live fixture check.
 
 ## Remaining TSO-4 work
 
@@ -93,8 +106,8 @@ revocation and its audit event.
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after
   creation; employee PIN readiness and reset.
-- Audit history display and a live browser revocation proof for the guarded
-  session page.
+- Populated audit history and pagination proof, plus a live browser revocation
+  proof for the guarded session page.
 - End-to-end permission, accessibility, and organization/store isolation gate.
 
 Migration `0033` for station pay-in remains separate and uncertified.

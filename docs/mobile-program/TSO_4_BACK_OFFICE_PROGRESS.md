@@ -15,6 +15,9 @@ trusted-station policies in production.
   requires an active store in the same organization and assigned or
   organization-wide store scope. The station database role has no execute
   privilege, and the account role has no direct policy table update privilege.
+- Migration `0038_tso_organization_policy_scope.sql` tightens the organization
+  default write path to require `stores.manage` as well. A manager restricted
+  to one store can still save an assigned-store override.
 - A store override cannot weaken the organization PIN minimum, inactivity
   timeout, background lock, or checkout lock. Updating the organization default
   cannot leave an existing weaker override live. Saves use expected policy
@@ -122,6 +125,11 @@ so first-call identity behavior remains a verification risk. In a 390px browser
 run, the employee page showed one active employee needing PIN setup and linked
 to the existing secure PIN form, with no browser errors. No credential was
 created or reset during this proof.
+Migration `0038` was applied only to the isolated branch. A savepoint-scoped
+synthetic manager with `settings.manage` and one of two stores was denied an
+organization-default save and a different-store override, while the assigned
+store override succeeded. The fixture and temporary identity adapter rolled
+back; the branch's original adapter was verified restored.
 
 ## Remaining TSO-4 work
 

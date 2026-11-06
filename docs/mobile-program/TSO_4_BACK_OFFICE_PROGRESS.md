@@ -33,6 +33,11 @@ trusted-station policies in production.
   `settings.manage`, gives version-conflict and ceiling feedback, and is hidden
   unless `TINDIO_TSO_4_UI_ENABLED=true`. The flag is off by default because
   migration `0034` is not on the canonical production branch.
+- Migration `0035_tso_back_office_station_sessions.sql` adds account-only
+  session list and revoke RPCs for `devices.manage`. Listing is capped at 100
+  and filtered to readable stores. Revocation checks the same scope, is
+  idempotent, locks the session, and emits a separate event identifying the
+  Back Office administrator. The station role cannot execute either RPC.
 
 ## Verification
 
@@ -61,16 +66,24 @@ append-only event trigger was restored and verified enabled. The branch expires
 The guarded Back Office screen passes `web:typecheck` and an optimized Next.js
 build. The first sandboxed build could not fetch the project's existing Google
 fonts; the build passed with network access.
+In a local browser pointed at the isolated branch, the designated account
+signed in, opened Station Access, saved an organization default, saved a
+stricter location override, and reloaded the expected 7-digit/180-second and
+checkout-lock values. No browser errors occurred. The two policy rows and two
+audit events from that UI proof were removed; the append-only trigger was
+verified enabled. Migration `0035` and its rollback-only SQL probe passed on
+the same branch, covering account-only grants, store isolation, revocation,
+idempotency, and the administrator audit event. Its fixture rows rolled back.
 
 ## Remaining TSO-4 work
 
-- In-browser accessibility and end-to-end UI verification for the guarded
-  individual policy screen.
+- Formal keyboard, screen-reader, and responsive accessibility checks for the
+  guarded individual policy screen.
 - Access mode selection, shared permission profile, accountability warning,
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after
   creation; employee PIN readiness and reset.
-- Station session list and Back Office revoke, plus audit history display.
+- Back Office UI for session list/revoke and audit history display.
 - End-to-end permission, accessibility, and organization/store isolation gate.
 
 Migration `0033` for station pay-in remains separate and uncertified.

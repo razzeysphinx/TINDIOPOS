@@ -95,8 +95,20 @@ Migration `0036` was applied only on the same isolated branch. The designated
 account read the audit RPC successfully. An invalid page limit and another
 organization returned denials. A 390px browser run opened Station Access
 History with its location selector and empty state and no browser errors.
-The branch had no retained proof events, so a populated history page and its
-pagination still need a live fixture check.
+The initial branch had no retained proof events. A second live proof created
+one fixed-ID individual policy and operator session and 55 fixed-ID history
+events on the isolated branch. The first audit page showed 48 synthetic events
+alongside the policy/session events; the older page showed the remaining seven.
+The guarded Station Sessions page showed the open session, revoked it through
+the confirmed action, and reloaded the revoked state. Station Access History
+then showed `BACK_OFFICE_SESSION_REVOKED`. The stored session had
+`MANUAL_REVOKE`, a lock, and a revocation timestamp; the Back Office event
+recorded the acting employee and exact session. No browser errors occurred.
+The fixture produced 60 events in total, including the policy, unlock, lock,
+operator revocation, and Back Office revocation records. With explicit approval,
+the 60 exact event IDs, fixed-ID session, and fixed-ID policy were removed from
+the isolated branch. The test organization's event count and both fixture row
+counts returned to zero; the append-only event trigger was verified enabled.
 
 ## Remaining TSO-4 work
 
@@ -106,8 +118,6 @@ pagination still need a live fixture check.
   and enterprise shared-mode disable control.
 - Shared PIN create, rotate, and revoke without exposing plaintext after
   creation; employee PIN readiness and reset.
-- Populated audit history and pagination proof, plus a live browser revocation
-  proof for the guarded session page.
 - End-to-end permission, accessibility, and organization/store isolation gate.
 
 Migration `0033` for station pay-in remains separate and uncertified.

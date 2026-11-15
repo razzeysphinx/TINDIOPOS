@@ -648,6 +648,13 @@ export async function getPosDeviceIdentity(organizationId: string) {
   );
 }
 
+export async function listPosDeviceIdentities() {
+  return readFromStore(
+    DEVICE_IDENTITY_STORE,
+    (store) => store.getAll() as IDBRequest<PosDeviceIdentity[]>,
+  );
+}
+
 export async function savePosDeviceIdentity(identity: PosDeviceIdentity) {
   await writeToStore(DEVICE_IDENTITY_STORE, (store) => store.put(identity));
   return identity;

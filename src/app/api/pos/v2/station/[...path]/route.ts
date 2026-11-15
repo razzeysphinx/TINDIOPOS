@@ -1,0 +1,67 @@
+import { randomUUID } from "node:crypto";
+
+const stationPaths = new Set([
+  "bootstrap",
+  "operators",
+  "unlock/employee",
+  "unlock/shared",
+  "operator/refresh",
+  "operator/lock",
+  "operator/revoke",
+]);
+
+const noStore = { "Cache-Control": "private, no-store" };
+
+function error(reason: string, status: number) {
+  return Response.json({ ok: false, reason, requestId: randomUUID() },
+    { status, headers: noStore });
+}
+
+export async function POST(request: Request, context: {
+  params: Promise<{ path: string[] }>;
+}) {
+  if (process.env.TINDIO_TSO_5_WEB_ENABLED !== "true") return error("STATION_NOT_ENROLLED", 404);
+  const path = (await context.params).path.join("/");
+  if (!stationPaths.has(path)) return error("INVALID_REQUEST", 404);
+  const origin = request.headers.get("origin");
+  if (!origin || origin !== new URL(request.url).origin) return error("INVALID_REQUEST", 403);
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return error("INVALID_REQUEST", 415);
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > 16_384) {
+    return error("INVALID_REQUEST", 413);
+  }
+  const body = await request.text();
+  if (body.length > 16_384) return error("INVALID_REQUEST", 413);
+  try { JSON.parse(body); } catch { return error("INVALID_REQUEST", 400); }
+
+  const configured = process.env.TINDIO_STATION_BACKEND_URL;
+  if (!configured) return error("SERVICE_UNAVAILABLE", 503);
+  let target: URL;
+  try {
+    const base = new URL(configured);
+    if (base.protocol !== "https:" && !(base.protocol === "http:"
+      && ["localhost", "127.0.0.1"].includes(base.hostname))) {
+      return error("SERVICE_UNAVAILABLE", 503);
+    }
+    target = new URL(`/api/pos/v2/station/${path}`, base);
+    if (target.origin === new URL(request.url).origin) return error("SERVICE_UNAVAILABLE", 503);
+  } catch { return error("SERVICE_UNAVAILABLE", 503); }
+
+  try {
+    const upstream = await fetch(target, {
+      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    const payload = await upstream.text();
+    if (payload.length > 65_536 || !upstream.headers.get("content-type")?.includes("application/json")) {
+      return error("SERVICE_UNAVAILABLE", 503);
+    }
+    return new Response(payload, { status: upstream.status,
+      headers: { ...noStore, "Content-Type": "application/json",
+        ...(upstream.headers.get("x-tindio-request-id")
+          ? { "x-tindio-request-id": upstream.headers.get("x-tindio-request-id")! } : {}) } });
+  } catch {
+    return error("SERVICE_UNAVAILABLE", 503);
+  }
+}

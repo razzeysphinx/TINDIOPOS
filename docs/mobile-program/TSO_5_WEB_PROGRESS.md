@@ -1,0 +1,50 @@
+# TSO-5 web station progress
+
+Status: **IN PROGRESS — guarded access preview** (2026-11-15).
+
+The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
+product source of truth. The TSO-5 gate has **not** passed.
+
+## First slice
+
+- `/pos/station` is available only with `TINDIO_TSO_5_WEB_ENABLED=true`.
+  It reads enrolled browser device identities from IndexedDB, verifies the
+  selected station, loads eligible employees in individual mode, and offers
+  individual or shared PIN unlock according to the server policy.
+- With the same flag on, `/pos` checks for local station enrollment before
+  loading account-based POS. An enrolled browser enters `/pos/station`; a
+  browser without enrollment continues through the compatibility account
+  flow. With the flag off, the existing POS entry remains unchanged.
+- The station grant stays in React memory. Reloading the page returns to a
+  locked state. A manual lock clears it immediately, then calls the backend
+  lock endpoint. Inactivity and backgrounding use the server policy to lock.
+- A same-origin, path-allowlisted bridge calls the existing station backend.
+  `TINDIO_STATION_BACKEND_URL` must point to that backend over HTTPS (or
+  localhost HTTP for development). The bridge does not forward browser
+  cookies or account tokens. It requires a same-origin POST with JSON and
+  returns no-store responses.
+- The preview shows explicit recovery messages for revoked enrollment,
+  mismatched binding, policy changes, lockout, missing PIN, and service failure.
+- `web:typecheck` passed. An optimized build passed after granting network
+  access for the project's existing Google font dependency. A local route
+  check returned 503 with no backend URL, 404 for an unknown station path,
+  and 403 for a foreign origin. At 390px, the no-enrollment screen rendered
+  with its heading and no horizontal overflow. A separate 390px browser check
+  placed a synthetic device identity in a fresh IndexedDB context and confirmed
+  `/pos` routed to `/pos/station` with the Verify station control. The synthetic
+  identity existed only in that disposable browser context.
+
+## Still required for the TSO-5 gate
+
+- Replace the preview with an integrated station terminal after station-owned
+  sale and other protected operation paths are ready.
+- Bind the active operator grant to station sale, receipt, shift, and manager
+  approval requests. The current web sale UI still uses account authorization,
+  so the preview intentionally has no sale action.
+- Cover lock/switch, grant refresh, revocation, checkout lock, and recovery of
+  durable local work in the integrated terminal.
+- Finish browser storage hardening, responsive keyboard/touch checks, and the
+  full Playwright gate from enrollment through sale attribution and revocation.
+
+Production remains flag-off. The isolated TSO-04 proof branch has expired;
+live integrated TSO-05 proof requires a new isolated database branch.

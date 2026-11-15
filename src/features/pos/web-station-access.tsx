@@ -1,0 +1,174 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import type {
+  PosEligibleOperator, PosOperatorGrantResponse, PosOperatorListResponse,
+  PosStationBootstrapResponse,
+} from "@tindio/contracts/station-operator";
+import { POS_OPERATOR_PROTOCOL_VERSION } from "@tindio/contracts/station-operator";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { listPosDeviceIdentities, type PosDeviceIdentity } from "@/features/offline/offline-store";
+
+type ReadyBootstrap = Extract<PosStationBootstrapResponse, { ok: true }>;
+type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
+
+const recovery: Record<string, string> = {
+  STATION_REVOKED: "This station was revoked. Ask an authorized manager to enroll it again.",
+  STATION_NOT_ENROLLED: "This browser is not enrolled. Ask an authorized manager to enroll this station.",
+  STATION_BINDING_INVALID: "The station binding changed. Ask an authorized manager to review it.",
+  CLIENT_UPGRADE_REQUIRED: "Update this browser station before continuing.",
+  ACCESS_MODE_MISMATCH: "The access policy changed. Reload the station to continue.",
+  POLICY_CHANGED: "The access policy changed. Reload the station to continue.",
+  PIN_LOCKED: "Too many PIN attempts. Wait before trying again or ask a manager for help.",
+  PIN_NOT_SET: "The PIN is not ready. Ask a manager to set it in Back Office.",
+  PIN_INVALID: "That PIN was not accepted. Try again.",
+  OPERATOR_UNAUTHORIZED: "This employee cannot use this station. Ask a manager to review access.",
+  SERVICE_UNAVAILABLE: "Station service is unavailable. Check the connection and retry.",
+};
+
+async function stationPost<T>(path: string, identity: PosDeviceIdentity, extra: object = {}): Promise<T> {
+  const response = await fetch(`/api/pos/v2/station/${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+    body: JSON.stringify({ protocolVersion: POS_OPERATOR_PROTOCOL_VERSION,
+      organizationId: identity.organizationId,
+      device: { deviceId: identity.deviceId, secret: identity.secret,
+        appVersion: identity.appVersion }, ...extra }),
+  });
+  const result: unknown = await response.json();
+  if (!result || typeof result !== "object") throw new Error("SERVICE_UNAVAILABLE");
+  return result as T;
+}
+
+export function WebStationAccess() {
+  const [identities, setIdentities] = useState<PosDeviceIdentity[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [station, setStation] = useState<ReadyBootstrap | null>(null);
+  const [operators, setOperators] = useState<PosEligibleOperator[]>([]);
+  const [employeeId, setEmployeeId] = useState("");
+  const [pin, setPin] = useState("");
+  const [grant, setGrant] = useState<ActiveGrant | null>(null);
+  const [status, setStatus] = useState("Checking enrolled stations…");
+  const [busy, setBusy] = useState(false);
+  const identity = identities.find((item) => item.organizationId === selectedId) ?? null;
+
+  useEffect(() => {
+    void listPosDeviceIdentities().then((found) => {
+      setIdentities(found);
+      setSelectedId(found[0]?.organizationId ?? "");
+      setStatus(found.length ? "Select an enrolled station to continue." :
+        "This browser has no enrolled station. Ask an authorized manager to enroll it.");
+    }).catch(() => setStatus("Station storage is unavailable. Check browser storage and retry."));
+  }, []);
+
+  const bootstrap = useCallback(async () => {
+    if (!identity) return;
+    setBusy(true); setStation(null); setGrant(null); setOperators([]);
+    setStatus("Verifying station…");
+    try {
+      const result = await stationPost<PosStationBootstrapResponse>("bootstrap", identity);
+      if (!result.ok) { setStatus(recovery[result.reason] ?? "Station verification failed. Ask a manager for help."); return; }
+      if (result.organizationId !== identity.organizationId || result.deviceId !== identity.deviceId) {
+        setStatus("Station identity did not match. Ask a manager to review enrollment."); return;
+      }
+      setStation(result);
+      setStatus("Station verified. Enter an operator PIN to unlock.");
+      if (result.policy.mode === "INDIVIDUAL_OPERATOR_PIN") {
+        const list = await stationPost<PosOperatorListResponse>("operators", identity);
+        if (!list.ok) { setStatus(recovery[list.reason] ?? "Operator list is unavailable."); return; }
+        setOperators(list.operators);
+        setEmployeeId(list.operators[0]?.employeeId ?? "");
+      }
+    } catch { setStatus(recovery.SERVICE_UNAVAILABLE); }
+    finally { setBusy(false); }
+  }, [identity]);
+
+  const lock = useCallback(async () => {
+    if (!identity || !grant) return;
+    const current = grant;
+    setGrant(null); setPin(""); setStatus("Station locked. Enter a PIN to switch or resume.");
+    try {
+      const result = await stationPost<{ ok: boolean }>("operator/lock", identity, { grant: current.grant });
+      if (!result.ok) setStatus("Station locked here. Reconnect and verify the station before unlocking again.");
+    } catch { setStatus("Station locked here. Reconnect before unlocking again."); }
+  }, [grant, identity]);
+
+  useEffect(() => {
+    if (!grant || !station) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => { clearTimeout(timer); timer = setTimeout(() => { void lock(); },
+      Math.max(0, Math.min(station.policy.autoLockSeconds * 1000,
+        Date.parse(grant.expiresAt) - Date.now()))); };
+    const hidden = () => { if (document.hidden && station.policy.lockOnBackground) void lock(); };
+    reset();
+    window.addEventListener("pointerdown", reset);
+    window.addEventListener("keydown", reset);
+    document.addEventListener("visibilitychange", hidden);
+    return () => { clearTimeout(timer); window.removeEventListener("pointerdown", reset);
+      window.removeEventListener("keydown", reset); document.removeEventListener("visibilitychange", hidden); };
+  }, [grant, station, lock]);
+
+  async function unlock() {
+    if (!identity || !station || busy) return;
+    setBusy(true); setStatus("Checking PIN…");
+    try {
+      const result = await stationPost<PosOperatorGrantResponse>(
+        station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? "unlock/employee" : "unlock/shared",
+        identity, station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? { employeeId, pin } : { pin },
+      );
+      setPin("");
+      if (!result.ok) { setStatus(recovery[result.reason] ?? "Unlock was denied. Ask a manager for help."); return; }
+      setGrant(result);
+      setStatus(`${result.operator.displayName} unlocked this station.`);
+    } catch { setPin(""); setStatus(recovery.SERVICE_UNAVAILABLE); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="min-h-svh bg-background px-4 py-8 sm:px-6">
+    <section className="mx-auto max-w-lg space-y-6 rounded-xl border bg-card p-5 shadow-sm sm:p-8">
+      <div><p className="text-sm font-semibold text-primary">TINDIO station</p>
+        <h1 className="mt-1 text-2xl font-semibold">Operator access</h1></div>
+      <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{status}</p>
+      {identities.length > 1 ? <div className="space-y-2"><Label htmlFor="station-choice">Enrolled organization</Label>
+        <select id="station-choice" className="w-full rounded-md border bg-background p-3"
+          disabled={busy || Boolean(grant)}
+          value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setStation(null); setGrant(null); }}>
+          {identities.map((item) => <option key={item.organizationId} value={item.organizationId}>
+            {item.binding?.deviceName ?? item.organizationId}
+          </option>)}
+        </select></div> : null}
+      {identity && !station ? <Button type="button" disabled={busy} onClick={() => { void bootstrap(); }}>
+        {busy ? "Verifying…" : "Verify station"}</Button> : null}
+      {station ? <div className="space-y-5">
+        <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <p className="font-medium">{station.deviceName}</p>
+          <p>Location {station.storeId} · Register {station.registerId}</p>
+          <p>{station.policy.mode === "SHARED_LOCATION_PIN" ? "Shared location access" : "Individual employee access"}</p>
+        </div>
+        {grant ? <div className="space-y-3"><p className="font-medium">Active operator: {grant.operator.displayName}</p>
+          <Button type="button" variant="outline" onClick={() => { void lock(); }}>Lock and switch operator</Button>
+          <p className="text-xs text-muted-foreground">Sales remain unavailable in this TSO-05 access preview.</p>
+        </div> : <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void unlock(); }}>
+          {station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? <div className="space-y-2">
+            <Label htmlFor="station-employee">Employee</Label>
+            <select id="station-employee" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)}
+              className="w-full rounded-md border bg-background p-3">
+              {operators.map((operator) => <option key={operator.employeeId} value={operator.employeeId}
+                disabled={!operator.pinReady}>{operator.displayName}{operator.pinReady ? "" : " · PIN setup needed"}</option>)}
+            </select></div> : <p className="text-sm">Shared activity is recorded as a shared location operator, not an individual employee.</p>}
+          <div className="space-y-2"><Label htmlFor="station-pin">Operator PIN</Label>
+            <Input id="station-pin" type="password" inputMode="numeric" autoComplete="off"
+              value={pin} maxLength={12} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} /></div>
+          <Button type="submit" disabled={busy || pin.length < station.policy.pinMinLength
+            || (station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" && !employeeId)}>
+            {busy ? "Checking…" : "Unlock station"}</Button>
+          <Button type="button" variant="ghost" disabled={busy}
+            onClick={() => { void bootstrap(); }}>Verify again</Button>
+        </form>}
+      </div> : null}
+    </section>
+  </main>;
+}

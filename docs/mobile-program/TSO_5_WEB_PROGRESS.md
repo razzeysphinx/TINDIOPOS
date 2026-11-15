@@ -60,6 +60,13 @@ product source of truth. The TSO-5 gate has **not** passed.
 - Bind the active operator grant to station sale, receipt, shift, and manager
   approval requests. The current web sale UI still uses account authorization;
   the station preview displays the catalog but has no sale action yet.
+- Add a station-scoped checkout outcome lookup by idempotency key before
+  enabling sale submission. The existing checkout replay requires the original
+  operator session. After a response is lost and that session locks or the page
+  reloads, a new grant cannot safely determine whether the sale committed.
+  The lookup must return only a sale from the same station and authorized
+  actor scope, so the browser can recover an uncertain checkout without
+  creating a second sale.
 - Cover lock/switch, grant refresh, revocation, checkout lock, and recovery of
   durable local work in the integrated terminal.
 - Finish browser storage hardening, responsive keyboard/touch checks, and the

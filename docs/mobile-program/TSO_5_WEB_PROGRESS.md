@@ -1,6 +1,6 @@
 # TSO-5 web station progress
 
-Status: **IN PROGRESS — guarded access preview** (2026-11-15).
+Status: **IN PROGRESS — guarded access and cash catalog preview** (2026-11-15).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
 product source of truth. The TSO-5 gate has **not** passed.
@@ -41,23 +41,29 @@ product source of truth. The TSO-5 gate has **not** passed.
 - A 390px Playwright lifecycle check with a disposable synthetic browser
   identity and mocked station API verified individual unlock, a successful
   grant refresh, revocation on the next refresh, local lock, and no horizontal
-  overflow. It also verified that the bridge rejects a streamed oversized
+  overflow. The unlocked preview also loaded the scoped cash catalog. It
+  verified that the bridge rejects a streamed oversized
   request and a foreign origin. It did not use or change a live database.
+- Migration `0043` adds a bounded station catalog read. It requires a live
+  operator session with POS, sale, and payment permissions, derives store
+  scope from that session, and returns available products and cash methods.
+  The station role receives function execution only, with no direct catalog
+  table access. A rollback-only SQL proof passed on the disposable
+  `tso5-cash-catalog-proof-20261115` branch of the canonical Neon project,
+  including store isolation, wrong credentials, permission change, and lock.
+  The synthetic records rolled back. The canonical branch was not changed.
 
 ## Still required for the TSO-5 gate
 
 - Replace the preview with an integrated station terminal after station-owned
   sale and other protected operation paths are ready.
-- Add station-authorized catalog and cash-payment reads. The current backend
-  has a station cash checkout mutation but no station catalog API, so an
-  unsigned-in worker cannot prepare that sale through the web UI yet.
 - Bind the active operator grant to station sale, receipt, shift, and manager
-  approval requests. The current web sale UI still uses account authorization,
-  so the preview intentionally has no sale action.
+  approval requests. The current web sale UI still uses account authorization;
+  the station preview displays the catalog but has no sale action yet.
 - Cover lock/switch, grant refresh, revocation, checkout lock, and recovery of
   durable local work in the integrated terminal.
 - Finish browser storage hardening, responsive keyboard/touch checks, and the
   full Playwright gate from enrollment through sale attribution and revocation.
 
-Production remains flag-off. The isolated TSO-04 proof branch has expired;
-live integrated TSO-05 proof requires a new isolated database branch.
+Production remains flag-off. The disposable TSO-05 catalog proof branch
+expires on 2026-11-17. Live integrated TSO-05 sale proof is still required.

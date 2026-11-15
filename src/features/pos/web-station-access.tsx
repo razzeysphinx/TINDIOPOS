@@ -6,12 +6,13 @@ import type {
   PosEligibleOperator, PosOperatorGrantResponse, PosOperatorListResponse,
   PosStationBootstrapResponse,
 } from "@tindio/contracts/station-operator";
-import { POS_OPERATOR_PROTOCOL_VERSION } from "@tindio/contracts/station-operator";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listPosDeviceIdentities, type PosDeviceIdentity } from "@/features/offline/offline-store";
+import { stationPost } from "@/features/pos/web-station-api";
+import { WebStationCashCatalog } from "@/features/pos/web-station-cash-catalog";
 
 type ReadyBootstrap = Extract<PosStationBootstrapResponse, { ok: true }>;
 type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
@@ -32,19 +33,6 @@ const recovery: Record<string, string> = {
   PERMISSION_CHANGED: "Operator permissions changed. Enter a PIN to continue.",
   SERVICE_UNAVAILABLE: "Station service is unavailable. Check the connection and retry.",
 };
-
-async function stationPost<T>(path: string, identity: PosDeviceIdentity, extra: object = {}): Promise<T> {
-  const response = await fetch(`/api/pos/v2/station/${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
-    body: JSON.stringify({ protocolVersion: POS_OPERATOR_PROTOCOL_VERSION,
-      organizationId: identity.organizationId,
-      device: { deviceId: identity.deviceId, secret: identity.secret,
-        appVersion: identity.appVersion }, ...extra }),
-  });
-  const result: unknown = await response.json();
-  if (!result || typeof result !== "object") throw new Error("SERVICE_UNAVAILABLE");
-  return result as T;
-}
 
 export function WebStationAccess() {
   const [identities, setIdentities] = useState<PosDeviceIdentity[]>([]);
@@ -200,7 +188,9 @@ export function WebStationAccess() {
         </div>
         {grant ? <div className="space-y-3"><p className="font-medium">Active operator: {grant.operator.displayName}</p>
           <Button type="button" variant="outline" onClick={() => { void lock(); }}>Lock and switch operator</Button>
-          <p className="text-xs text-muted-foreground">Sales remain unavailable in this TSO-05 access preview.</p>
+          {identity ? <WebStationCashCatalog identity={identity} grant={grant}
+            storeId={station.storeId} registerId={station.registerId}
+            onAccessLost={() => { void lock(); }} /> : null}
         </div> : <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void unlock(); }}>
           {station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? <div className="space-y-2">
             <Label htmlFor="station-employee">Employee</Label>

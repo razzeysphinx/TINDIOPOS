@@ -9,6 +9,8 @@ const registerId = "00000000-0000-4000-8000-000000000004";
 const employeeId = "00000000-0000-4000-8000-000000000005";
 const policyId = "00000000-0000-4000-8000-000000000006";
 const sessionId = "00000000-0000-4000-8000-000000000007";
+const productId = "00000000-0000-4000-8000-000000000008";
+const paymentId = "00000000-0000-4000-8000-000000000009";
 const oversized = await fetch(`${origin}/api/pos/v2/station/bootstrap`, {
   method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
   body: new ReadableStream({ start(controller) {
@@ -43,6 +45,11 @@ try {
       { employeeId, displayName: "Test Operator", employeeNumber: "100",
         pinReady: true }] };
     else if (path.endsWith("/unlock/employee")) data = success;
+    else if (path.endsWith("/catalog/cash")) data = { ok: true,
+      organizationId, storeId, registerId, operatorSessionId: sessionId,
+      currencyCode: "PHP", items: [{ productId, variantId: null,
+        name: "Test Bread", sku: null, unit: "each", priceMinor: 125 }],
+      cashPaymentMethods: [{ id: paymentId, name: "Cash" }] };
     else if (path.endsWith("/operator/refresh")) {
       refreshes += 1;
       data = refreshes === 1 ? { ...success, grant: "synthetic-refreshed-grant" }
@@ -75,6 +82,7 @@ try {
   await page.getByLabel("Operator PIN").fill("123456");
   await page.getByRole("button", { name: "Unlock station" }).click();
   await page.getByText("Active operator: Test Operator").waitFor();
+  await page.getByText("Test Bread").waitFor();
   await Promise.all([
     page.waitForResponse((response) => response.url().endsWith("/operator/refresh")),
     page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))),

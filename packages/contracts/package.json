@@ -36,6 +36,10 @@
       "types": "./src/station-checkout.ts",
       "default": "./src/station-checkout.ts"
     },
+    "./station-cash-catalog": {
+      "types": "./src/station-cash-catalog.ts",
+      "default": "./src/station-cash-catalog.ts"
+    },
     "./station-cash-movement": {
       "types": "./src/station-cash-movement.ts",
       "default": "./src/station-cash-movement.ts"

@@ -8,6 +8,7 @@ const stationPaths = new Set([
   "operator/refresh",
   "operator/lock",
   "operator/revoke",
+  "catalog/cash",
 ]);
 
 const noStore = { "Cache-Control": "private, no-store" };

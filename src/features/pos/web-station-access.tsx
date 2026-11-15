@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type {
   PosEligibleOperator, PosOperatorGrantResponse, PosOperatorListResponse,
@@ -27,6 +27,9 @@ const recovery: Record<string, string> = {
   PIN_NOT_SET: "The PIN is not ready. Ask a manager to set it in Back Office.",
   PIN_INVALID: "That PIN was not accepted. Try again.",
   OPERATOR_UNAUTHORIZED: "This employee cannot use this station. Ask a manager to review access.",
+  GRANT_REVOKED: "This operator session was revoked. Enter a PIN to continue.",
+  GRANT_EXPIRED: "This operator session expired. Enter a PIN to continue.",
+  PERMISSION_CHANGED: "Operator permissions changed. Enter a PIN to continue.",
   SERVICE_UNAVAILABLE: "Station service is unavailable. Check the connection and retry.",
 };
 
@@ -53,6 +56,9 @@ export function WebStationAccess() {
   const [grant, setGrant] = useState<ActiveGrant | null>(null);
   const [status, setStatus] = useState("Checking enrolled stations…");
   const [busy, setBusy] = useState(false);
+  const lastActivityAt = useRef(Date.now());
+  const refreshing = useRef(false);
+  const grantGeneration = useRef(0);
   const identity = identities.find((item) => item.organizationId === selectedId) ?? null;
 
   useEffect(() => {
@@ -66,6 +72,7 @@ export function WebStationAccess() {
 
   const bootstrap = useCallback(async () => {
     if (!identity) return;
+    grantGeneration.current += 1;
     setBusy(true); setStation(null); setGrant(null); setOperators([]);
     setStatus("Verifying station…");
     try {
@@ -88,28 +95,69 @@ export function WebStationAccess() {
 
   const lock = useCallback(async () => {
     if (!identity || !grant) return;
+    grantGeneration.current += 1;
     const current = grant;
     setGrant(null); setPin(""); setStatus("Station locked. Enter a PIN to switch or resume.");
     try {
       const result = await stationPost<{ ok: boolean }>("operator/lock", identity, { grant: current.grant });
-      if (!result.ok) setStatus("Station locked here. Reconnect and verify the station before unlocking again.");
-    } catch { setStatus("Station locked here. Reconnect before unlocking again."); }
+      if (!result.ok) {
+        setStation(null);
+        setStatus("Station locked here. Reconnect and verify the station before unlocking again.");
+      }
+    } catch {
+      setStation(null);
+      setStatus("Station locked here. Reconnect before unlocking again.");
+    }
   }, [grant, identity]);
+
+  const refreshGrant = useCallback(async () => {
+    if (!identity || !grant || !station || refreshing.current) return;
+    const generation = grantGeneration.current;
+    refreshing.current = true;
+    try {
+      const result = await stationPost<PosOperatorGrantResponse>("operator/refresh", identity,
+        { grant: grant.grant });
+      if (generation !== grantGeneration.current) return;
+      if (!result.ok || result.sessionId !== grant.sessionId
+        || result.operator.kind !== grant.operator.kind
+        || result.operator.employeeId !== grant.operator.employeeId
+        || result.policyVersion !== station.policy.version
+        || Date.parse(result.expiresAt) <= Date.now()) {
+        await lock();
+        setStatus(!result.ok ? recovery[result.reason] ?? "Operator access changed. Enter a PIN again."
+          : "Operator access changed. Enter a PIN again.");
+        return;
+      }
+      setGrant(result);
+    } catch {
+      if (generation !== grantGeneration.current) return;
+      await lock();
+      setStatus("Station connection was lost. Verify the station before unlocking again.");
+    } finally { refreshing.current = false; }
+  }, [grant, identity, lock, station]);
 
   useEffect(() => {
     if (!grant || !station) return;
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => { clearTimeout(timer); timer = setTimeout(() => { void lock(); },
-      Math.max(0, Math.min(station.policy.autoLockSeconds * 1000,
+      Math.max(0, Math.min(station.policy.autoLockSeconds * 1000
+        - (Date.now() - lastActivityAt.current),
         Date.parse(grant.expiresAt) - Date.now()))); };
-    const hidden = () => { if (document.hidden && station.policy.lockOnBackground) void lock(); };
+    const activity = () => { lastActivityAt.current = Date.now(); reset(); };
+    const visibility = () => {
+      if (document.hidden && station.policy.lockOnBackground) void lock();
+      else if (!document.hidden) void refreshGrant();
+    };
     reset();
-    window.addEventListener("pointerdown", reset);
-    window.addEventListener("keydown", reset);
-    document.addEventListener("visibilitychange", hidden);
-    return () => { clearTimeout(timer); window.removeEventListener("pointerdown", reset);
-      window.removeEventListener("keydown", reset); document.removeEventListener("visibilitychange", hidden); };
-  }, [grant, station, lock]);
+    const interval = window.setInterval(() => { void refreshGrant(); }, 60_000);
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
+    document.addEventListener("visibilitychange", visibility);
+    return () => { clearTimeout(timer); window.clearInterval(interval);
+      window.removeEventListener("pointerdown", activity);
+      window.removeEventListener("keydown", activity);
+      document.removeEventListener("visibilitychange", visibility); };
+  }, [grant, station, lock, refreshGrant]);
 
   async function unlock() {
     if (!identity || !station || busy) return;
@@ -121,6 +169,8 @@ export function WebStationAccess() {
       );
       setPin("");
       if (!result.ok) { setStatus(recovery[result.reason] ?? "Unlock was denied. Ask a manager for help."); return; }
+      lastActivityAt.current = Date.now();
+      grantGeneration.current += 1;
       setGrant(result);
       setStatus(`${result.operator.displayName} unlocked this station.`);
     } catch { setPin(""); setStatus(recovery.SERVICE_UNAVAILABLE); }

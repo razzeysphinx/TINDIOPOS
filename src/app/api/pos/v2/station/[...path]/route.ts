@@ -12,6 +12,29 @@ const stationPaths = new Set([
 
 const noStore = { "Cache-Control": "private, no-store" };
 
+async function readCapped(stream: ReadableStream<Uint8Array> | null, limit: number) {
+  if (!stream) return "";
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder().decode(bytes);
+  } finally { reader.releaseLock(); }
+}
+
 function error(reason: string, status: number) {
   return Response.json({ ok: false, reason, requestId: randomUUID() },
     { status, headers: noStore });
@@ -31,8 +54,8 @@ export async function POST(request: Request, context: {
   if (Number(request.headers.get("content-length") ?? 0) > 16_384) {
     return error("INVALID_REQUEST", 413);
   }
-  const body = await request.text();
-  if (body.length > 16_384) return error("INVALID_REQUEST", 413);
+  const body = await readCapped(request.body, 16_384);
+  if (body === null) return error("INVALID_REQUEST", 413);
   try { JSON.parse(body); } catch { return error("INVALID_REQUEST", 400); }
 
   const configured = process.env.TINDIO_STATION_BACKEND_URL;
@@ -53,8 +76,8 @@ export async function POST(request: Request, context: {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
-    const payload = await upstream.text();
-    if (payload.length > 65_536 || !upstream.headers.get("content-type")?.includes("application/json")) {
+    const payload = await readCapped(upstream.body, 65_536);
+    if (payload === null || !upstream.headers.get("content-type")?.includes("application/json")) {
       return error("SERVICE_UNAVAILABLE", 503);
     }
     return new Response(payload, { status: upstream.status,

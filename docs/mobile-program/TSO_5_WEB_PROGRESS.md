@@ -18,6 +18,11 @@ product source of truth. The TSO-5 gate has **not** passed.
 - The station grant stays in React memory. Reloading the page returns to a
   locked state. A manual lock clears it immediately, then calls the backend
   lock endpoint. Inactivity and backgrounding use the server policy to lock.
+- While unlocked, the preview refreshes the grant through the backend every
+  minute and on return to a visible tab. Refresh repeats the server's session,
+  policy, permission, and revocation checks. A failed or mismatched refresh
+  clears local access; the inactivity deadline remains anchored to the last
+  pointer or keyboard activity, even when refresh succeeds.
 - A same-origin, path-allowlisted bridge calls the existing station backend.
   `TINDIO_STATION_BACKEND_URL` must point to that backend over HTTPS (or
   localhost HTTP for development). The bridge does not forward browser
@@ -33,11 +38,19 @@ product source of truth. The TSO-5 gate has **not** passed.
   placed a synthetic device identity in a fresh IndexedDB context and confirmed
   `/pos` routed to `/pos/station` with the Verify station control. The synthetic
   identity existed only in that disposable browser context.
+- A 390px Playwright lifecycle check with a disposable synthetic browser
+  identity and mocked station API verified individual unlock, a successful
+  grant refresh, revocation on the next refresh, local lock, and no horizontal
+  overflow. It also verified that the bridge rejects a streamed oversized
+  request and a foreign origin. It did not use or change a live database.
 
 ## Still required for the TSO-5 gate
 
 - Replace the preview with an integrated station terminal after station-owned
   sale and other protected operation paths are ready.
+- Add station-authorized catalog and cash-payment reads. The current backend
+  has a station cash checkout mutation but no station catalog API, so an
+  unsigned-in worker cannot prepare that sale through the web UI yet.
 - Bind the active operator grant to station sale, receipt, shift, and manager
   approval requests. The current web sale UI still uses account authorization,
   so the preview intentionally has no sale action.

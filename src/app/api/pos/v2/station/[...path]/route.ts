@@ -9,6 +9,7 @@ const stationPaths = new Set([
   "operator/lock",
   "operator/revoke",
   "catalog/cash",
+  "checkout/cash/outcome",
 ]);
 
 const noStore = { "Cache-Control": "private, no-store" };

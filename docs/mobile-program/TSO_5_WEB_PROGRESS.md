@@ -52,6 +52,13 @@ product source of truth. The TSO-5 gate has **not** passed.
   `tso5-cash-catalog-proof-20261115` branch of the canonical Neon project,
   including store isolation, wrong credentials, permission change, and lock.
   The synthetic records rolled back. The canonical branch was not changed.
+- Migration `0044` and a typed station backend route add checkout outcome
+  recovery by idempotency key. A new grant for the same cashier on the same
+  enrolled station can recover a completed sale after the original session
+  locks. A missing or inaccessible key returns `UNKNOWN`, never a statement
+  that checkout did not commit. Rollback-only proof on the disposable branch
+  covered a completed sale, a new session, another device, another cashier,
+  and a wrong secret. The browser bridge allowlists this read-only route.
 
 ## Still required for the TSO-5 gate
 
@@ -60,13 +67,11 @@ product source of truth. The TSO-5 gate has **not** passed.
 - Bind the active operator grant to station sale, receipt, shift, and manager
   approval requests. The current web sale UI still uses account authorization;
   the station preview displays the catalog but has no sale action yet.
-- Add a station-scoped checkout outcome lookup by idempotency key before
-  enabling sale submission. The existing checkout replay requires the original
-  operator session. After a response is lost and that session locks or the page
-  reloads, a new grant cannot safely determine whether the sale committed.
-  The lookup must return only a sale from the same station and authorized
-  actor scope, so the browser can recover an uncertain checkout without
-  creating a second sale.
+- Wire a durable pending-sale record to the station checkout and outcome
+  routes before enabling browser sale submission. After a lost response, the
+  browser must keep the original key, block a second sale, and resolve the
+  outcome under a new grant. `UNKNOWN` must remain unresolved until a
+  completed sale is found or a human reconciles it.
 - Cover lock/switch, grant refresh, revocation, checkout lock, and recovery of
   durable local work in the integrated terminal.
 - Finish browser storage hardening, responsive keyboard/touch checks, and the

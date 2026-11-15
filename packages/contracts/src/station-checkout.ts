@@ -28,6 +28,22 @@ export const posStationCashCheckoutRequestSchema = posOperatorGrantRequestSchema
 
 export type PosStationCashCheckoutRequest = z.infer<typeof posStationCashCheckoutRequestSchema>;
 
+export const posStationCashCheckoutSuccessSchema = z.strictObject({
+  ok: z.literal(true), saleId: z.uuid(), receiptId: z.uuid(),
+  receiptNumber: z.number().int().positive().safe(),
+  totalMinor: z.number().int().positive().safe(),
+  changeMinor: z.number().int().min(0).safe(),
+  wasReplayed: z.boolean(),
+  operator: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("INDIVIDUAL_OPERATOR"),
+      employeeId: z.uuid(), sessionId: z.uuid() }),
+    z.strictObject({ kind: z.literal("SHARED_LOCATION_OPERATOR"),
+      employeeId: z.null(), sessionId: z.uuid() }),
+  ]),
+});
+export type PosStationCashCheckoutSuccess =
+  z.infer<typeof posStationCashCheckoutSuccessSchema>;
+
 // The database must derive all actor fields and payment type from rows it locks.
 // These fields let the HTTP boundary detect a malformed or cross-scope result.
 export const posStationCashCheckoutDatabaseSuccessSchema = z.object({

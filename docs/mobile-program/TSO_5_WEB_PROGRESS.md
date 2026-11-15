@@ -1,6 +1,6 @@
 # TSO-5 web station progress
 
-Status: **IN PROGRESS — guarded access and cash catalog preview** (2026-11-15).
+Status: **IN PROGRESS — guarded station cash sale preview** (2026-11-15).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
 product source of truth. The TSO-5 gate has **not** passed.
@@ -59,21 +59,32 @@ product source of truth. The TSO-5 gate has **not** passed.
   that checkout did not commit. Rollback-only proof on the disposable branch
   covered a completed sale, a new session, another device, another cashier,
   and a wrong secret. The browser bridge allowlists this read-only route.
+- The flag-gated station web screen now supports a simple cash cart and sends
+  the station-owned checkout request. Before sending, it reserves the exact
+  cart, cash method, tendered amount, actor scope, and idempotency key in a
+  dedicated IndexedDB store. An unresolved record blocks new sales. The
+  original live session may retry only the same request; a later session for
+  the same cashier checks the outcome. Completed sales stay visible until
+  acknowledged. Browser storage failure blocks checkout.
+- A 390px Playwright check with mocked station APIs proved a lost checkout
+  response, persistent pending record, page reload, new operator session,
+  completed outcome recovery, and a separate directly confirmed cash sale.
+  The second sale locked locally under `lockAfterCheckout`; after another
+  unlock, its completed receipt remained available for acknowledgment.
+  It did not use or change a live database.
 
 ## Still required for the TSO-5 gate
 
-- Replace the preview with an integrated station terminal after station-owned
-  sale and other protected operation paths are ready.
-- Bind the active operator grant to station sale, receipt, shift, and manager
-  approval requests. The current web sale UI still uses account authorization;
-  the station preview displays the catalog but has no sale action yet.
-- Wire a durable pending-sale record to the station checkout and outcome
-  routes before enabling browser sale submission. After a lost response, the
-  browser must keep the original key, block a second sale, and resolve the
-  outcome under a new grant. `UNKNOWN` must remain unresolved until a
-  completed sale is found or a human reconciles it.
-- Cover lock/switch, grant refresh, revocation, checkout lock, and recovery of
-  durable local work in the integrated terminal.
+- Complete the integrated station terminal beyond the simple cash path,
+  including station-owned receipt, shift, and manager approval requests.
+- Prove a browser sale against an isolated live Neon branch, including sale,
+  payment, stock, receipt, and operator attribution. The current browser
+  checkout proof uses mocked APIs; production remains flag-off.
+- Provide a manager reconciliation flow for an outcome that remains `UNKNOWN`.
+  The browser deliberately keeps that pending sale blocked instead of
+  allowing a different checkout key.
+- Extend lock/switch, grant refresh, revocation, checkout lock, and recovery
+  checks from the simple cash screen to the integrated terminal.
 - Finish browser storage hardening, responsive keyboard/touch checks, and the
   full Playwright gate from enrollment through sale attribution and revocation.
 

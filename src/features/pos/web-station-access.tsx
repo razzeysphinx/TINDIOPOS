@@ -190,6 +190,7 @@ export function WebStationAccess() {
           <Button type="button" variant="outline" onClick={() => { void lock(); }}>Lock and switch operator</Button>
           {identity ? <WebStationCashCatalog identity={identity} grant={grant}
             storeId={station.storeId} registerId={station.registerId}
+            lockAfterCheckout={station.policy.lockAfterCheckout}
             onAccessLost={() => { void lock(); }} /> : null}
         </div> : <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void unlock(); }}>
           {station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? <div className="space-y-2">

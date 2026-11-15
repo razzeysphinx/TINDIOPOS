@@ -11,14 +11,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PosDeviceIdentity } from "@/features/offline/offline-store";
 import { stationPost } from "@/features/pos/web-station-api";
+import { WebStationCashSale } from "@/features/pos/web-station-cash-sale";
 
 type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
 
-export function WebStationCashCatalog({ identity, grant, storeId, registerId, onAccessLost }: {
+export function WebStationCashCatalog({ identity, grant, storeId, registerId,
+  lockAfterCheckout, onAccessLost }: {
   identity: PosDeviceIdentity;
   grant: ActiveGrant;
   storeId: string;
   registerId: string;
+  lockAfterCheckout: boolean;
   onAccessLost: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -63,10 +66,6 @@ export function WebStationCashCatalog({ identity, grant, storeId, registerId, on
 
   useEffect(() => { void load(""); }, [load]);
 
-  const formatMoney = (minor: number) => catalog
-    ? new Intl.NumberFormat(undefined, { style: "currency",
-      currency: catalog.currencyCode }).format(minor / 100) : String(minor);
-
   return <section className="space-y-3 border-t pt-4" aria-labelledby="station-catalog-title">
     <h2 id="station-catalog-title" className="font-semibold">Cash sale catalog</h2>
     <form className="flex gap-2" onSubmit={(event) => {
@@ -78,18 +77,8 @@ export function WebStationCashCatalog({ identity, grant, storeId, registerId, on
       <Button type="submit" disabled={loading} className="self-end">Search</Button>
     </form>
     <p role="status" className="text-sm text-muted-foreground">{status}</p>
-    {catalog ? <>
-      <ul className="max-h-72 space-y-2 overflow-y-auto text-sm">
-        {catalog.items.map((item) => <li key={`${item.productId}:${item.variantId ?? "simple"}`}
-          className="flex items-center justify-between gap-3 rounded-md border p-2">
-          <span className="min-w-0 truncate">{item.name}</span>
-          <span className="shrink-0">{formatMoney(item.priceMinor)}</span>
-        </li>)}
-      </ul>
-      <p className="text-xs text-muted-foreground">
-        {catalog.cashPaymentMethods.length} cash method{catalog.cashPaymentMethods.length === 1 ? "" : "s"} available.
-        Checkout will be enabled after the station sale flow is connected.
-      </p>
-    </> : null}
+    {catalog ? <WebStationCashSale catalog={catalog} identity={identity} grant={grant}
+      storeId={storeId} registerId={registerId} lockAfterCheckout={lockAfterCheckout}
+      onAccessLost={onAccessLost} /> : null}
   </section>;
 }

@@ -81,6 +81,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  if (pathname === "/pos/station" && process.env.TINDIO_TSO_5_WEB_ENABLED === "true") {
+    const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    const scripts = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`;
+    const policy = ["default-src 'self'", scripts,
+      "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data:",
+      "font-src 'self'", "connect-src 'self'", "object-src 'none'",
+      "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
+    request.headers.set("x-nonce", nonce);
+    request.headers.set("Content-Security-Policy", policy);
+    const response = await updateSession(request);
+    response.headers.set("Content-Security-Policy", policy);
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
+
   return updateSession(request);
 }
 

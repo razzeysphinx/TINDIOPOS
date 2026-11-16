@@ -31,6 +31,12 @@ const browser = await chromium.launch({ headless: process.env.TSO5_HEADFUL !== "
     ? { executablePath: process.env.TSO5_CHROMIUM_EXECUTABLE } : {}) });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const securityErrors = [];
+  page.on("console", (message) => {
+    if (/content security policy|refused to (load|execute|apply)/i.test(message.text())) {
+      securityErrors.push(message.text());
+    }
+  });
   let unlocks = 0;
   let checkoutKey = null;
   let checkoutCalls = 0;
@@ -112,7 +118,12 @@ try {
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
   });
 
-  await page.goto(`${origin}/pos/station`);
+  const stationPage = await page.goto(`${origin}/pos/station`);
+  const csp = stationPage.headers()["content-security-policy"];
+  assert.match(csp, /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  assert.ok(!csp.split(";").find((directive) => directive.trim().startsWith("script-src"))
+    .includes("'unsafe-inline'"));
+  assert.equal(stationPage.headers()["referrer-policy"], "no-referrer");
   await page.getByText("This browser has no enrolled station.", { exact: false }).waitFor();
   await page.evaluate(async ({ organizationId, deviceId }) => {
     const database = await new Promise((resolve, reject) => {
@@ -254,6 +265,7 @@ try {
   await page.reload();
   await page.getByText("Station storage is unavailable.", { exact: false }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Verify station" }).count(), 0);
+  assert.deepEqual(securityErrors, []);
   console.log(JSON.stringify({ checkoutCalls, outcomeCalls,
     recoveredAfterReload: true, directCheckout: true, checkoutLocked: true,
     cancelledKeyAcknowledged: true, employeeSwitched: true,

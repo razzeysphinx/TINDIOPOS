@@ -127,7 +127,13 @@ product source of truth. The TSO-5 gate has **not** passed.
   on first read; key loss or unavailable Web Crypto fails closed. The grant
   remains memory-only and browser offline unlock remains disabled. This
   reduces casual raw storage export but cannot defend against same-origin
-  script execution; a CSP and browser security review are still required.
+  script execution on its own.
+- The station page now has a per-request nonce Content Security Policy for
+  scripts, no-store and no-referrer headers. Local Chrome confirmed the header
+  and reported no policy violations through the complete station regression
+  in both development and the optimized build. Inline styles remain allowed
+  for the current Next/UI rendering; supported-browser security certification
+  remains open.
 - The manager reconciliation function now requires the authenticated manager's
   employee number and separate PIN, checks the active assigned manager role,
   applies the persistent five-attempt lockout, and records manager-attributed
@@ -161,9 +167,10 @@ product source of truth. The TSO-5 gate has **not** passed.
 - Prove actual account-authorized browser enrollment and the manager
   reconciliation page end to end, then run one Playwright flow spanning that
   enrollment, sale attribution, lock/switch, manager decision, and revocation.
-- Complete CSP/browser security review and certify supported Chrome/Edge
-  versions on managed station hardware. The current responsive Chrome checks
-  do not establish browser storage protection against same-origin script.
+- Certify supported Chrome/Edge versions on managed station hardware and
+  review the remaining inline-style allowance and browser storage behavior
+  under the deployed origin. The local Chrome checks do not certify every
+  same-origin script or device compromise scenario.
 
 Production remains flag-off. The disposable TSO-05 catalog proof branch
 expires on 2026-11-17. The integrated terminal and remaining gates above are

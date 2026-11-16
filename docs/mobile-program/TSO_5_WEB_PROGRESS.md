@@ -1,6 +1,6 @@
 # TSO-5 web station progress
 
-Status: **IN PROGRESS — guarded station cash sale preview** (2026-11-15).
+Status: **IN PROGRESS — guarded station cash sale preview** (2026-11-16).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
 product source of truth. The TSO-5 gate has **not** passed.
@@ -72,14 +72,25 @@ product source of truth. The TSO-5 gate has **not** passed.
   The second sale locked locally under `lockAfterCheckout`; after another
   unlock, its completed receipt remained available for acknowledgment.
   It did not use or change a live database.
+- A 390px Chrome browser proof used the real Next station bridge and station
+  backend against the isolated `tso5-cash-catalog-proof-20261115` Neon branch.
+  The fixture, session, and sale stayed in one transaction, with station
+  requests executed under the station database role. The browser unlocked with
+  an individual PIN and sold two tracked
+  products for 200 minor units with 250 tendered and 50 change, then recovered
+  the completed receipt after the checkout response was hidden, the station
+  locked, and the page reloaded. Database assertions confirmed one sale, cash
+  payment, receipt, cashier attribution, checkout request, and stock falling
+  from 10 to 8. The transaction rolled back; a separate Neon query confirmed
+  zero proof organizations and sales and the original role setting. The
+  canonical branch was untouched. The bridge's same-origin check was also
+  corrected for Next's normalized `localhost` request URL when the browser
+  Host is `127.0.0.1`; a foreign origin still returned 403.
 
 ## Still required for the TSO-5 gate
 
 - Complete the integrated station terminal beyond the simple cash path,
   including station-owned receipt, shift, and manager approval requests.
-- Prove a browser sale against an isolated live Neon branch, including sale,
-  payment, stock, receipt, and operator attribution. The current browser
-  checkout proof uses mocked APIs; production remains flag-off.
 - Provide a manager reconciliation flow for an outcome that remains `UNKNOWN`.
   The browser deliberately keeps that pending sale blocked instead of
   allowing a different checkout key.
@@ -89,4 +100,5 @@ product source of truth. The TSO-5 gate has **not** passed.
   full Playwright gate from enrollment through sale attribution and revocation.
 
 Production remains flag-off. The disposable TSO-05 catalog proof branch
-expires on 2026-11-17. Live integrated TSO-05 sale proof is still required.
+expires on 2026-11-17. The integrated terminal and remaining gates above are
+still required before TSO-05 closes.

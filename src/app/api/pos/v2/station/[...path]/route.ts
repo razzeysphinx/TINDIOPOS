@@ -50,7 +50,14 @@ export async function POST(request: Request, context: {
   const path = (await context.params).path.join("/");
   if (!stationPaths.has(path)) return error("INVALID_REQUEST", 404);
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) return error("INVALID_REQUEST", 403);
+  const requestUrl = new URL(request.url);
+  const host = request.headers.get("host");
+  let hostOrigin: string | null = null;
+  try { if (host) hostOrigin = new URL(`${requestUrl.protocol}//${host}`).origin; }
+  catch { return error("INVALID_REQUEST", 403); }
+  if (!origin || (origin !== requestUrl.origin && origin !== hostOrigin)) {
+    return error("INVALID_REQUEST", 403);
+  }
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return error("INVALID_REQUEST", 415);
   }

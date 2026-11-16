@@ -14,6 +14,8 @@ import {
 import type { TableRow } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
+import { getNeonProofIdentity } from "@/lib/auth/neon-proof-context";
+import { getNeonWebProofConfiguration } from "@/lib/auth/neon-web-proof";
 import {
   hasInventoryBackOfficeResponsibility,
   hasInventoryControlResponsibility,
@@ -128,6 +130,10 @@ export async function resolveVerifiedUser(
 
 export const getVerifiedUser = cache(
   async (): Promise<VerifiedUser | null> => {
+    if (process.env.TINDIO_AUTH_PROVIDER === "neon") {
+      getNeonWebProofConfiguration();
+      return (await getNeonProofIdentity())?.user ?? null;
+    }
     const supabase = await createClient();
     return resolveVerifiedUser(supabase);
   },
@@ -499,6 +505,22 @@ export async function loadBusinessContext({
 
 export const getBusinessContext = cache(
   async (): Promise<BusinessContext | null> => {
+    if (process.env.TINDIO_AUTH_PROVIDER === "neon") {
+      getNeonWebProofConfiguration();
+      const identity = await getNeonProofIdentity();
+      if (!identity) return null;
+      const cookieStore = await cookies();
+      return loadBusinessContext({
+        supabase: identity.database,
+        user: identity.user,
+        requestedOrganizationId: cookieStore.get("tindio-active-organization")?.value,
+        strictRequestedOrganization: false,
+        requestAuth: {
+          transport: "cookie",
+          authorizationHeader: `Bearer ${identity.token}`,
+        },
+      });
+    }
     const userPromise =
       getVerifiedUser();
 
@@ -570,7 +592,7 @@ export async function requireUser() {
   const user = await getVerifiedUser();
 
   if (!user) {
-    redirect("/login");
+    redirect(process.env.TINDIO_AUTH_PROVIDER === "neon" ? "/auth-proof" : "/login");
   }
 
   return user;
@@ -636,6 +658,7 @@ const BACK_OFFICE_PERMISSIONS = [
   "organization.manage",
   "settings.manage",
   "approvals.manage",
+  "approvals.authorize",
   "audit.view",
   "devices.manage",
   "organization.export",
@@ -705,6 +728,10 @@ export function getBackOfficeHome(context: BusinessContext) {
     return "/back-office/stores-registers";
   }
   if (hasPermission(context, "devices.manage")) return "/back-office/devices";
+  if (process.env.TINDIO_TSO_5_WEB_ENABLED === "true"
+    && hasPermission(context, "approvals.authorize")) {
+    return "/back-office/checkout-reconciliation";
+  }
   if (hasAnyPermission(context, ["approvals.manage", "audit.view"])) {
     return "/back-office/security";
   }

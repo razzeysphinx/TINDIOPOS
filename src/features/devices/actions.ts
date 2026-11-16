@@ -8,7 +8,7 @@ import {
   retirePosDeviceSchema,
 } from "@/features/devices/device-schema";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/supabase/context-client";
 
 export type DeviceActionResult =
   | { ok: true; message: string }
@@ -38,7 +38,7 @@ export async function registerPosDeviceAction(input: unknown): Promise<DeviceAct
     return { ok: false, message: "Choose a register and enter a valid device name." };
   }
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const database = supabase as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
   };
@@ -71,7 +71,7 @@ export async function changePosDeviceRegisterAction(input: unknown): Promise<Dev
     return { ok: false, message: "Choose a valid active store and register." };
   }
 
-  const database = await createClient() as unknown as {
+  const database = await createBusinessContextClient(context) as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
   };
   const { error } = await database.rpc("change_pos_device_register", {
@@ -100,7 +100,7 @@ export async function retirePosDeviceAction(input: unknown): Promise<DeviceActio
     return { ok: false, message: "Choose a custody decision, enter a specific reason, and complete the required confirmation." };
   }
 
-  const database = await createClient() as unknown as {
+  const database = await createBusinessContextClient(context) as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
   };
   const { data, error } = await database.rpc("retire_pos_device", {

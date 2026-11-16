@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/back-office/page-header";
 import { DeviceManager, type DeviceFleetItem } from "@/features/devices/device-manager";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores, resolveBackOfficeStoreScope } from "@/lib/server/back-office-store-scope";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/supabase/context-client";
 
 export const metadata = { title: "POS Device Fleet" };
 
@@ -54,7 +54,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const scope = resolveBackOfficeStoreScope(context, await searchParams);
   if (scope.invalidSelection) notFound();
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const fleetDatabase = supabase as unknown as {
     from: (table: "pos_devices" | "pos_device_sync_telemetry") => FleetQuery;
   };

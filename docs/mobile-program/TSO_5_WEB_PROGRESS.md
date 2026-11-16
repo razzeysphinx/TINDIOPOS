@@ -155,18 +155,27 @@ product source of truth. The TSO-5 gate has **not** passed.
   reopen, and manager reconciliation on the isolated Neon branch. All live
   fixture and migration changes rolled back. `web:typecheck`, the optimized
   web build, and all 833 backend tests passed.
+- An isolated Neon Auth account on the canonical project's expiring TSO-5 proof
+  branch now maps through migration `0049` to a synthetic manager profile. The
+  local-only proof runtime accepts its managed Neon Auth session and JWT while
+  production remains flag-off. A 390px Chromium run signed in with the account,
+  opened the device fleet and reconciliation pages, and enrolled a new browser
+  device. Neon confirmed the device's store/register binding. A second Chromium
+  run used the same account plus the manager's separate PIN to cancel a
+  synthetic station sale key; Neon confirmed the fence and manager attribution.
+  The proof used persistent synthetic data on the disposable branch; it did
+  not change the canonical branch. `web:typecheck` and the optimized web build
+  passed after the integration. The temporary branch expires 2026-11-17.
 
 ## Still required for the TSO-5 gate
 
 - Complete the integrated station terminal beyond the simple cash path,
   including manager step-up requests and safe exception actions.
-- Prove the manager reconciliation page with a real authenticated account;
-  the database proof used a transaction-only identity override.
 - Extend lock/switch, grant refresh, revocation, checkout lock, and recovery
   checks from the simple cash screen to the integrated terminal.
-- Prove actual account-authorized browser enrollment and the manager
-  reconciliation page end to end, then run one Playwright flow spanning that
-  enrollment, sale attribution, lock/switch, manager decision, and revocation.
+- Run one Playwright flow spanning account-authorized enrollment, live station
+  sale attribution, lock/switch, manager decision, and revocation. Enrollment
+  and the manager decision have passed separately with a real Neon Auth account.
 - Certify supported Chrome/Edge versions on managed station hardware and
   review the remaining inline-style allowance and browser storage behavior
   under the deployed origin. The local Chrome checks do not certify every

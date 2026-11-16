@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { hasOrganizationWideStoreScope, type BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/supabase/context-client";
 
 type StoreSearchParams = { store?: string | string[] };
 
@@ -64,7 +64,7 @@ export async function loadAuthorizedBackOfficeStores(context: BusinessContext) {
   const scope = resolveBackOfficeStoreScope(context, {});
   if (scope.storeIds?.length === 0) return [];
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   let query = supabase
     .from("stores")
     .select("id, name")

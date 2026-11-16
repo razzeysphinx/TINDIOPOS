@@ -24,7 +24,11 @@ const foreignOrigin = await fetch(`${origin}/api/pos/v2/station/bootstrap`, {
   body: "{}",
 });
 assert.equal(foreignOrigin.status, 403);
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: process.env.TSO5_HEADFUL !== "true",
+  ...(process.env.TSO5_CHROMIUM_EXECUTABLE
+    ? { executablePath: process.env.TSO5_CHROMIUM_EXECUTABLE } : {}),
+});
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   let refreshes = 0;
@@ -50,6 +54,11 @@ try {
       currencyCode: "PHP", items: [{ productId, variantId: null,
         name: "Test Bread", sku: null, unit: "each", priceMinor: 125 }],
       cashPaymentMethods: [{ id: paymentId, name: "Cash" }] };
+    else if (path.endsWith("/shifts/status")) data = { ok: true,
+      organizationId, deviceId, storeId, registerId, operatorSessionId: sessionId,
+      shift: { id: "00000000-0000-4000-8000-000000000030",
+        custodianEmployeeId: employeeId, openingCashMinor: 0,
+        openedAt: new Date().toISOString() } };
     else if (path.endsWith("/operator/refresh")) {
       refreshes += 1;
       data = refreshes === 1 ? { ...success, grant: "synthetic-refreshed-grant" }
@@ -63,7 +72,7 @@ try {
   await page.getByText("This browser has no enrolled station.", { exact: false }).waitFor();
   await page.evaluate(async ({ organizationId, deviceId }) => {
     const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("tindio-offline", 4);
+      const request = indexedDB.open("tindio-offline", 5);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

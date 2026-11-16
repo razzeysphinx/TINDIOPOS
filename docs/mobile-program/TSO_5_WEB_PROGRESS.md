@@ -166,6 +166,18 @@ product source of truth. The TSO-5 gate has **not** passed.
   The proof used persistent synthetic data on the disposable branch; it did
   not change the canonical branch. `web:typecheck` and the optimized web build
   passed after the integration. The temporary branch expires 2026-11-17.
+- On the user's current Windows PC, installed Chrome 157.0.8103.52 and Edge
+  157.0.4341.60 passed the 390px station cash, recovery, checkout lock,
+  employee switch, revocation, and sealed-storage loss checks. Both also passed
+  at 768px and 1280px without horizontal overflow. The cash flow passed in
+  visible browser windows as well as headless runs; lifecycle grant refresh
+  and revocation passed in both installed browsers. The disposable Neon Auth
+  manager signed in and opened the fleet and reconciliation pages in each.
+  The lifecycle harness was updated to IndexedDB version 5 and the current
+  shift-status response. An intermittent first-load account redirect led to
+  using the signed Neon token directly for the local-only proof; subsequent
+  Chrome and Edge runs passed. These checks used localhost and mocked station
+  responses for the broad browser regression.
 
 ## Still required for the TSO-5 gate
 
@@ -176,10 +188,11 @@ product source of truth. The TSO-5 gate has **not** passed.
 - Run one Playwright flow spanning account-authorized enrollment, live station
   sale attribution, lock/switch, manager decision, and revocation. Enrollment
   and the manager decision have passed separately with a real Neon Auth account.
-- Certify supported Chrome/Edge versions on managed station hardware and
-  review the remaining inline-style allowance and browser storage behavior
-  under the deployed origin. The local Chrome checks do not certify every
-  same-origin script or device compromise scenario.
+- Certify the deployed origin on a managed station configuration and review
+  the remaining inline-style allowance and browser storage behavior there.
+  The user's current Windows PC passed local Chrome and Edge checks, but the
+  localhost regression does not establish deployed-origin policy or device
+  management controls.
 
 Production remains flag-off. The disposable TSO-05 catalog proof branch
 expires on 2026-11-17. The integrated terminal and remaining gates above are

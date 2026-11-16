@@ -23,6 +23,9 @@ begin
   insert into public.profiles (id, full_name, email)
     values ('17000000-0000-4000-8000-000000000012',
       'Unprivileged Proof Employee', 'tso5-unprivileged@example.test');
+  insert into public.profiles (id, full_name, email)
+    values ('17000000-0000-4000-8000-000000000015',
+      'Proof Manager', 'tso5-manager@example.test');
   insert into public.organizations (id, name, created_by)
     values (org_id, 'TSO-5 Live Browser Proof', profile_id);
   insert into public.employees (id, organization_id, profile_id, employee_number)
@@ -30,6 +33,9 @@ begin
   insert into public.employees (id, organization_id, profile_id, employee_number)
     values ('17000000-0000-4000-8000-000000000013', org_id,
       '17000000-0000-4000-8000-000000000012', 'TSO5_LIMITED');
+  insert into public.employees (id, organization_id, profile_id, employee_number)
+    values ('17000000-0000-4000-8000-000000000016', org_id,
+      '17000000-0000-4000-8000-000000000015', 'TSO5_MANAGER');
   insert into public.stores (id, organization_id, name, code)
     values (store_id, org_id, 'Live Proof Store', 'TSO5_LIVE');
   insert into public.registers (id, organization_id, store_id, name, code)
@@ -47,18 +53,32 @@ begin
       employee_id, employee_id);
   insert into public.roles (id, organization_id, name, code)
     values (role_id, org_id, 'Live Proof Cashier', 'tso5_live_cashier');
+  insert into public.roles (id, organization_id, name, code)
+    values ('17000000-0000-4000-8000-000000000017', org_id,
+      'Proof Manager', 'tso5_proof_manager');
   insert into public.role_permissions (organization_id, role_id, permission_code)
     select org_id, role_id, code from public.permissions
     where code in ('pos.access', 'sales.create', 'payments.accept',
-      'shifts.open', 'shifts.close', 'approvals.authorize', 'receipts.view');
+      'shifts.open', 'shifts.close', 'receipts.view');
+  insert into public.role_permissions (organization_id, role_id, permission_code)
+    values (org_id, '17000000-0000-4000-8000-000000000017',
+      'approvals.authorize');
   insert into public.employee_roles (organization_id, employee_id, role_id)
     values (org_id, employee_id, role_id);
+  insert into public.employee_roles (organization_id, employee_id, role_id)
+    values (org_id, '17000000-0000-4000-8000-000000000016',
+      '17000000-0000-4000-8000-000000000017');
   insert into public.employee_stores (organization_id, employee_id, store_id)
     values (org_id, employee_id, store_id);
   insert into public.employee_stores (organization_id, employee_id, store_id)
     values (org_id, '17000000-0000-4000-8000-000000000013', store_id);
+  insert into public.employee_stores (organization_id, employee_id, store_id)
+    values (org_id, '17000000-0000-4000-8000-000000000016', store_id);
   insert into private.employee_pin_credentials (employee_id, pin_hash)
     values (employee_id, extensions.crypt('123456', extensions.gen_salt('bf', 8)));
+  insert into private.employee_pin_credentials (employee_id, pin_hash)
+    values ('17000000-0000-4000-8000-000000000016',
+      extensions.crypt('246810', extensions.gen_salt('bf', 8)));
   insert into public.shifts (organization_id, store_id, register_id,
     opened_by_employee_id) values (org_id, store_id, register_id, employee_id);
   insert into public.products (id, organization_id, name, price_minor, track_inventory)

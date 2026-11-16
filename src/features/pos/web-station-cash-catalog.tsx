@@ -16,13 +16,14 @@ import { WebStationCashSale } from "@/features/pos/web-station-cash-sale";
 type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
 
 export function WebStationCashCatalog({ identity, grant, storeId, registerId,
-  lockAfterCheckout, onAccessLost }: {
+  lockAfterCheckout, onAccessLost, onCartChange }: {
   identity: PosDeviceIdentity;
   grant: ActiveGrant;
   storeId: string;
   registerId: string;
   lockAfterCheckout: boolean;
   onAccessLost: () => void;
+  onCartChange: (hasCart: boolean) => void;
 }) {
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<PosStationCashCatalog | null>(null);
@@ -79,6 +80,6 @@ export function WebStationCashCatalog({ identity, grant, storeId, registerId,
     <p role="status" className="text-sm text-muted-foreground">{status}</p>
     {catalog ? <WebStationCashSale catalog={catalog} identity={identity} grant={grant}
       storeId={storeId} registerId={registerId} lockAfterCheckout={lockAfterCheckout}
-      onAccessLost={onAccessLost} /> : null}
+      onAccessLost={onAccessLost} onCartChange={onCartChange} /> : null}
   </section>;
 }

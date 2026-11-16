@@ -40,6 +40,7 @@ export function WebStationAccess() {
   const [station, setStation] = useState<ReadyBootstrap | null>(null);
   const [operators, setOperators] = useState<PosEligibleOperator[]>([]);
   const [employeeId, setEmployeeId] = useState("");
+  const [employeeSearch, setEmployeeSearch] = useState("");
   const [pin, setPin] = useState("");
   const [grant, setGrant] = useState<ActiveGrant | null>(null);
   const [status, setStatus] = useState("Checking enrolled stations…");
@@ -48,6 +49,9 @@ export function WebStationAccess() {
   const refreshing = useRef(false);
   const grantGeneration = useRef(0);
   const identity = identities.find((item) => item.organizationId === selectedId) ?? null;
+  const visibleOperators = operators.filter((operator) =>
+    `${operator.displayName} ${operator.employeeNumber}`.toLocaleLowerCase()
+      .includes(employeeSearch.trim().toLocaleLowerCase()));
 
   useEffect(() => {
     void listPosDeviceIdentities().then((found) => {
@@ -187,6 +191,7 @@ export function WebStationAccess() {
           <p>{station.policy.mode === "SHARED_LOCATION_PIN" ? "Shared location access" : "Individual employee access"}</p>
         </div>
         {grant ? <div className="space-y-3"><p className="font-medium">Active operator: {grant.operator.displayName}</p>
+          <p className="text-xs text-muted-foreground">Unsubmitted cart items clear when the station locks or switches operators. Sent sales remain in station recovery.</p>
           <Button type="button" variant="outline" onClick={() => { void lock(); }}>Lock and switch operator</Button>
           {identity ? <WebStationShift identity={identity} grant={grant}
             storeId={station.storeId} registerId={station.registerId}
@@ -194,17 +199,40 @@ export function WebStationAccess() {
             onAccessLost={() => { void lock(); }} /> : null}
         </div> : <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void unlock(); }}>
           {station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" ? <div className="space-y-2">
+            {operators.length > 8 ? <><Label htmlFor="station-employee-search">Find employee</Label>
+              <Input id="station-employee-search" type="search" value={employeeSearch}
+                autoComplete="off" onChange={(event) => setEmployeeSearch(event.target.value)} /></> : null}
             <Label htmlFor="station-employee">Employee</Label>
-            <select id="station-employee" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)}
+            <select id="station-employee" value={visibleOperators.some((operator) => operator.employeeId === employeeId) ? employeeId : ""}
+              onChange={(event) => setEmployeeId(event.target.value)}
               className="w-full rounded-md border bg-background p-3">
-              {operators.map((operator) => <option key={operator.employeeId} value={operator.employeeId}
+              {!visibleOperators.some((operator) => operator.employeeId === employeeId)
+                ? <option value="">Select an employee</option> : null}
+              {visibleOperators.map((operator) => <option key={operator.employeeId} value={operator.employeeId}
                 disabled={!operator.pinReady}>{operator.displayName}{operator.pinReady ? "" : " · PIN setup needed"}</option>)}
-            </select></div> : <p className="text-sm">Shared activity is recorded as a shared location operator, not an individual employee.</p>}
+            </select>{!visibleOperators.length ? <p>No matching employees.</p> : null}</div>
+            : <p className="text-sm">Shared activity is recorded as a shared location operator, not an individual employee.</p>}
           <div className="space-y-2"><Label htmlFor="station-pin">Operator PIN</Label>
             <Input id="station-pin" type="password" inputMode="numeric" autoComplete="off"
               value={pin} maxLength={12} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} /></div>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Numeric keypad">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) =>
+              <Button key={digit} type="button" variant="outline" className="min-h-11"
+                disabled={busy || pin.length >= 12} aria-label={`Enter ${digit}`}
+                onClick={() => setPin((current) => `${current}${digit}`)}>{digit}</Button>)}
+            <Button type="button" variant="outline" className="min-h-11"
+              disabled={busy || !pin.length} aria-label="Clear PIN"
+              onClick={() => setPin("")}>Clear</Button>
+            <Button type="button" variant="outline" className="min-h-11"
+              disabled={busy || pin.length >= 12} aria-label="Enter 0"
+              onClick={() => setPin((current) => `${current}0`)}>0</Button>
+            <Button type="button" variant="outline" className="min-h-11"
+              disabled={busy || !pin.length} aria-label="Delete last PIN digit"
+              onClick={() => setPin((current) => current.slice(0, -1))}>Delete</Button>
+          </div>
           <Button type="submit" disabled={busy || pin.length < station.policy.pinMinLength
-            || (station.policy.mode === "INDIVIDUAL_OPERATOR_PIN" && !employeeId)}>
+            || (station.policy.mode === "INDIVIDUAL_OPERATOR_PIN"
+              && !visibleOperators.some((operator) => operator.employeeId === employeeId && operator.pinReady))}>
             {busy ? "Checking…" : "Unlock station"}</Button>
           <Button type="button" variant="ghost" disabled={busy}
             onClick={() => { void bootstrap(); }}>Verify again</Button>

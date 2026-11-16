@@ -179,26 +179,87 @@ try {
           '17000000-0000-4000-8000-000000000013', true)`);
         await client.query("set local role tindio_authenticated");
         const unauthorized = await client.query(`select public.
-          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text)
+          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)
           as result`, ["17000000-0000-4000-8000-000000000001",
           row.operator_session_id, "17000000-0000-4000-8000-000000000014",
-          "Unprivileged employee must not close a sale key"]);
+          "Unprivileged employee must not close a sale key",
+          "TSO5_LIMITED", "123456"]);
         assert.equal(unauthorized.rows[0].result.reason, "OPERATOR_UNAUTHORIZED");
         await client.query(`select set_config('tso5.proof_employee_id',
-          '17000000-0000-4000-8000-000000000003', true)`);
+          '17000000-0000-4000-8000-000000000016', true)`);
+        const badPin = await client.query(`select public.
+          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)
+          as result`, ["17000000-0000-4000-8000-000000000001",
+          row.operator_session_id, "17000000-0000-4000-8000-000000000014",
+          "Wrong manager PIN must not close a sale key",
+          "TSO5_MANAGER", "654321"]);
+        assert.equal(badPin.rows[0].result.reason, "PIN_INVALID");
+        await client.query("reset role");
+        const attempts = await client.query(`select failed_attempts
+          from private.employee_pin_credentials where employee_id =
+            '17000000-0000-4000-8000-000000000016'`);
+        assert.equal(attempts.rows[0].failed_attempts, 1);
+        await client.query("set local role tindio_authenticated");
         const completed = await client.query(`select public.
-          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text)
+          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)
           as result`, ["17000000-0000-4000-8000-000000000001",
           row.operator_session_id, row.idempotency_key,
-          "Reviewed completed cash sale and matching receipt"]);
+          "Reviewed completed cash sale and matching receipt",
+          "TSO5_MANAGER", "246810"]);
         assert.equal(completed.rows[0].result.status, "COMPLETED");
         assert.equal(completed.rows[0].result.saleId, row.sale_id);
+        await client.query("reset role");
+        const attemptsAfterSuccess = await client.query(`select failed_attempts
+          from private.employee_pin_credentials where employee_id =
+            '17000000-0000-4000-8000-000000000016'`);
+        assert.equal(attemptsAfterSuccess.rows[0].failed_attempts, 0);
+        await client.query("set local role tindio_authenticated");
         const cancelled = await client.query(`select public.
-          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text)
+          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text)
           as result`, ["17000000-0000-4000-8000-000000000001",
           row.operator_session_id, cancelledKey,
-          "Reviewed drawer and payment; no sale was recorded"]);
+          "Reviewed drawer and payment; no sale was recorded",
+          "TSO5_MANAGER", "246810"]);
         assert.equal(cancelled.rows[0].result.status, "CANCELLED");
+        await client.query("reset role");
+        const managerEvidence = await client.query(`select
+          (select reconciled_by_employee_id from private.pos_station_checkout_fences
+            where organization_id = '17000000-0000-4000-8000-000000000001'
+              and idempotency_key = $1::uuid) as fence_manager_id,
+          (select count(*)::integer from public.audit_logs
+            where organization_id = '17000000-0000-4000-8000-000000000001'
+              and event_type = 'STATION_CHECKOUT_RECONCILIATION_REVIEW'
+              and actor_employee_id = '17000000-0000-4000-8000-000000000016')
+            as manager_reviews`, [cancelledKey]);
+        assert.equal(managerEvidence.rows[0].fence_manager_id,
+          "17000000-0000-4000-8000-000000000016");
+        assert.equal(managerEvidence.rows[0].manager_reviews, 2);
+        await client.query("set local role tindio_authenticated");
+        for (let attempt = 1; attempt <= 5; attempt += 1) {
+          const invalid = await client.query(`select public.
+            reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,
+              $4::text,$5::text,$6::text) as result`, [
+            "17000000-0000-4000-8000-000000000001",
+            row.operator_session_id, "17000000-0000-4000-8000-000000000014",
+            "Repeated invalid manager PIN must not close a key",
+            "TSO5_MANAGER", "654321"]);
+          assert.equal(invalid.rows[0].result.reason,
+            attempt === 5 ? "PIN_LOCKED" : "PIN_INVALID");
+        }
+        const locked = await client.query(`select public.
+          reconcile_pos_station_cash_checkout_v1($1::uuid,$2::uuid,$3::uuid,
+            $4::text,$5::text,$6::text) as result`, [
+          "17000000-0000-4000-8000-000000000001",
+          row.operator_session_id, "17000000-0000-4000-8000-000000000014",
+          "Locked manager PIN must reject the correct value",
+          "TSO5_MANAGER", "246810"]);
+        assert.equal(locked.rows[0].result.reason, "PIN_LOCKED");
+        await client.query("reset role");
+        const lockedCredential = await client.query(`select failed_attempts,
+          locked_until from private.employee_pin_credentials where employee_id =
+            '17000000-0000-4000-8000-000000000016'`);
+        assert.equal(lockedCredential.rows[0].failed_attempts, 5);
+        assert.ok(lockedCredential.rows[0].locked_until);
         await client.query("set local role tindio_station_api");
         const fencedOutcome = await client.query(`select public.
           get_pos_station_cash_checkout_outcome_v1($1::uuid,$2::uuid,$3::text,
@@ -227,7 +288,7 @@ try {
         assert.equal(lateCheckoutRejected, true);
         const privileges = await client.query(`select
           has_function_privilege('tindio_station_api',
-            'public.reconcile_pos_station_cash_checkout_v1(uuid,uuid,uuid,text)',
+            'public.reconcile_pos_station_cash_checkout_v1(uuid,uuid,uuid,text,text,text)',
             'EXECUTE') as station_can_reconcile,
           has_table_privilege('tindio_station_api',
             'private.pos_station_checkout_fences', 'SELECT') as station_can_read_fences`);

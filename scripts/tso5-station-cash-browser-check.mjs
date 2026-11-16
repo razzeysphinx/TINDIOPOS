@@ -7,6 +7,7 @@ const deviceId = "00000000-0000-4000-8000-000000000002";
 const storeId = "00000000-0000-4000-8000-000000000003";
 const registerId = "00000000-0000-4000-8000-000000000004";
 const employeeId = "00000000-0000-4000-8000-000000000005";
+const secondEmployeeId = "00000000-0000-4000-8000-000000000045";
 const policyId = "00000000-0000-4000-8000-000000000006";
 const firstSessionId = "00000000-0000-4000-8000-000000000007";
 const secondSessionId = "00000000-0000-4000-8000-000000000017";
@@ -34,6 +35,7 @@ try {
   let checkoutKey = null;
   let checkoutCalls = 0;
   let outcomeCalls = 0;
+  let revoked = false;
   await page.route("**/api/pos/v2/station/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
@@ -48,7 +50,9 @@ try {
         pinMinLength: 6, autoLockSeconds: 300, lockOnBackground: false,
         lockAfterCheckout: unlocks > 0, offlineUnlockEnabled: false }, currentOperator: null };
     else if (path.endsWith("/operators")) data = { ok: true, operators: [
-      { employeeId, displayName: "Test Operator", employeeNumber: "100", pinReady: true }] };
+      { employeeId, displayName: "Test Operator", employeeNumber: "100", pinReady: true },
+      { employeeId: secondEmployeeId, displayName: "Second Operator",
+        employeeNumber: "101", pinReady: true }] };
     else if (path.endsWith("/unlock/employee")) {
       unlocks += 1;
       data = { ok: true, grant: `synthetic-grant-${unlocks}`,
@@ -57,7 +61,8 @@ try {
           : unlocks > 1 ? secondSessionId : firstSessionId,
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
         policyVersion: 1, operator: { kind: "INDIVIDUAL_OPERATOR",
-          employeeId, displayName: "Test Operator" } };
+          employeeId: body.employeeId,
+          displayName: body.employeeId === secondEmployeeId ? "Second Operator" : "Test Operator" } };
     } else if (path.endsWith("/catalog/cash")) data = { ok: true,
       organizationId, storeId, registerId, operatorSessionId: currentSessionId,
       currencyCode: "PHP", items: [{ productId, variantId: null,
@@ -96,7 +101,13 @@ try {
         totalMinor: 125, changeMinor: 75, wasReplayed: false,
         operator: { kind: "INDIVIDUAL_OPERATOR", employeeId,
           sessionId: secondSessionId } };
-    } else if (path.endsWith("/operator/lock")) data = { ok: true };
+    } else if (path.endsWith("/operator/refresh")) data = revoked
+      ? { ok: false, reason: "GRANT_REVOKED" }
+      : { ok: true, grant: body.grant, sessionId: currentSessionId,
+        expiresAt: new Date(Date.now() + 300_000).toISOString(), policyVersion: 1,
+        operator: { kind: "INDIVIDUAL_OPERATOR", employeeId: secondEmployeeId,
+          displayName: "Second Operator" } };
+    else if (path.endsWith("/operator/lock")) data = { ok: true };
     else data = { ok: false, reason: "INVALID_REQUEST" };
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
   });
@@ -105,7 +116,7 @@ try {
   await page.getByText("This browser has no enrolled station.", { exact: false }).waitFor();
   await page.evaluate(async ({ organizationId, deviceId }) => {
     const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("tindio-offline", 4);
+      const request = indexedDB.open("tindio-offline", 5);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -121,13 +132,46 @@ try {
   }, { organizationId, deviceId });
   await page.reload();
   await page.getByRole("button", { name: "Verify station" }).click();
-  await page.getByLabel("Operator PIN").fill("123456");
+  assert.deepEqual(await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("tindio-offline", 5);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction(["device-identities", "device-secret-keys"], "readonly");
+    const read = (store, key) => new Promise((resolve, reject) => {
+      const request = transaction.objectStore(store).get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const [identity, key] = await Promise.all([
+      read("device-identities", "00000000-0000-4000-8000-000000000001"),
+      read("device-secret-keys", "station-device-secret-v1"),
+    ]);
+    db.close();
+    return { sealed: Boolean(identity.sealedSecret?.ciphertext),
+      plaintextAbsent: !Object.hasOwn(identity, "secret"),
+      keyNonextractable: key.key.extractable === false };
+  }), { sealed: true, plaintextAbsent: true, keyNonextractable: true });
+  for (const digit of "123456") {
+    await page.getByRole("button", { name: `Enter ${digit}` }).click();
+  }
+  await page.getByRole("button", { name: "Delete last PIN digit" }).click();
+  await page.getByRole("button", { name: "Enter 6" }).click();
+  assert.equal(await page.getByLabel("Operator PIN").inputValue(), "123456");
   await page.getByRole("button", { name: "Unlock station" }).click();
   await page.getByRole("button", { name: "Add", exact: true }).waitFor();
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("Counted cash").fill("0.00");
+  await page.getByRole("button", { name: "Close register shift" }).click();
+  await page.getByText("Clear or complete the current cart", { exact: false }).waitFor();
   await page.getByLabel("Cash received").fill("2.00");
   await page.getByRole("button", { name: "Complete cash sale" }).click();
   await page.getByText("Checkout was sent, but its result is unconfirmed.", { exact: false }).waitFor();
+  const reviewLink = await page.getByRole("link", { name: "Open manager review in Back Office" })
+    .getAttribute("href");
+  assert.equal(new URL(reviewLink, origin).searchParams.get("key"), checkoutKey);
+  assert.equal(new URL(reviewLink, origin).searchParams.get("session"), firstSessionId);
   assert.equal(checkoutCalls, 1);
   const storedBeforeReload = await page.evaluate(async () => {
     const database = await new Promise((resolve, reject) => {
@@ -180,7 +224,39 @@ try {
   await page.getByRole("button", { name: "Acknowledge reconciled key" }).click();
   await page.getByText("Reconciled key acknowledged. Ready for another sale.").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.getByRole("button", { name: "Lock and switch operator" }).click();
+  await page.getByLabel("Employee").selectOption(secondEmployeeId);
+  await page.getByLabel("Operator PIN").pressSequentially("123456");
+  await page.getByRole("button", { name: "Unlock station" }).click();
+  await page.getByText("Active operator: Second Operator").waitFor();
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  }
+  revoked = true;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByText("This operator session was revoked.", { exact: false }).waitFor();
+  assert.equal(await page.getByText("Active operator:", { exact: false }).count(), 0);
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("tindio-offline", 5);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("device-secret-keys", "readwrite");
+      transaction.objectStore("device-secret-keys").delete("station-device-secret-v1");
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  });
+  await page.reload();
+  await page.getByText("Station storage is unavailable.", { exact: false }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Verify station" }).count(), 0);
   console.log(JSON.stringify({ checkoutCalls, outcomeCalls,
     recoveredAfterReload: true, directCheckout: true, checkoutLocked: true,
-    cancelledKeyAcknowledged: true }));
+    cancelledKeyAcknowledged: true, employeeSwitched: true,
+    revocationLocked: true, keyLossFailedClosed: true,
+    responsiveWidths: [390, 768, 1280] }));
 } finally { await browser.close(); }

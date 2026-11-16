@@ -14,10 +14,11 @@ import type {
 } from "@/contracts/pos";
 
 const DATABASE_NAME = "tindio-offline";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 const CHECKOUT_QUEUE_STORE = "checkout-queue";
 const CATALOG_STORE = "catalog-snapshots";
 const DEVICE_IDENTITY_STORE = "device-identities";
+const DEVICE_SECRET_KEY_STORE = "device-secret-keys";
 const REFERENCE_SNAPSHOT_STORE = "pos-reference-snapshots";
 const RUNTIME_SNAPSHOT_STORE = "pos-runtime-snapshots";
 const CHANGE_EVENT = "tindio-offline-store-change";
@@ -181,6 +182,10 @@ export type PosDeviceIdentity = {
     lastSeenAt: string;
   };
   lastVerifiedAt?: string;
+};
+
+type SealedDeviceIdentity = Omit<PosDeviceIdentity, "secret"> & {
+  sealedSecret: { iv: Uint8Array; ciphertext: ArrayBuffer };
 };
 
 type OfflineCatalogSnapshot = {
@@ -376,6 +381,9 @@ function openDatabase() {
 
       if (!database.objectStoreNames.contains(DEVICE_IDENTITY_STORE)) {
         database.createObjectStore(DEVICE_IDENTITY_STORE, { keyPath: "organizationId" });
+      }
+      if (!database.objectStoreNames.contains(DEVICE_SECRET_KEY_STORE)) {
+        database.createObjectStore(DEVICE_SECRET_KEY_STORE, { keyPath: "id" });
       }
 
       if (!database.objectStoreNames.contains(REFERENCE_SNAPSHOT_STORE)) {
@@ -642,22 +650,75 @@ export async function getCachedPosRuntimeSnapshot(scope: string, registerId: str
 export async function getPosDeviceIdentity(organizationId: string) {
   if (!organizationId) return undefined;
 
-  return readFromStore(
+  const stored = await readFromStore(
     DEVICE_IDENTITY_STORE,
-    (store) => store.get(organizationId) as IDBRequest<PosDeviceIdentity | undefined>,
+    (store) => store.get(organizationId) as IDBRequest<PosDeviceIdentity | SealedDeviceIdentity | undefined>,
   );
+  return stored ? openDeviceIdentity(stored) : undefined;
 }
 
 export async function listPosDeviceIdentities() {
-  return readFromStore(
+  const stored = await readFromStore(
     DEVICE_IDENTITY_STORE,
-    (store) => store.getAll() as IDBRequest<PosDeviceIdentity[]>,
+    (store) => store.getAll() as IDBRequest<Array<PosDeviceIdentity | SealedDeviceIdentity>>,
   );
+  return Promise.all(stored.map(openDeviceIdentity));
 }
 
 export async function savePosDeviceIdentity(identity: PosDeviceIdentity) {
-  await writeToStore(DEVICE_IDENTITY_STORE, (store) => store.put(identity));
+  if (!globalThis.crypto?.subtle) throw new Error("Secure browser storage is unavailable.");
+  const key = await deviceSecretKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv,
+    additionalData: new TextEncoder().encode(`${identity.organizationId}:${identity.deviceId}`) },
+  key, new TextEncoder().encode(identity.secret));
+  const { secret: _secret, ...details } = identity;
+  const sealed: SealedDeviceIdentity = { ...details, sealedSecret: { iv, ciphertext } };
+  await writeToStore(DEVICE_IDENTITY_STORE, (store) => store.put(sealed));
   return identity;
+}
+
+async function deviceSecretKey(): Promise<CryptoKey> {
+  const id = "station-device-secret-v1";
+  const existing = await storedDeviceSecretKey();
+  if (existing) return existing.key;
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 },
+    false, ["encrypt", "decrypt"]);
+  try {
+    await writeToStore(DEVICE_SECRET_KEY_STORE, (store) => store.add({ id, key }));
+    return key;
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "ConstraintError") throw error;
+    const winner = await storedDeviceSecretKey();
+    if (!winner) throw new Error("Secure browser storage is unavailable.");
+    return winner.key;
+  }
+}
+
+function storedDeviceSecretKey() {
+  return readFromStore(DEVICE_SECRET_KEY_STORE,
+    (store) => store.get("station-device-secret-v1") as
+      IDBRequest<{ id: string; key: CryptoKey } | undefined>);
+}
+
+async function openDeviceIdentity(stored: PosDeviceIdentity | SealedDeviceIdentity):
+  Promise<PosDeviceIdentity> {
+  if ("secret" in stored) {
+    await savePosDeviceIdentity(stored);
+    return stored;
+  }
+  if (!stored.sealedSecret || !globalThis.crypto?.subtle) {
+    throw new Error("Secure browser storage is unavailable.");
+  }
+  const storedKey = await storedDeviceSecretKey();
+  if (!storedKey) throw new Error("Station credential key is unavailable.");
+  const key = storedKey.key;
+  const secret = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM",
+    iv: Uint8Array.from(stored.sealedSecret.iv),
+    additionalData: new TextEncoder().encode(`${stored.organizationId}:${stored.deviceId}`) },
+  key, stored.sealedSecret.ciphertext));
+  const { sealedSecret: _sealedSecret, ...details } = stored;
+  return { ...details, secret };
 }
 
 export async function getOfflineStorageHealth(): Promise<OfflineStorageHealth> {

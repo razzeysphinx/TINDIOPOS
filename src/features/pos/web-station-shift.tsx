@@ -49,6 +49,8 @@ export function WebStationShift({ identity, grant, storeId, registerId,
   const [closingNote, setClosingNote] = useState("");
   const [message, setMessage] = useState("Checking register shift…");
   const busyRef = useRef(false);
+  const hasCartRef = useRef(false);
+  const onCartChange = useCallback((hasCart: boolean) => { hasCartRef.current = hasCart; }, []);
   const scope = stationSaleScope(identity.organizationId, identity.deviceId);
 
   const load = useCallback(async () => {
@@ -100,6 +102,10 @@ export function WebStationShift({ identity, grant, storeId, registerId,
       || shift.custodianEmployeeId !== grant.operator.employeeId) return;
     const count = cashMinor(countedCash);
     if (count === null) { setMessage("Enter the counted drawer cash before closing."); return; }
+    if (hasCartRef.current) {
+      setMessage("Clear or complete the current cart before closing this shift.");
+      return;
+    }
     busyRef.current = true; setBusy(true);
     try {
       const pending = await readStationPendingSale(scope);
@@ -150,7 +156,8 @@ export function WebStationShift({ identity, grant, storeId, registerId,
           : " is another authorized employee"}.</p>
       <WebStationCashCatalog identity={identity} grant={grant}
         storeId={storeId} registerId={registerId}
-        lockAfterCheckout={lockAfterCheckout} onAccessLost={onAccessLost} />
+        lockAfterCheckout={lockAfterCheckout} onAccessLost={onAccessLost}
+        onCartChange={onCartChange} />
       {grant.operator.kind === "INDIVIDUAL_OPERATOR"
         && shift.custodianEmployeeId === grant.operator.employeeId ?
           <div className="space-y-3 rounded-md border p-3">

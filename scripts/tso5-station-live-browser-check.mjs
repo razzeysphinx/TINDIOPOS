@@ -45,7 +45,7 @@ try {
   await page.getByText("This browser has no enrolled station.", { exact: false }).waitFor();
   await page.evaluate(async ({ organizationId, deviceId }) => {
     const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("tindio-offline", 4);
+      const request = indexedDB.open("tindio-offline", 5);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -61,6 +61,27 @@ try {
   }, { organizationId, deviceId });
   await page.reload();
   await page.getByRole("button", { name: "Verify station" }).click();
+  assert.deepEqual(await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("tindio-offline", 5);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction(["device-identities", "device-secret-keys"], "readonly");
+    const read = (store, key) => new Promise((resolve, reject) => {
+      const request = transaction.objectStore(store).get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const [identity, key] = await Promise.all([
+      read("device-identities", "17000000-0000-4000-8000-000000000001"),
+      read("device-secret-keys", "station-device-secret-v1"),
+    ]);
+    db.close();
+    return { sealed: Boolean(identity.sealedSecret?.ciphertext),
+      plaintextAbsent: !Object.hasOwn(identity, "secret"),
+      keyNonextractable: key.key.extractable === false };
+  }), { sealed: true, plaintextAbsent: true, keyNonextractable: true });
   await page.getByLabel("Operator PIN").fill("123456");
   await page.getByRole("button", { name: "Unlock station" }).click();
   await page.getByText("Active operator: Live Proof Cashier").waitFor();

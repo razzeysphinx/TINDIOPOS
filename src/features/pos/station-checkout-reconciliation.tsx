@@ -9,10 +9,14 @@ import { reconcileStationCheckoutAction,
   type StationReconciliationResult } from
   "@/features/pos/station-checkout-reconciliation-actions";
 
-export function StationCheckoutReconciliation() {
-  const [key, setKey] = useState("");
-  const [sessionId, setSessionId] = useState("");
+export function StationCheckoutReconciliation({ initialKey = "", initialSessionId = "" }: {
+  initialKey?: string; initialSessionId?: string;
+}) {
+  const [key, setKey] = useState(initialKey);
+  const [sessionId, setSessionId] = useState(initialSessionId);
   const [reason, setReason] = useState("");
+  const [managerEmployeeNumber, setManagerEmployeeNumber] = useState("");
+  const [managerPin, setManagerPin] = useState("");
   const [result, setResult] = useState<StationReconciliationResult | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -20,9 +24,12 @@ export function StationCheckoutReconciliation() {
     onSubmit={(event) => {
       event.preventDefault(); setResult(null);
       startTransition(async () => {
-        setResult(await reconcileStationCheckoutAction({
-          originalSessionId: sessionId.trim(), idempotencyKey: key.trim(), reason,
-        }));
+        try {
+          setResult(await reconcileStationCheckoutAction({
+            originalSessionId: sessionId.trim(), idempotencyKey: key.trim(),
+            reason, managerEmployeeNumber, managerPin,
+          }));
+        } finally { setManagerPin(""); }
       });
     }}>
     <p className="text-sm text-muted-foreground">Use the full key and original
@@ -38,6 +45,14 @@ export function StationCheckoutReconciliation() {
       <textarea id="reconcile-reason" required minLength={10} maxLength={500}
         className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
         value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+    <div className="space-y-1"><Label htmlFor="reconcile-manager-number">Manager employee number</Label>
+      <Input id="reconcile-manager-number" required maxLength={32}
+        autoComplete="off" value={managerEmployeeNumber}
+        onChange={(event) => setManagerEmployeeNumber(event.target.value.toUpperCase())} /></div>
+    <div className="space-y-1"><Label htmlFor="reconcile-manager-pin">Manager PIN</Label>
+      <Input id="reconcile-manager-pin" required type="password" inputMode="numeric"
+        autoComplete="off" minLength={6} maxLength={12} value={managerPin}
+        onChange={(event) => setManagerPin(event.target.value.replace(/\D/g, ""))} /></div>
     <Button type="submit" disabled={busy}>{busy ? "Checking sale…" : "Reconcile sale key"}</Button>
     {result ? <p role="status" className="text-sm">{!result.ok ? result.message
       : result.status === "COMPLETED" ? `Sale already completed (${result.saleId}). Keep its receipt and do not take payment again.`

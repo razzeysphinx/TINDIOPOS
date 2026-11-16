@@ -46,7 +46,7 @@ function minorFromCash(value: string): number | null {
 }
 
 export function WebStationCashSale({ catalog, identity, grant, storeId, registerId,
-  lockAfterCheckout, onAccessLost }: {
+  lockAfterCheckout, onAccessLost, onCartChange }: {
   catalog: PosStationCashCatalog;
   identity: PosDeviceIdentity;
   grant: ActiveGrant;
@@ -54,6 +54,7 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
   registerId: string;
   lockAfterCheckout: boolean;
   onAccessLost: () => void;
+  onCartChange: (hasCart: boolean) => void;
 }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [methodId, setMethodId] = useState("");
@@ -71,6 +72,11 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
     { style: "currency", currency: catalog.currencyCode }).format(minor / 100);
   const totalMinor = cart.reduce((sum, item) => sum + item.priceMinor * item.quantity, 0);
   const tenderedMinor = minorFromCash(tender);
+
+  useEffect(() => {
+    onCartChange(cart.length > 0);
+    return () => onCartChange(false);
+  }, [cart.length, onCartChange]);
 
   async function checkOutcome(value: StationPendingSale) {
     if (busyRef.current) return;
@@ -315,6 +321,9 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
         <p>Give a manager this sale key and original session ID for Back Office reconciliation.</p>
         <p>Sale key: <code className="break-all">{pending.checkout.idempotencyKey}</code></p>
         <p>Original session: <code className="break-all">{pending.originalSessionId}</code></p>
+        <a className="inline-flex min-h-11 items-center rounded-md border px-3 underline"
+          href={`/back-office/checkout-reconciliation?key=${encodeURIComponent(pending.checkout.idempotencyKey)}&session=${encodeURIComponent(pending.originalSessionId)}`}
+          target="_blank" rel="noopener noreferrer">Open manager review in Back Office</a>
         <Button type="button" disabled={busy} onClick={() => { void checkOutcome(pending); }}>
           Check sale outcome</Button>
         {pending.originalSessionId === grant.sessionId ? <Button type="button"

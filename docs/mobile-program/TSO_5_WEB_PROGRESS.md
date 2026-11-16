@@ -118,6 +118,37 @@ product source of truth. The TSO-5 gate has **not** passed.
   new shift and verified its opening session. The fixture and migration were
   rolled back; the proof branch again had zero synthetic rows. Backend tests
   covered shared mutation denial, permission loss, and scope mismatch.
+- The station unlock now has a touch keypad and keyboard entry, and employee
+  search by name or number when the eligible list is long. Shift close refuses
+  an unsubmitted cart as well as a durable pending sale. The UI explains that
+  an unsent cart clears on lock while sent sale recovery remains durable.
+- Browser enrollment secrets are now AES-GCM sealed at rest in IndexedDB under
+  a nonextractable Web Crypto key. Existing plaintext browser records migrate
+  on first read; key loss or unavailable Web Crypto fails closed. The grant
+  remains memory-only and browser offline unlock remains disabled. This
+  reduces casual raw storage export but cannot defend against same-origin
+  script execution; a CSP and browser security review are still required.
+- The manager reconciliation function now requires the authenticated manager's
+  employee number and separate PIN, checks the active assigned manager role,
+  applies the persistent five-attempt lockout, and records manager-attributed
+  review audit entries without the PIN. The action is flag-gated. A rollback-
+  only live proof exercised wrong PIN, counter reset, five-attempt lockout,
+  completed and cancelled reviews, and the late-checkout fence. The identity
+  binding was a transaction-only override, not a real account login.
+- A blocked station sale now opens a Back Office manager review in a separate
+  tab with its exact sale key and original session prefilled. Back Office still
+  requires the manager's account permission, employee number, PIN, and reason;
+  the station grant is not passed to that page. The cashier checks the fenced
+  outcome before acknowledging the durable record.
+- A local Chrome regression covered sealed credential migration, touch keypad,
+  keyboard PIN entry, cash sale recovery and acknowledgement, checkout lock,
+  employee switch, revocation lock, blocked shift close with a live cart, and
+  overflow checks at 390, 768, and 1280 pixels. It also confirmed that losing
+  the local encryption key blocks station access. The live Chrome proof again
+  covered cashier-attributed sale, itemized receipt recovery, shift close and
+  reopen, and manager reconciliation on the isolated Neon branch. All live
+  fixture and migration changes rolled back. `web:typecheck`, the optimized
+  web build, and all 833 backend tests passed.
 
 ## Still required for the TSO-5 gate
 
@@ -127,8 +158,12 @@ product source of truth. The TSO-5 gate has **not** passed.
   the database proof used a transaction-only identity override.
 - Extend lock/switch, grant refresh, revocation, checkout lock, and recovery
   checks from the simple cash screen to the integrated terminal.
-- Finish browser storage hardening, responsive keyboard/touch checks, and the
-  full Playwright gate from enrollment through sale attribution and revocation.
+- Prove actual account-authorized browser enrollment and the manager
+  reconciliation page end to end, then run one Playwright flow spanning that
+  enrollment, sale attribution, lock/switch, manager decision, and revocation.
+- Complete CSP/browser security review and certify supported Chrome/Edge
+  versions on managed station hardware. The current responsive Chrome checks
+  do not establish browser storage protection against same-origin script.
 
 Production remains flag-off. The disposable TSO-05 catalog proof branch
 expires on 2026-11-17. The integrated terminal and remaining gates above are

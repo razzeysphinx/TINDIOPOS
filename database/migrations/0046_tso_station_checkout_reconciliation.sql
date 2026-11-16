@@ -47,10 +47,14 @@ create trigger reject_fenced_station_checkout_v1
 
 create function public.reconcile_pos_station_cash_checkout_v1(
   target_organization_id uuid, target_original_session_id uuid,
-  target_idempotency_key uuid, target_reason text
+  target_idempotency_key uuid, target_reason text,
+  target_manager_employee_number text, target_manager_pin text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   manager_id uuid;
+  manager public.employees%rowtype;
+  credential private.employee_pin_credentials%rowtype;
+  next_failed_attempts integer;
   original public.pos_operator_sessions%rowtype;
   checkout public.checkout_requests%rowtype;
   prior private.pos_station_checkout_fences%rowtype;
@@ -80,6 +84,46 @@ begin
   ) then
     return jsonb_build_object('ok', false, 'reason', 'OPERATOR_UNAUTHORIZED');
   end if;
+  select employee.* into manager from public.employees employee
+  where employee.id = manager_id
+    and employee.organization_id = target_organization_id
+    and employee.employee_number = upper(btrim(coalesce(
+      target_manager_employee_number, '')))
+    and employee.status = 'active';
+  if manager.id is null then
+    return jsonb_build_object('ok', false, 'reason', 'PIN_INVALID');
+  end if;
+  select pin.* into credential from private.employee_pin_credentials pin
+  where pin.employee_id = manager_id for update;
+  if credential.employee_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'PIN_INVALID');
+  end if;
+  if credential.locked_until is not null and credential.locked_until > now() then
+    return jsonb_build_object('ok', false, 'reason', 'PIN_LOCKED');
+  end if;
+  if coalesce(target_manager_pin, '') !~ '^[0-9]{6,12}$'
+    or credential.pin_hash <> extensions.crypt(
+      target_manager_pin, credential.pin_hash) then
+    next_failed_attempts := case when credential.failed_window_started_at is null
+      or credential.failed_window_started_at < now() - interval '15 minutes'
+      then 1 else credential.failed_attempts + 1 end;
+    update private.employee_pin_credentials set
+      failed_attempts = least(next_failed_attempts, 5),
+      failed_window_started_at = case
+        when credential.failed_window_started_at is null
+          or credential.failed_window_started_at < now() - interval '15 minutes'
+          then now() else credential.failed_window_started_at end,
+      locked_until = case when next_failed_attempts >= 5
+        then now() + interval '15 minutes' else null end,
+      updated_at = now()
+    where employee_id = manager_id;
+    return jsonb_build_object('ok', false,
+      'reason', case when next_failed_attempts >= 5
+        then 'PIN_LOCKED' else 'PIN_INVALID' end);
+  end if;
+  update private.employee_pin_credentials set failed_attempts = 0,
+    failed_window_started_at = null, locked_until = null,
+    updated_at = now() where employee_id = manager_id;
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     target_organization_id::text || ':' || target_idempotency_key::text, 0));
@@ -90,6 +134,13 @@ begin
     if prior.original_session_id <> target_original_session_id then
       return jsonb_build_object('ok', false, 'reason', 'OPERATOR_UNAUTHORIZED');
     end if;
+    perform private.write_audit_log(target_organization_id,
+      'STATION_CHECKOUT_RECONCILIATION_REVIEW', 'sales.create', manager_id,
+      original.employee_id, original.store_id, original.register_id,
+      null, null, btrim(target_reason), jsonb_build_object(
+        'idempotency_key', target_idempotency_key,
+        'original_session_id', target_original_session_id,
+        'status', 'CANCELLED'));
     return jsonb_build_object('ok', true, 'status', 'CANCELLED',
       'idempotencyKey', target_idempotency_key,
       'originalOperatorSessionId', target_original_session_id,
@@ -103,6 +154,13 @@ begin
       return jsonb_build_object('ok', false, 'reason', 'OPERATOR_UNAUTHORIZED');
     end if;
     if checkout.state = 'completed' and checkout.sale_id is not null then
+      perform private.write_audit_log(target_organization_id,
+        'STATION_CHECKOUT_RECONCILIATION_REVIEW', 'sales.create', manager_id,
+        original.employee_id, original.store_id, original.register_id,
+        null, null, btrim(target_reason), jsonb_build_object(
+          'idempotency_key', target_idempotency_key,
+          'original_session_id', target_original_session_id,
+          'status', 'COMPLETED', 'sale_id', checkout.sale_id));
       return jsonb_build_object('ok', true, 'status', 'COMPLETED',
         'idempotencyKey', target_idempotency_key,
         'originalOperatorSessionId', target_original_session_id,
@@ -118,6 +176,13 @@ begin
   values (target_organization_id, target_idempotency_key,
     target_original_session_id, original.device_id, original.store_id,
     original.register_id, manager_id, btrim(target_reason));
+  perform private.write_audit_log(target_organization_id,
+    'STATION_CHECKOUT_RECONCILIATION_REVIEW', 'sales.create', manager_id,
+    original.employee_id, original.store_id, original.register_id,
+    null, null, btrim(target_reason), jsonb_build_object(
+      'idempotency_key', target_idempotency_key,
+      'original_session_id', target_original_session_id,
+      'status', 'CANCELLED'));
   return jsonb_build_object('ok', true, 'status', 'CANCELLED',
     'idempotencyKey', target_idempotency_key,
     'originalOperatorSessionId', target_original_session_id,
@@ -125,9 +190,9 @@ begin
 end;
 $$;
 revoke all on function public.reconcile_pos_station_cash_checkout_v1(
-  uuid, uuid, uuid, text) from public, anon, authenticated, service_role,
+  uuid, uuid, uuid, text, text, text) from public, anon, authenticated, service_role,
   tindio_anon, tindio_authenticated, tindio_service, tindio_station_api;
 grant execute on function public.reconcile_pos_station_cash_checkout_v1(
-  uuid, uuid, uuid, text) to tindio_authenticated;
+  uuid, uuid, uuid, text, text, text) to tindio_authenticated;
 
 commit;

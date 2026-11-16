@@ -26,7 +26,7 @@ for (const path of ["checkout/cash", "checkout/cash/outcome"]) {
   assert.equal(response.status, 503);
 }
 
-const browser = await chromium.launch({ headless: true,
+const browser = await chromium.launch({ headless: process.env.TSO5_HEADFUL !== "true",
   ...(process.env.TSO5_CHROMIUM_EXECUTABLE
     ? { executablePath: process.env.TSO5_CHROMIUM_EXECUTABLE } : {}) });
 try {

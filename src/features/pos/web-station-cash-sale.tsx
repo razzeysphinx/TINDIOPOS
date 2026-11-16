@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 
 import { posStationCashCheckoutSuccessSchema,
   type PosStationCashCheckoutRequest } from "@tindio/contracts/station-checkout";
@@ -22,6 +23,19 @@ import { stationPost } from "@/features/pos/web-station-api";
 
 type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
 type CartItem = PosStationCashCatalog["items"][number] & { quantity: number };
+
+const receiptDetailSchema = z.object({
+  receipt: z.object({ id: z.uuid(), number: z.number().int().positive() }),
+  sale: z.object({ id: z.uuid(), storeId: z.uuid(), registerId: z.uuid(),
+    currencyCode: z.string().length(3), cashierName: z.string().min(1),
+    totalMinor: z.number().int().nonnegative() }),
+  items: z.array(z.object({ id: z.uuid(), name: z.string(),
+    quantity: z.number().positive(), lineTotalMinor: z.number().int() })),
+  payments: z.array(z.object({ id: z.uuid(), name: z.string(),
+    amountMinor: z.number().int(), tenderedMinor: z.number().int().nullable(),
+    changeMinor: z.number().int().nullable() })),
+});
+type ReceiptDetail = z.infer<typeof receiptDetailSchema>;
 
 function minorFromCash(value: string): number | null {
   if (!/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/.test(value)) return null;
@@ -48,6 +62,7 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
   const [storageReady, setStorageReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [receiptDetail, setReceiptDetail] = useState<ReceiptDetail | null>(null);
   const busyRef = useRef(false);
   const scope = stationSaleScope(identity.organizationId, identity.deviceId);
   const actorMatches = (value: StationPendingSale) => value.operatorKind === grant.operator.kind
@@ -217,9 +232,34 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
     busyRef.current = true; setBusy(true);
     try {
       await acknowledgeStationSale(scope, pending.checkout.idempotencyKey);
-      setPending(null); setMessage("Sale acknowledged. Ready for another sale.");
+      setPending(null); setReceiptDetail(null);
+      setMessage("Sale acknowledged. Ready for another sale.");
     } catch {
       setMessage("Could not acknowledge the sale in station storage. Retry.");
+    } finally { busyRef.current = false; setBusy(false); }
+  }
+
+  async function loadReceipt(receiptId: string) {
+    if (busyRef.current || !pending || pending.completion?.receiptId !== receiptId
+      || !actorMatches(pending)) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      const raw = await stationPost<unknown>("receipts/detail", identity,
+        { grant: grant.grant, receiptId });
+      const parsed = receiptDetailSchema.safeParse(raw);
+      if (!parsed.success || parsed.data.receipt.id !== receiptId
+        || parsed.data.sale.id !== pending.completion.saleId
+        || parsed.data.sale.storeId !== storeId
+        || parsed.data.sale.registerId !== registerId
+        || parsed.data.sale.totalMinor !== pending.completion.totalMinor
+        || parsed.data.receipt.number !== pending.completion.receiptNumber) {
+        setMessage("Receipt detail could not be verified. Keep the completed sale for review.");
+        return;
+      }
+      setReceiptDetail(parsed.data);
+      setMessage("Receipt detail loaded from the station service.");
+    } catch {
+      setMessage("Receipt detail is unavailable. Keep the completed sale and retry.");
     } finally { busyRef.current = false; setBusy(false); }
   }
 
@@ -232,6 +272,22 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
       {actorMatches(pending) ? pending.state === "COMPLETED" && pending.completion ? <>
         <p className="font-medium">Receipt #{pending.completion.receiptNumber}</p>
         <p>Total {formatMoney(pending.completion.totalMinor)} · Change {formatMoney(pending.completion.changeMinor)}</p>
+        <Button type="button" variant="outline" disabled={busy}
+          onClick={() => { void loadReceipt(pending.completion!.receiptId); }}>
+          View receipt detail</Button>
+        {receiptDetail?.receipt.id === pending.completion.receiptId ? <div
+          className="space-y-2 rounded-md border p-3" aria-label="Receipt detail">
+          <p className="font-medium">{receiptDetail.sale.cashierName} · Receipt #{receiptDetail.receipt.number}</p>
+          <ul>{receiptDetail.items.map((item) => <li key={item.id}
+            className="flex justify-between gap-2"><span>{item.name} × {item.quantity}</span>
+            <span>{formatMoney(item.lineTotalMinor)}</span></li>)}</ul>
+          <p className="font-semibold">Total {formatMoney(receiptDetail.sale.totalMinor)}</p>
+          {receiptDetail.payments.map((payment) => <p key={payment.id}>
+            {payment.name}: {formatMoney(payment.amountMinor)}
+            {payment.tenderedMinor !== null ? ` · Received ${formatMoney(payment.tenderedMinor)}` : ""}
+            {payment.changeMinor !== null ? ` · Change ${formatMoney(payment.changeMinor)}` : ""}
+          </p>)}
+        </div> : null}
         <Button type="button" disabled={busy} onClick={() => { void acknowledge(); }}>
           Acknowledge completed sale</Button>
       </> : <>

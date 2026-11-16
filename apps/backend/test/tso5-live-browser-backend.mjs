@@ -10,7 +10,8 @@ import pg from "pg";
 import { createStationDiscoveryDependencies,
   createStationCashCatalogDependencies,
   createStationCashCheckoutDependencies,
-  createStationCheckoutOutcomeDependencies } from
+  createStationCheckoutOutcomeDependencies,
+  createStationReceiptDependencies } from
   "../dist/src/pos/station-discovery-runtime.js";
 import { handleOwnedStationDiscovery } from
   "../dist/src/pos/station-discovery-owned.js";
@@ -24,6 +25,8 @@ import { handleOwnedStationCashCheckout } from
   "../dist/src/pos/station-cash-checkout-owned.js";
 import { handleOwnedStationCheckoutOutcome } from
   "../dist/src/pos/station-checkout-outcome-owned.js";
+import { handleOwnedStationReceipt } from
+  "../dist/src/pos/station-receipt-owned.js";
 
 const databaseUrl = process.env.TSO5_PROOF_DATABASE_URL;
 if (!databaseUrl) throw new Error("TSO5_PROOF_DATABASE_URL is required");
@@ -55,6 +58,11 @@ try {
   await client.query("begin"); transactionOpen = true;
   await client.query(
     "grant tindio_station_api to tindio_r6_recovery_owner with set true");
+  const migration = await readFile(new URL(
+    "../../../database/migrations/0045_tso_station_receipt_recovery.sql",
+    import.meta.url), "utf8");
+  await client.query(migration.replace(/^begin;\s*/i, "")
+    .replace(/\s*commit;\s*$/i, ""));
   const fixture = await readFile(new URL("../../../database/tests/tso_5_live_browser_fixture.sql",
     import.meta.url), "utf8");
   await client.query(fixture);
@@ -70,6 +78,7 @@ try {
   const catalog = createStationCashCatalogDependencies(options);
   const checkout = createStationCashCheckoutDependencies(options);
   const outcome = createStationCheckoutOutcomeDependencies(options);
+  const receipt = createStationReceiptDependencies(options);
   const routes = new Map([
     ["bootstrap", (request) => handleOwnedStationDiscovery(request, "bootstrap", discovery)],
     ["operators", (request) => handleOwnedStationDiscovery(request, "operators", discovery)],
@@ -79,6 +88,7 @@ try {
     ["catalog/cash", (request) => handleOwnedStationCashCatalog(request, catalog)],
     ["checkout/cash", (request) => handleOwnedStationCashCheckout(request, checkout)],
     ["checkout/cash/outcome", (request) => handleOwnedStationCheckoutOutcome(request, outcome)],
+    ["receipts/detail", (request) => handleOwnedStationReceipt(request, receipt)],
   ]);
   const optionsWithRpc = { ...discovery, signingKeyHex: options.signingKeyHex };
 

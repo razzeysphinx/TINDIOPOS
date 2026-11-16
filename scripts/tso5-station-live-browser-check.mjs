@@ -82,6 +82,10 @@ try {
   assert.equal(saleResponse.operator.employeeId, employeeId);
   assert.equal(saleResponse.totalMinor, 200);
   assert.equal(saleResponse.changeMinor, 50);
+  await page.getByRole("button", { name: "View receipt detail" }).click();
+  await page.getByLabel("Receipt detail").getByText("Live Proof Bread × 2").waitFor();
+  await page.getByLabel("Receipt detail").getByText("Cash:",
+    { exact: false }).waitFor();
   await page.getByRole("button", { name: "Acknowledge completed sale" }).click();
   await page.getByText("Sale acknowledged. Ready for another sale.").waitFor();
   assert.equal(checkoutRequests, 1);
@@ -106,4 +110,4 @@ if (browserError) throw browserError;
 assert.equal(report.saleId, saleResponse.saleId);
 assert.equal(report.receiptId, saleResponse.receiptId);
 console.log(JSON.stringify({ ...report, browserRecoveredAfterLostResponse: true,
-  checkoutRequests: 1 }));
+  receiptDetailRecoveredAfterNewUnlock: true, checkoutRequests: 1 }));

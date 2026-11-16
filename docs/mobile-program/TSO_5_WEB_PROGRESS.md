@@ -86,11 +86,21 @@ product source of truth. The TSO-5 gate has **not** passed.
   canonical branch was untouched. The bridge's same-origin check was also
   corrected for Next's normalized `localhost` request URL when the browser
   Host is `127.0.0.1`; a foreign origin still returned 403.
+- The station bridge now exposes the already owned receipt-detail route.
+  Migration `0045` permits the same cashier on the same station to reopen a
+  completed receipt after a new PIN unlock, while keeping the original
+  organization, location, register, and operator scope. A 390px live browser
+  proof recovered a sale after a lost response, loaded its itemized receipt,
+  cash tender, change, and cashier name through that route, then acknowledged
+  the sale. Migration and proof data ran inside one rollback-only transaction;
+  a separate Neon query again confirmed zero proof rows and the original role
+  setting. Station cash pay-in is also allowlisted by the bridge, but its web
+  workflow and custody/retry checks remain to be completed.
 
 ## Still required for the TSO-5 gate
 
 - Complete the integrated station terminal beyond the simple cash path,
-  including station-owned receipt, shift, and manager approval requests.
+  including station-owned shift and manager approval requests.
 - Provide a manager reconciliation flow for an outcome that remains `UNKNOWN`.
   The browser deliberately keeps that pending sale blocked instead of
   allowing a different checkout key.

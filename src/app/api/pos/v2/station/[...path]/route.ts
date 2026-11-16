@@ -9,6 +9,8 @@ const stationPaths = new Set([
   "operator/lock",
   "operator/revoke",
   "catalog/cash",
+  "receipts/detail",
+  "shifts/pay-in",
   "checkout/cash/outcome",
   "checkout/cash",
 ]);

@@ -16,6 +16,8 @@ const base = z.strictObject({
 
 export const posStationCashCheckoutOutcomeSuccessSchema = z.discriminatedUnion("status", [
   base.extend({ status: z.literal("UNKNOWN") }),
+  base.extend({ status: z.literal("CANCELLED"),
+    originalOperatorSessionId: z.uuid() }),
   base.extend({
     status: z.literal("COMPLETED"), originalOperatorSessionId: z.uuid(),
     operatorKind: posOperatorKindSchema, employeeId: z.uuid().nullable(),

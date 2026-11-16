@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listPosDeviceIdentities, type PosDeviceIdentity } from "@/features/offline/offline-store";
 import { stationPost } from "@/features/pos/web-station-api";
-import { WebStationCashCatalog } from "@/features/pos/web-station-cash-catalog";
+import { WebStationShift } from "@/features/pos/web-station-shift";
 
 type ReadyBootstrap = Extract<PosStationBootstrapResponse, { ok: true }>;
 type ActiveGrant = Extract<PosOperatorGrantResponse, { ok: true }>;
@@ -188,7 +188,7 @@ export function WebStationAccess() {
         </div>
         {grant ? <div className="space-y-3"><p className="font-medium">Active operator: {grant.operator.displayName}</p>
           <Button type="button" variant="outline" onClick={() => { void lock(); }}>Lock and switch operator</Button>
-          {identity ? <WebStationCashCatalog identity={identity} grant={grant}
+          {identity ? <WebStationShift identity={identity} grant={grant}
             storeId={station.storeId} registerId={station.registerId}
             lockAfterCheckout={station.policy.lockAfterCheckout}
             onAccessLost={() => { void lock(); }} /> : null}

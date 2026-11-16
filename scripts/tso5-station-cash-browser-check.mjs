@@ -11,6 +11,7 @@ const policyId = "00000000-0000-4000-8000-000000000006";
 const firstSessionId = "00000000-0000-4000-8000-000000000007";
 const secondSessionId = "00000000-0000-4000-8000-000000000017";
 const thirdSessionId = "00000000-0000-4000-8000-000000000027";
+const fourthSessionId = "00000000-0000-4000-8000-000000000037";
 const productId = "00000000-0000-4000-8000-000000000008";
 const paymentId = "00000000-0000-4000-8000-000000000009";
 const saleId = "00000000-0000-4000-8000-000000000010";
@@ -24,7 +25,9 @@ for (const path of ["checkout/cash", "checkout/cash/outcome"]) {
   assert.equal(response.status, 503);
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true,
+  ...(process.env.TSO5_CHROMIUM_EXECUTABLE
+    ? { executablePath: process.env.TSO5_CHROMIUM_EXECUTABLE } : {}) });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   let unlocks = 0;
@@ -34,7 +37,8 @@ try {
   await page.route("**/api/pos/v2/station/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
-    const currentSessionId = unlocks > 2 ? thirdSessionId
+    const currentSessionId = unlocks > 3 ? fourthSessionId
+      : unlocks > 2 ? thirdSessionId
       : unlocks > 1 ? secondSessionId : firstSessionId;
     let data;
     let status = 200;
@@ -48,7 +52,8 @@ try {
     else if (path.endsWith("/unlock/employee")) {
       unlocks += 1;
       data = { ok: true, grant: `synthetic-grant-${unlocks}`,
-        sessionId: unlocks > 2 ? thirdSessionId
+        sessionId: unlocks > 3 ? fourthSessionId
+          : unlocks > 2 ? thirdSessionId
           : unlocks > 1 ? secondSessionId : firstSessionId,
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
         policyVersion: 1, operator: { kind: "INDIVIDUAL_OPERATOR",
@@ -58,10 +63,21 @@ try {
       currencyCode: "PHP", items: [{ productId, variantId: null,
         name: "Test Bread", sku: null, unit: "each", priceMinor: 125 }],
       cashPaymentMethods: [{ id: paymentId, name: "Cash" }] };
+    else if (path.endsWith("/shifts/status")) data = { ok: true,
+      organizationId, deviceId, storeId, registerId,
+      operatorSessionId: currentSessionId,
+      shift: { id: "00000000-0000-4000-8000-000000000030",
+        custodianEmployeeId: employeeId, openingCashMinor: 0,
+        openedAt: new Date().toISOString() } };
     else if (path.endsWith("/checkout/cash/outcome")) {
       outcomeCalls += 1;
       assert.equal(body.idempotencyKey, checkoutKey);
-      data = { ok: true, status: "COMPLETED", organizationId, storeId,
+      data = outcomeCalls === 2 ? { ok: true, status: "CANCELLED",
+        organizationId, storeId, registerId, deviceId,
+        currentOperatorSessionId: currentSessionId,
+        originalOperatorSessionId: thirdSessionId,
+        idempotencyKey: checkoutKey } :
+        { ok: true, status: "COMPLETED", organizationId, storeId,
         registerId, deviceId, currentOperatorSessionId: currentSessionId,
         originalOperatorSessionId: firstSessionId,
         operatorKind: "INDIVIDUAL_OPERATOR", employeeId,
@@ -73,7 +89,7 @@ try {
       checkoutKey = body.checkout.idempotencyKey;
       assert.equal(body.checkout.items[0].productId, productId);
       assert.equal(body.checkout.cash.tenderedMinor, 200);
-      if (checkoutCalls === 1) {
+      if (checkoutCalls === 1 || checkoutCalls === 3) {
         data = { ok: false, reason: "SERVICE_UNAVAILABLE", retryable: true };
         status = 503;
       } else data = { ok: true, saleId, receiptId, receiptNumber: 43,
@@ -151,7 +167,20 @@ try {
   await page.getByRole("button", { name: "Unlock station" }).click();
   await page.getByText("Receipt #43").waitFor();
   await page.getByRole("button", { name: "Acknowledge completed sale" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("Cash received").fill("2.00");
+  await page.getByRole("button", { name: "Complete cash sale" }).click();
+  await page.getByText("Checkout was sent, but its result is unconfirmed.",
+    { exact: false }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Verify station" }).click();
+  await page.getByLabel("Operator PIN").fill("123456");
+  await page.getByRole("button", { name: "Unlock station" }).click();
+  await page.getByText("Manager reconciliation confirmed").waitFor();
+  await page.getByRole("button", { name: "Acknowledge reconciled key" }).click();
+  await page.getByText("Reconciled key acknowledged. Ready for another sale.").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   console.log(JSON.stringify({ checkoutCalls, outcomeCalls,
-    recoveredAfterReload: true, directCheckout: true, checkoutLocked: true }));
+    recoveredAfterReload: true, directCheckout: true, checkoutLocked: true,
+    cancelledKeyAcknowledged: true }));
 } finally { await browser.close(); }

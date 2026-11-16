@@ -96,14 +96,35 @@ product source of truth. The TSO-5 gate has **not** passed.
   a separate Neon query again confirmed zero proof rows and the original role
   setting. Station cash pay-in is also allowlisted by the bridge, but its web
   workflow and custody/retry checks remain to be completed.
+- Migrations `0046` and `0047` add a manager-authorized reconciliation path for
+  a station checkout whose outcome remains unknown. It serializes a manager
+  decision with checkout on the idempotency key. A completed key stays
+  completed; an absent key receives an auditable fence, and a late checkout
+  insert with that key is rejected. The station outcome then reports
+  `CANCELLED` only to the same station actor, and the browser retains the
+  record until acknowledgment. A Back Office page requires
+  `approvals.authorize` and the manager's assigned location. Rollback-only
+  Neon proof covered completed and cancelled decisions, a late insert denial,
+  an unprivileged employee denial, and the station role's lack of direct
+  reconciliation or fence-table access. A 390px mocked browser check covered
+  cancellation recovery after reload and acknowledgment. These migrations
+  have not been deployed to the canonical branch.
+- Migration `0048`, three station backend routes, and the web shift panel add
+  shift status, individual shift opening, and counted closing. Shared access
+  can sell under an identifiable manager's existing open shift but cannot
+  open or close custody. The cash catalog is gated by an open register shift.
+  The 390px live proof closed the sale's shift with expected and counted cash
+  of 200 minor units, verified the closing operator session, then opened a
+  new shift and verified its opening session. The fixture and migration were
+  rolled back; the proof branch again had zero synthetic rows. Backend tests
+  covered shared mutation denial, permission loss, and scope mismatch.
 
 ## Still required for the TSO-5 gate
 
 - Complete the integrated station terminal beyond the simple cash path,
-  including station-owned shift and manager approval requests.
-- Provide a manager reconciliation flow for an outcome that remains `UNKNOWN`.
-  The browser deliberately keeps that pending sale blocked instead of
-  allowing a different checkout key.
+  including manager step-up requests and safe exception actions.
+- Prove the manager reconciliation page with a real authenticated account;
+  the database proof used a transaction-only identity override.
 - Extend lock/switch, grant refresh, revocation, checkout lock, and recovery
   checks from the simple cash screen to the integrated terminal.
 - Finish browser storage hardening, responsive keyboard/touch checks, and the

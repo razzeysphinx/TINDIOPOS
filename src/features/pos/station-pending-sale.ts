@@ -19,7 +19,7 @@ const pendingSaleSchema = z.strictObject({
   operatorKind: posOperatorKindSchema, employeeId: z.uuid().nullable(),
   originalSessionId: z.uuid(), createdAt: z.iso.datetime(),
   checkout: posStationCashCheckoutRequestSchema.shape.checkout,
-  state: z.enum(["PENDING", "COMPLETED"]),
+  state: z.enum(["PENDING", "COMPLETED", "CANCELLED"]),
   completion: completionSchema.nullable(),
 });
 
@@ -102,6 +102,27 @@ export async function completeStationPendingSale(
   });
 }
 
+export async function cancelStationPendingSale(
+  scope: string, idempotencyKey: string,
+): Promise<StationPendingSale> {
+  return transact<StationPendingSale>("readwrite", (store, finish, fail) => {
+    const request = store.get(scope);
+    request.onsuccess = () => {
+      try {
+        const current = pendingSaleSchema.parse(request.result);
+        if (current.checkout.idempotencyKey !== idempotencyKey
+          || current.state !== "PENDING") {
+          throw new Error("Pending sale key changed.");
+        }
+        const updated: StationPendingSale = { ...current,
+          state: "CANCELLED", completion: null };
+        store.put(updated);
+        finish(updated);
+      } catch (error) { fail(error); }
+    };
+  });
+}
+
 export async function acknowledgeStationSale(
   scope: string, idempotencyKey: string,
 ): Promise<void> {
@@ -111,8 +132,8 @@ export async function acknowledgeStationSale(
       try {
         const current = pendingSaleSchema.parse(request.result);
         if (current.checkout.idempotencyKey !== idempotencyKey
-          || current.state !== "COMPLETED") {
-          throw new Error("Only a completed sale may be acknowledged.");
+          || !["COMPLETED", "CANCELLED"].includes(current.state)) {
+          throw new Error("Only a resolved sale may be acknowledged.");
         }
         store.delete(scope);
       } catch (error) {

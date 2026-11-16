@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PosDeviceIdentity } from "@/features/offline/offline-store";
 import {
-  acknowledgeStationSale, completeStationPendingSale,
+  acknowledgeStationSale, cancelStationPendingSale, completeStationPendingSale,
   readStationPendingSale, reserveStationPendingSale, stationSaleScope,
   type StationPendingSale, type StationSaleCompletion,
 } from "@/features/pos/station-pending-sale";
@@ -95,6 +95,17 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
       }
       if (result.status === "UNKNOWN") {
         setMessage("Sale outcome is still unknown. Do not start another sale. Retry this exact sale only if the original session is still active, or ask a manager to reconcile it.");
+        return;
+      }
+      if (result.status === "CANCELLED") {
+        if (result.originalOperatorSessionId !== value.originalSessionId) {
+          setMessage("Reconciled key did not match this sale. Keep the record for manager review.");
+          return;
+        }
+        const updated = await cancelStationPendingSale(scope,
+          value.checkout.idempotencyKey);
+        setPending(updated); setCart([]); setTender("");
+        setMessage("A manager closed this sale key before it charged. Acknowledge the reconciliation before starting another sale.");
         return;
       }
       if (result.operatorKind !== value.operatorKind
@@ -228,12 +239,15 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
   }
 
   async function acknowledge() {
-    if (!pending || pending.state !== "COMPLETED" || busyRef.current) return;
+    if (!pending || !["COMPLETED", "CANCELLED"].includes(pending.state)
+      || busyRef.current) return;
     busyRef.current = true; setBusy(true);
+    const wasCancelled = pending.state === "CANCELLED";
     try {
       await acknowledgeStationSale(scope, pending.checkout.idempotencyKey);
       setPending(null); setReceiptDetail(null);
-      setMessage("Sale acknowledged. Ready for another sale.");
+      setMessage(wasCancelled ? "Reconciled key acknowledged. Ready for another sale."
+        : "Sale acknowledged. Ready for another sale.");
     } catch {
       setMessage("Could not acknowledge the sale in station storage. Retry.");
     } finally { busyRef.current = false; setBusy(false); }
@@ -290,9 +304,17 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
         </div> : null}
         <Button type="button" disabled={busy} onClick={() => { void acknowledge(); }}>
           Acknowledge completed sale</Button>
+      </> : pending.state === "CANCELLED" ? <>
+        <p className="font-medium">Manager reconciliation confirmed</p>
+        <p>This checkout key is closed on the server. No sale was recorded for it.</p>
+        <Button type="button" disabled={busy} onClick={() => { void acknowledge(); }}>
+          Acknowledge reconciled key</Button>
       </> : <>
         <p className="font-medium">Pending sale {pending.checkout.idempotencyKey.slice(0, 8)}</p>
         <p>Keep the same sale key until its outcome is known.</p>
+        <p>Give a manager this sale key and original session ID for Back Office reconciliation.</p>
+        <p>Sale key: <code className="break-all">{pending.checkout.idempotencyKey}</code></p>
+        <p>Original session: <code className="break-all">{pending.originalSessionId}</code></p>
         <Button type="button" disabled={busy} onClick={() => { void checkOutcome(pending); }}>
           Check sale outcome</Button>
         {pending.originalSessionId === grant.sessionId ? <Button type="button"

@@ -33,6 +33,8 @@ export default async function BackOfficeLayout({ children }: { children: ReactNo
     canViewDashboard: context.permissions.includes("dashboard.view"),
     canViewKitchen: context.features.kitchen_display && context.permissions.some((permission) => ["kitchen.view", "kitchen.manage"].includes(permission)),
     canUseApprovals: context.permissions.some((permission) => ["approvals.manage", "audit.view"].includes(permission)),
+    canReconcileStationSales: context.permissions.includes("approvals.authorize")
+      && process.env.TINDIO_TSO_5_WEB_ENABLED === "true",
     canUseInventory: context.features.inventory && context.permissions.some(
       (permission) => permission === "inventory.view"
         || permission === "inventory.count"

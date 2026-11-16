@@ -6,6 +6,7 @@ import type { StationReceiptDependencies } from "./station-receipt-owned.js";
 import type { StationCashPayInDependencies } from "./station-cash-pay-in-owned.js";
 import type { StationCashCatalogDependencies } from "./station-cash-catalog-owned.js";
 import type { StationCheckoutOutcomeDependencies } from "./station-checkout-outcome-owned.js";
+import type { StationShiftDependencies } from "./station-shift-owned.js";
 
 type QueryPool = Pick<pg.Pool, "query">;
 type Options = {
@@ -175,6 +176,33 @@ export function createStationCashPayInDependencies(
           args.target_app_version, args.target_session_id, args.target_shift_id,
           args.target_amount_minor, args.target_reason, args.target_idempotency_key],
       );
+      return response.rows[0]?.result ?? null;
+    },
+  };
+}
+
+export function createStationShiftDependencies(
+  options: Options & { signingKeyHex: string | undefined },
+): StationShiftDependencies {
+  const url = validatedConnectionString(options.connectionString);
+  const database = options.pool ?? pooledConnection(url);
+  return {
+    ...createStationDiscoveryDependencies(options),
+    signingKeyHex: options.signingKeyHex,
+    shiftRpc: async (action, args) => {
+      const common = [args.target_organization_id, args.target_device_id,
+        args.target_secret, args.target_app_version, args.target_session_id];
+      const query = action === "status"
+        ? "select public.get_pos_station_shift_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid) as result"
+        : action === "open"
+          ? "select public.open_pos_station_shift_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::bigint,$7::text) as result"
+          : "select public.close_pos_station_shift_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::bigint,$8::text) as result";
+      const params = action === "status" ? common
+        : action === "open" ? [...common, args.target_opening_cash_minor,
+          args.target_opening_note]
+          : [...common, args.target_shift_id, args.target_counted_cash_minor,
+            args.target_closing_note];
+      const response = await database.query(query, params);
       return response.rows[0]?.result ?? null;
     },
   };

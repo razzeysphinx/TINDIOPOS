@@ -40,6 +40,7 @@ export type BackOfficeNavigationAccess = {
   canManageStationPolicy?: boolean;
   canViewKitchen?: boolean;
   canUseApprovals?: boolean;
+  canReconcileStationSales?: boolean;
   canUseInventory?: boolean;
   canCountInventory?: boolean;
   canManageInventory?: boolean;
@@ -228,6 +229,12 @@ const navigationGroups: NavigationGroup[] = [
         label: "Approvals & Audit",
         icon: ShieldCheck,
         isVisible: (access) => access.canUseApprovals === true,
+      },
+      {
+        href: "/back-office/checkout-reconciliation",
+        label: "Station Sale Reconciliation",
+        icon: ShieldCheck,
+        isVisible: (access) => access.canReconcileStationSales === true,
       },
     ],
   },

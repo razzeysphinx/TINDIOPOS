@@ -65,6 +65,7 @@ try {
   await page.getByRole("button", { name: "Unlock station" }).click();
   await page.getByText("Active operator: Live Proof Cashier").waitFor();
   await page.getByText("Live Proof Bread").waitFor();
+  await page.getByText("Register shift is open.").waitFor();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Cash received").fill("2.50");
@@ -88,6 +89,11 @@ try {
     { exact: false }).waitFor();
   await page.getByRole("button", { name: "Acknowledge completed sale" }).click();
   await page.getByText("Sale acknowledged. Ready for another sale.").waitFor();
+  await page.getByLabel("Counted cash").fill("2.00");
+  await page.getByRole("button", { name: "Close register shift" }).click();
+  await page.getByText("Shift closed. Expected cash", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "Open register shift" }).click();
+  await page.getByText("Register shift is open.").waitFor();
   assert.equal(checkoutRequests, 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 } catch (error) {

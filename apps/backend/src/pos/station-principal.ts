@@ -72,6 +72,9 @@ export type PrincipalResolution =
   | { ok: false; reason: PosOperatorErrorCode };
 
 const denied = (reason: PosOperatorErrorCode): PrincipalResolution => ({ ok: false, reason });
+// Neon Postgres and the HTTP process may differ by several seconds. SQL also
+// checks inactivity against its own clock before returning session state.
+const MAX_DATABASE_CLOCK_LEAD_MS = 30_000;
 
 // Input grant must have already passed cryptographic verification. Every field
 // that confers authority is compared with a fresh database read. This resolver
@@ -100,7 +103,8 @@ export function resolveOperatorPrincipal(input: PrincipalResolutionInput): Princ
   ) return denied("POLICY_CHANGED");
   if (policy.permissionVersion !== grant.permissionVersion || session.permissionVersion !== grant.permissionVersion) return denied("PERMISSION_CHANGED");
   if (!Number.isSafeInteger(policy.autoLockSeconds) || policy.autoLockSeconds < 60
-    || !Number.isFinite(session.lastSeenAtMs) || session.lastSeenAtMs > nowMs + 5_000
+    || !Number.isFinite(session.lastSeenAtMs)
+    || session.lastSeenAtMs > nowMs + MAX_DATABASE_CLOCK_LEAD_MS
     || nowMs - session.lastSeenAtMs >= policy.autoLockSeconds * 1000) return denied("OPERATOR_LOCKED");
   if (shift && (shift.organizationId !== grant.organizationId || shift.storeId !== grant.storeId || shift.registerId !== grant.registerId)) return denied("SHIFT_CONFLICT");
   if (shift && !shift.open) return denied("SHIFT_CLOSED");

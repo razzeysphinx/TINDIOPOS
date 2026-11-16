@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/supabase/context-client";
 import { revokeStationSessionResponseSchema } from "./station-sessions-schema";
 
 export async function revokeStationSessionAction(
@@ -16,7 +16,7 @@ export async function revokeStationSessionAction(
   const context = await requireBackOfficePermission("devices.manage");
   const parsed = z.uuid().safeParse(sessionId);
   if (!parsed.success) return { ok: false, message: "Choose a valid session." };
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const database = supabase as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{
       data: unknown; error: { message: string } | null;

@@ -133,6 +133,9 @@ export async function neonProofSignInAction(formData: FormData) {
   const { error } = await auth.signIn.email(parsed.data);
 
   if (error) {
+    if (error.code === "NETWORK_TIMEOUT" || error.code === "NETWORK_ERROR") {
+      proofRedirect({ error: "Neon Auth is temporarily unavailable. Try again." });
+    }
     proofRedirect({ error: "Email or password is incorrect." });
   }
 

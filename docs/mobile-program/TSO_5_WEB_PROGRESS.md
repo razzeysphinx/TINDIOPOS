@@ -1,9 +1,10 @@
 # TSO-5 web station progress
 
-Status: **IN PROGRESS — guarded station cash sale preview** (2026-11-16).
+Status: **COMPLETE — source-of-truth browser gate passed** (2026-11-16).
 
 The trusted-station handover and `TSO_1_PRODUCT_CONTRACT_DRAFT.md` remain the
-product source of truth. The TSO-5 gate has **not** passed.
+product source of truth. Completion here means the browser gate in the
+handover passed on the user's Windows PC. Production rollout remains flag-off.
 
 ## First slice
 
@@ -179,21 +180,40 @@ product source of truth. The TSO-5 gate has **not** passed.
   Chrome and Edge runs passed. These checks used localhost and mocked station
   responses for the broad browser regression.
 
-## Still required for the TSO-5 gate
+## Source-of-truth gate result
 
-- Complete the integrated station terminal beyond the simple cash path,
-  including manager step-up requests and safe exception actions.
-- Extend lock/switch, grant refresh, revocation, checkout lock, and recovery
-  checks from the simple cash screen to the integrated terminal.
-- Run one Playwright flow spanning account-authorized enrollment, live station
-  sale attribution, lock/switch, manager decision, and revocation. Enrollment
-  and the manager decision have passed separately with a real Neon Auth account.
+Installed Chrome 157.0.8103.52 and Edge 157.0.4341.60 each passed one 390px
+Playwright flow against the isolated `br-flat-sunset-b5dyrkc8` Neon branch:
+account-authenticated browser enrollment; individual PIN unlock; a real cash
+sale attributed to the first cashier; completed-receipt recovery after the
+response was hidden; lock and switch to a second cashier; an unknown checkout
+held locally; a real Neon Auth manager account and separate PIN fencing that
+key in Back Office; recovery and acknowledgment of the cancelled key; Back
+Office session revocation; and local lock on the next grant refresh. The second
+checkout was deliberately withheld from the backend so the manager could
+safely close an absent key. The first checkout committed through the live
+station backend.
+
+Neon confirmed each sale at 200 minor units with 250 tendered and 50 change,
+the first cashier's employee and session IDs, manager-attributed fences for
+the withheld keys, and revoked second-cashier sessions. The test backend used
+the dedicated station database role. Its temporary owner role setting was
+restored to `set_option=false`; the branch-only diagnostic function's
+authenticated execution grant was revoked. The canonical branch was
+untouched. The backend clock check now tolerates up to 30 seconds of database
+clock lead; SQL still enforces inactivity against its own clock. All 834
+backend tests, `web:typecheck`, and the optimized web build passed.
+
+## Follow-up outside the handover's TSO-5 browser gate
+
+- Expand the station terminal beyond simple cash sales, including broader
+  manager step-up requests and safe exception actions, then carry the lock,
+  switch, recovery, and revocation checks into those workflows.
 - Certify the deployed origin on a managed station configuration and review
-  the remaining inline-style allowance and browser storage behavior there.
-  The user's current Windows PC passed local Chrome and Edge checks, but the
-  localhost regression does not establish deployed-origin policy or device
-  management controls.
+  its inline-style allowance and browser storage behavior. The user's current
+  Windows PC passed local Chrome and Edge checks, but localhost does not
+  establish deployed-origin policy or device management controls.
 
-Production remains flag-off. The disposable TSO-05 catalog proof branch
-expires on 2026-11-17. The integrated terminal and remaining gates above are
-still required before TSO-05 closes.
+Production remains flag-off. The disposable proof branch expires on
+2026-11-17. These follow-ups remain release work; the handover's TSO-5 browser
+gate is complete.

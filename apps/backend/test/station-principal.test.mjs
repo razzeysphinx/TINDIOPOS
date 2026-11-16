@@ -50,6 +50,16 @@ test("individual principal retains real employee attribution", () => {
   assert.equal(result.principal.kind, "INDIVIDUAL_OPERATOR");
 });
 
+test("database clock lead does not lock a just-unlocked operator", () => {
+  const withinSkew = fixture();
+  withinSkew.session.lastSeenAtMs = withinSkew.nowMs + 10_000;
+  assert.equal(resolveOperatorPrincipal(withinSkew).ok, true);
+  const beyondSkew = fixture();
+  beyondSkew.session.lastSeenAtMs = beyondSkew.nowMs + 31_000;
+  assert.deepEqual(resolveOperatorPrincipal(beyondSkew),
+    { ok: false, reason: "OPERATOR_LOCKED" });
+});
+
 test("shared principal never acquires human or management capability", () => {
   const result = resolveOperatorPrincipal(fixture(true));
   assert.equal(result.ok, true);

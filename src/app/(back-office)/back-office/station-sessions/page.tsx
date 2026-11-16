@@ -5,7 +5,7 @@ import { StationSessionsManager } from "@/features/devices/station-sessions-mana
 import { stationSessionsResponseSchema } from "@/features/devices/station-sessions-schema";
 import { requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores } from "@/lib/server/back-office-store-scope";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/supabase/context-client";
 
 export const metadata = { title: "Station Sessions" };
 
@@ -17,7 +17,7 @@ export default async function StationSessionsPage({
   const stores = await loadAuthorizedBackOfficeStores(context);
   const selectedStoreId = (await searchParams).store ?? null;
   if (selectedStoreId && !stores.some((store) => store.id === selectedStoreId)) notFound();
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const database = supabase as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{
       data: unknown; error: { message: string } | null;

@@ -44,7 +44,7 @@ test("receipt list opens a right drawer without retaining a View button", () => 
   assert.match(source.drawer, /aria-label=\{`View receipt #\$\{receipt\.number\}`\}/);
   assert.match(source.drawer, />Reference</);
   assert.match(source.drawer, />Register</);
-  assert.match(source.drawer, />Cashier</);
+  assert.match(source.drawer, />Operator</);
   assert.doesNotMatch(source.drawer, />Receipt</);
   assert.match(source.drawer, /formatReceiptDate\(receipt\.issuedAt, timezone\).*receipt\.refundStatus/s, "Date must appear directly below the receipt reference");
   assert.doesNotMatch(source.drawer, />Actions</);

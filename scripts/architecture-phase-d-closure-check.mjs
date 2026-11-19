@@ -28,8 +28,41 @@ test("D50 freezes exactly 43 unique POS v2 routes under explicit ownership bound
 test("every Web POS v2 rollback route has one exact Backend counterpart", async () => {
   const expectedWeb = routes.map(({ path: routePath }) => webFile(routePath)).sort();
   const expectedBackend = routes.map(({ path: routePath }) => backendFile(routePath)).sort();
-  const actualWeb = (await filesBelow("src/app/api/pos/v2")).filter((file) => file.endsWith("/route.ts")).sort();
-  const actualBackend = (await filesBelow("apps/backend/api/pos/v2")).filter((file) => file.endsWith(".ts")).sort();
+  const stationGateway = "src/app/api/pos/v2/station/[...path]/route.ts";
+  const postDBackend = new Set([
+    "apps/backend/api/pos/v2/access-policy.ts",
+    "apps/backend/api/pos/v2/station/bootstrap.ts",
+    "apps/backend/api/pos/v2/station/catalog/cash.ts",
+    "apps/backend/api/pos/v2/station/checkout/cash.ts",
+    "apps/backend/api/pos/v2/station/checkout/cash/outcome.ts",
+    "apps/backend/api/pos/v2/station/offline-manifest.ts",
+    "apps/backend/api/pos/v2/station/offline-manifest/revalidate.ts",
+    "apps/backend/api/pos/v2/station/offline-sales/replay.ts",
+    "apps/backend/api/pos/v2/station/operator/lock.ts",
+    "apps/backend/api/pos/v2/station/operator/refresh.ts",
+    "apps/backend/api/pos/v2/station/operator/revoke.ts",
+    "apps/backend/api/pos/v2/station/operators.ts",
+    "apps/backend/api/pos/v2/station/receipts/detail.ts",
+    "apps/backend/api/pos/v2/station/shifts/close.ts",
+    "apps/backend/api/pos/v2/station/shifts/open.ts",
+    "apps/backend/api/pos/v2/station/shifts/pay-in.ts",
+    "apps/backend/api/pos/v2/station/shifts/status.ts",
+    "apps/backend/api/pos/v2/station/unlock/employee.ts",
+    "apps/backend/api/pos/v2/station/unlock/shared.ts",
+  ]);
+  const discoveredWeb = (await filesBelow("src/app/api/pos/v2")).filter((file) => file.endsWith("/route.ts"));
+  assert.equal(discoveredWeb.includes(stationGateway), true,
+    "post-D TSO station gateway must remain explicit");
+  const actualWeb = discoveredWeb.filter((file) => file !== stationGateway).sort();
+  const discoveredBackend = (await filesBelow("apps/backend/api/pos/v2"))
+    .filter((file) => file.endsWith(".ts"));
+  assert.deepEqual(
+    discoveredBackend.filter((file) => postDBackend.has(file)).sort(),
+    [...postDBackend].sort(),
+    "post-D Auth/TSO Backend routes must remain the explicit approved set",
+  );
+  const actualBackend = discoveredBackend
+    .filter((file) => !postDBackend.has(file)).sort();
   assert.deepEqual(actualWeb, expectedWeb);
   assert.deepEqual(actualBackend, expectedBackend);
 });

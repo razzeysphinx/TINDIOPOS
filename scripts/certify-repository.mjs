@@ -68,6 +68,7 @@ const MANUAL_INTEGRATION_TESTS =
  */
 const LOCAL_DATABASE_INTEGRATION_TESTS =
   new Set([
+    "test:phase-04-docker-source-connectivity",
     "test:phase-14-browser",
   ]);
 

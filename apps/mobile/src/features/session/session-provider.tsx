@@ -56,6 +56,8 @@ type Value = {
   offlineRestrictionReason: string | null;
   offlineAuthorizationState: OfflineAuthorizationLifecycleState;
   authTransitionState: MobileAuthTransitionState;
+  managerAccess: boolean;
+  leaveManagerAccess(): void;
   signIn(
     email: string,
     password: string,
@@ -98,6 +100,8 @@ export function SessionProvider({
     useState<OfflineAuthorizationLifecycleState>("PREPARATION_REQUIRED");
   const [authTransitionState, setAuthTransitionState] =
     useState<MobileAuthTransitionState>("SIGN_IN_REQUIRED");
+  const [managerAccess, setManagerAccess] = useState(false);
+  const leaveManagerAccess = useCallback(() => setManagerAccess(false), []);
 
   const refreshAuthTransition = useCallback(async () => {
     const snapshot = await inspectMobileAuthTransition({
@@ -282,6 +286,7 @@ export function SessionProvider({
         setOfflineExpiresAt(null);
         setOfflineRestrictionReason(null);
         setOfflineAuthorizationState("PREPARATION_REQUIRED");
+        setManagerAccess(true);
         return { ok: true };
       } catch (error) {
         if (isClientUpgradeRequired(error)) {
@@ -323,6 +328,7 @@ export function SessionProvider({
       setOfflineExpiresAt(null);
       setOfflineRestrictionReason(null);
       setOfflineAuthorizationState("PREPARATION_REQUIRED");
+      setManagerAccess(false);
 
       return { ok: true };
     }, [refreshAuthTransition]);
@@ -384,6 +390,8 @@ export function SessionProvider({
       offlineRestrictionReason,
       offlineAuthorizationState,
       authTransitionState,
+      managerAccess,
+      leaveManagerAccess,
       signIn,
       reauthenticate,
       signOut,
@@ -397,6 +405,8 @@ export function SessionProvider({
       offlineRestrictionReason,
       offlineAuthorizationState,
       authTransitionState,
+      managerAccess,
+      leaveManagerAccess,
       signIn,
       reauthenticate,
       signOut,

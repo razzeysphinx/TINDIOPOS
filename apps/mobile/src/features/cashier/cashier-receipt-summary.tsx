@@ -28,6 +28,7 @@ type CashierReceiptSummaryProps = {
   storeName?: string;
   registerName?: string;
   cashierName?: string;
+  operator?: { kind: string; integrity: string; label: string };
   currencyCode: string;
   lines: CashierReceiptLine[];
   subtotalMinor: number;
@@ -45,6 +46,7 @@ export function CashierReceiptSummary({
   storeName,
   registerName,
   cashierName,
+  operator,
   currencyCode,
   lines,
   subtotalMinor,
@@ -65,7 +67,7 @@ export function CashierReceiptSummary({
         {!official ? <Text style={styles.provisionalReference}>{reference}</Text> : null}
         <Text style={styles.meta}>{formatReceiptDate(issuedAt)}</Text>
         {storeName ? <Text style={styles.meta}>{storeName}{registerName ? ` / ${registerName}` : ""}</Text> : null}
-        {cashierName ? <Text style={styles.meta}>Cashier: {cashierName}</Text> : null}
+        {operator?.label || cashierName ? <Text style={styles.meta}>Operator: {operator?.label ?? cashierName}</Text> : null}
       </View>
 
       {!official ? (

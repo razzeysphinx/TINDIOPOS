@@ -14,6 +14,10 @@ const posPage = await readFile(
   new URL("../src/app/(pos)/pos/page.tsx", import.meta.url),
   "utf8",
 );
+const posEntry = await readFile(
+  new URL("../src/features/pos/pos-entry.tsx", import.meta.url),
+  "utf8",
+);
 const posV2CoreRoute = await readFile(
   new URL("../src/app/api/pos/v2/bootstrap/route.ts", import.meta.url),
   "utf8",
@@ -49,7 +53,8 @@ test("active terminal keeps the existing sync status and adds a customer header 
 });
 
 test("POS remains V2 sales-permission-gated and retains the shift gate", () => {
-  assert.match(posPage, /<PosV2TerminalShell\s*\/>/);
+  assert.match(posPage, /<PosEntry\s+stationFirst=/);
+  assert.match(posEntry, /<PosV2TerminalShell\s*\/>/);
   assert.match(posV2CoreRoute, /permissions\.includes\("pos\.access"\)/);
   assert.match(posV2CoreRoute, /permissions\.includes\("sales\.create"\)/);
   assert.match(terminal, /PosShiftGate/);

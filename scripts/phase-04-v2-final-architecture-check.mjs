@@ -43,7 +43,8 @@ const [
 test(
   "active POS sales startup is V2, not the V1 monolithic workspace",
   () => {
-    assert.match(page, /PosV2TerminalShell/);
+    assert.match(page, /PosEntry/);
+    assert.match(shell, /PosV2TerminalShell/);
     assert.doesNotMatch(
       page,
       new RegExp(
@@ -109,7 +110,7 @@ test(
 test(
   "offline boundaries include V2 reference and existing catalog/runtime stores",
   () => {
-    assert.match(offlineStore, /DATABASE_VERSION\s*=\s*4/);
+    assert.match(offlineStore, /DATABASE_VERSION\s*=\s*5/);
     assert.match(offlineStore, /pos-reference-snapshots/);
     assert.match(offlineStore, /catalog-snapshots/);
     assert.match(offlineStore, /pos-runtime-snapshots/);

@@ -21,6 +21,7 @@ node_modules/
 # production
 /build
 /apps/backend/dist/
+/apps/mobile/modules/tindio-offline-verifier/android/build/
 
 # misc
 .DS_Store

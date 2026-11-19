@@ -71,6 +71,22 @@ export function createStationDiscoveryDependencies({
       } else if (name === "end_pos_operator_session_v1") {
         query = "select public.end_pos_operator_session_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::text) as result";
         params.push(args.target_session_id, args.target_action, args.target_reason);
+      } else if (name === "prepare_pos_station_offline_manifest_v1") {
+        query = "select public.prepare_pos_station_offline_manifest_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::uuid) as result";
+        params.push(args.target_session_id, args.target_manifest_id, args.target_verifier_id);
+      } else if (name === "revalidate_pos_station_offline_manifest_v1") {
+        query = "select public.revalidate_pos_station_offline_manifest_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result";
+        params.push(args.target_manifest_id, args.target_verifier_id);
+      } else if (name === "replay_pos_station_offline_cash_sale_v1") {
+        query = "select public.replay_pos_station_offline_cash_sale_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::bigint,$7::text,$8::timestamptz,$9::uuid,$10::uuid,$11::uuid,$12::uuid,$13::bigint,$14::bigint,$15::bigint,$16::bigint,$17::bigint,$18::uuid,$19::jsonb,$20::uuid,$21::bigint) as result";
+        params.push(args.target_event_id, args.target_device_sequence,
+          args.target_local_receipt_reference, args.target_local_created_at,
+          args.target_shift_id, args.target_manifest_id, args.target_verifier_id,
+          args.target_employee_id, args.target_policy_version,
+          args.target_permission_version, args.target_revocation_checkpoint,
+          args.target_trusted_time_sec, args.target_trusted_sequence,
+          args.target_idempotency_key, JSON.stringify(args.target_items),
+          args.target_cash_method_id, args.target_tendered_minor);
       } else {
         throw new Error("Unknown station RPC");
       }

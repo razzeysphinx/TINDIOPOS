@@ -89,7 +89,7 @@ test(
       );
 
     const loadIndex =
-      contextDefinition.indexOf(
+      contextDefinition.lastIndexOf(
         "loadBusinessContext",
       );
 

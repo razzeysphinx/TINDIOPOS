@@ -31,6 +31,15 @@ export async function createClient(
 ) {
   resolveWebAuthProvider(
     process.env.TINDIO_AUTH_PROVIDER,
+    {
+      mode: process.env.TINDIO_AUTH_PROOF_MODE,
+      nodeEnvironment: process.env.NODE_ENV,
+      deploymentEnvironment:
+        process.env.VERCEL_ENV
+        ?? process.env.VERCEL,
+      neonAuthBaseUrl:
+        process.env.NEON_AUTH_BASE_URL,
+    },
   );
 
   const environment =

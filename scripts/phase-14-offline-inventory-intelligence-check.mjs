@@ -78,7 +78,7 @@ test("Phase 14 offline inventory intelligence implementation contract", () => {
   );
 
   assert.ok(
-    schema.includes("export const TINDIO_LOCAL_SCHEMA_VERSION = 13;"),
+    schema.includes("export const TINDIO_LOCAL_SCHEMA_VERSION = 14;"),
     "Phase 14 must not introduce an unnecessary local SQLite migration",
   );
 

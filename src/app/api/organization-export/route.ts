@@ -23,6 +23,14 @@ const exportSections = [
   "purchase_orders",
   "stock_transfers",
   "offline_sync_events",
+  "pos_devices",
+  "pos_access_policies",
+  "pos_shared_permission_profiles",
+  "pos_operator_sessions",
+  "pos_access_events",
+  "shifts",
+  "cash_movements",
+  "audit_logs",
 ] as const;
 
 type PreparedExport = {

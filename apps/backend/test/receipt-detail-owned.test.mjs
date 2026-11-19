@@ -66,6 +66,11 @@ function detail(overrides = {}) {
       storeName: "Main Store",
       registerName: "Register 1",
       cashierName: "Razzey Sphinx",
+      operator: {
+        kind: "INDIVIDUAL_OPERATOR", integrity: "VERIFIED",
+        operatorSessionId: "abababab-abab-4bab-8bab-abababababab",
+        employeeId: EMPLOYEE_ID, label: "Razzey Sphinx",
+      },
       subtotalMinor: 12500,
       discountMinor: 500,
       taxMinor: 0,

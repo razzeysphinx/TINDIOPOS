@@ -248,7 +248,7 @@ export default async function ReceiptsPage({
       <PageHeader
         eyebrow="Sales"
         title="Receipts"
-        description="Review completed transactions by store, register, cashier, payment method, and receipt number."
+        description="Review completed transactions by store, register, operator, payment method, and receipt number."
       />
 
       <Card>
@@ -259,7 +259,7 @@ export default async function ReceiptsPage({
         additionalFields={(
           <>
             <label className="grid min-w-36 gap-1.5 text-sm font-medium">Register<Input defaultValue={register} name="register" placeholder="Register" /></label>
-            <label className="grid min-w-36 gap-1.5 text-sm font-medium">Cashier<Input defaultValue={cashier} name="cashier" placeholder="Cashier" /></label>
+            <label className="grid min-w-36 gap-1.5 text-sm font-medium">Operator<Input defaultValue={cashier} name="cashier" placeholder="Operator" /></label>
             <label className="grid min-w-36 gap-1.5 text-sm font-medium">Payment method<Input defaultValue={payment} name="payment" placeholder="Cash, card…" /></label>
             <label className="grid min-w-36 gap-1.5 text-sm font-medium">Receipt number<Input defaultValue={parameters.receipt} inputMode="numeric" name="receipt" placeholder="000421" /></label>
             {!scope.selectedStoreId ? <label className="grid min-w-36 gap-1.5 text-sm font-medium">Grouping<select className={selectClassName} defaultValue={groupedByStore ? "store" : "none"} name="group"><option value="none">No grouping</option><option value="store">Group by store</option></select></label> : null}

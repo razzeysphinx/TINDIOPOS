@@ -1,4 +1,5 @@
 import type { PosBootstrapV2CoreResponse } from "@tindio/contracts";
+import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
@@ -12,8 +13,10 @@ import {
   enrollPosV2Device,
   validatePosV2Device,
 } from "../../lib/tindio-api";
+import { mobileEnvironment } from "../../lib/env";
 import {
   createMobileDeviceCredential,
+  activateMobileDeviceIdentity,
   loadMobileDeviceIdentity,
   saveMobileDeviceIdentity,
   type MobileDeviceIdentity,
@@ -35,6 +38,7 @@ export function DeviceSetup({
   const [storeId, setStoreId] = useState(core.stores[0]?.id ?? "");
   const [registerId, setRegisterId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
 
   const registers = useMemo(
     () => core.registers.filter((register) => register.storeId === storeId),
@@ -114,6 +118,7 @@ export function DeviceSetup({
   }, [organizationId]);
 
   const enroll = async () => {
+    if (enrolling) return;
     if (
       !storeId ||
       !selectedRegisterId ||
@@ -122,6 +127,8 @@ export function DeviceSetup({
       return;
     }
 
+    setEnrolling(true);
+    setError(null);
     try {
       const credential = await createMobileDeviceCredential();
       const result = await enrollPosV2Device(organizationId, {
@@ -139,12 +146,13 @@ export function DeviceSetup({
         lastVerifiedAt: new Date().toISOString(),
       };
 
-      await saveMobileDeviceIdentity(next);
+      await activateMobileDeviceIdentity(next);
       setIdentity(next);
       setError(null);
 
       try {
         await onEnrolled?.();
+        if (mobileEnvironment.stationAccessEnabled) router.replace("/station" as never);
       } catch {
         setError(
           "Device enrolled, but automatic offline preparation could not start. Retry the connection check.",
@@ -152,6 +160,8 @@ export function DeviceSetup({
       }
     } catch {
       setError("TINDIO could not enroll this device.");
+    } finally {
+      setEnrolling(false);
     }
   };
 
@@ -165,10 +175,11 @@ export function DeviceSetup({
 
   if (identity?.binding) {
     return (
-      <View>
-        <Text>Device ready</Text>
+      <View style={{ gap: 8 }}>
+        <Text accessibilityRole="header">Device ready</Text>
         <Text>{identity.binding.deviceName}</Text>
         <Text>{identity.binding.appVersion}</Text>
+        {mobileEnvironment.stationAccessEnabled ? <Pressable accessibilityRole="button" accessibilityLabel="Open station unlock" onPress={() => router.replace("/station" as never)} style={{ minHeight: 48, justifyContent: "center" }}><Text>Open station unlock</Text></Pressable> : null}
       </View>
     );
   }
@@ -186,19 +197,21 @@ export function DeviceSetup({
   }
 
   return (
-    <View>
-      <Text>Enroll this Android POS</Text>
+    <View style={{ gap: 8 }}>
+      <Text accessibilityRole="header">Prepare this Android station</Text>
+      <Text>Choose the location and register. Operators will then unlock with a PIN instead of signing in with an account.</Text>
 
-      {error ? <Text>{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
 
       <TextInput
+        accessibilityLabel="Station name"
         value={name}
         onChangeText={setName}
         placeholder="Device name"
       />
 
       {core.stores.map((store) => (
-        <Pressable key={store.id} onPress={() => setStoreId(store.id)}>
+        <Pressable key={store.id} accessibilityRole="radio" accessibilityState={{ selected: storeId === store.id }} style={{ minHeight: 48, justifyContent: "center" }} onPress={() => setStoreId(store.id)}>
           <Text>
             {storeId === store.id ? "● " : "○ "}
             {store.name}
@@ -209,6 +222,9 @@ export function DeviceSetup({
       {registers.map((register) => (
         <Pressable
           key={register.id}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: selectedRegisterId === register.id }}
+          style={{ minHeight: 48, justifyContent: "center" }}
           onPress={() => setRegisterId(register.id)}
         >
           <Text>
@@ -218,8 +234,8 @@ export function DeviceSetup({
         </Pressable>
       ))}
 
-      <Pressable onPress={() => void enroll()}>
-        <Text>Enroll this device</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: enrolling }} disabled={enrolling} style={{ minHeight: 48, justifyContent: "center" }} onPress={() => void enroll()}>
+        <Text>{enrolling ? "Preparing station…" : "Enroll this device"}</Text>
       </Pressable>
     </View>
   );

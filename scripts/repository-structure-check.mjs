@@ -52,7 +52,8 @@ test("package script file targets resolve", () => {
 
 test("canonical migration history and provider split remain intact", () => {
   const files = tracked();
-  const migrations = files.filter((file) => file.startsWith("database/migrations/"));
+  const migrations = files.filter((file) => file.startsWith("database/migrations/"))
+    .sort((left, right) => left.localeCompare(right));
   assert.deepEqual(migrations.map((file) => path.basename(file).slice(0, 4)), migrations.map((_, index) => String(index + 2).padStart(4, "0")));
   assert.equal(files.some((file) => file.startsWith("supabase/migrations/")), false);
   assert.ok(files.some((file) => file.startsWith("archive/database/supabase-migrations/")));

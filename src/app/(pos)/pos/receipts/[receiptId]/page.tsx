@@ -120,6 +120,7 @@ export default async function PosReceiptDetailPage({
 
         <ReceiptDocument
           cashierName={detail.sale.cashierName}
+          operator={detail.sale.operator}
           currencyCode={detail.sale.currencyCode}
           discountMinor={detail.sale.discountMinor}
           issuedAt={detail.receipt.issuedAt}

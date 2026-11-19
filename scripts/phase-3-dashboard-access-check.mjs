@@ -26,6 +26,10 @@ const posPage = await readFile(
   new URL("../src/app/(pos)/pos/page.tsx", import.meta.url),
   "utf8",
 );
+const posEntry = await readFile(
+  new URL("../src/features/pos/pos-entry.tsx", import.meta.url),
+  "utf8",
+);
 const posTerminal = await readFile(
   new URL("../src/features/pos/pos-terminal.tsx", import.meta.url),
   "utf8",
@@ -95,7 +99,8 @@ test("reporting remains server-scoped through the established dashboard RPC", ()
 });
 
 test("cashier POS remains V2 sales-permission-gated with its existing shift gate", () => {
-  assert.match(posPage, /<PosV2TerminalShell\s*\/>/);
+  assert.match(posPage, /<PosEntry\s+stationFirst=/);
+  assert.match(posEntry, /<PosV2TerminalShell\s*\/>/);
   assert.match(posV2CoreRoute, /permissions\.includes\("pos\.access"\)/);
   assert.match(posV2CoreRoute, /permissions\.includes\("sales\.create"\)/);
   assert.match(posV2CoreRoute, /POS_ACCESS_FORBIDDEN/);

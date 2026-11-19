@@ -95,7 +95,7 @@ const reportBase = {
   target_device_checkpoint: 12, target_server_checkpoint: 10, target_conflict_count: 0, target_failed_count: 0,
   target_crash_count: 1, target_crash_window_started_at: old, target_last_crash_at: now.toISOString(),
   target_anr_count: 1, target_last_anr_at: now.toISOString(), target_api_average_latency_ms: 4000, target_api_max_latency_ms: 30000,
-  target_sync_average_latency_ms: 1000, target_sync_max_latency_ms: 4000, target_local_database_health: "HEALTHY", target_local_schema_version: 13,
+  target_sync_average_latency_ms: 1000, target_sync_max_latency_ms: 4000, target_local_database_health: "HEALTHY", target_local_schema_version: 14,
 };
 const incident = await rpc(authorized.token, "report_pos_device_sync_telemetry", { ...reportBase, target_connection_mode: "DEVICE_ISOLATED", target_last_successful_sync_at: old, target_queue_depth: 8, target_offline_since: old, target_api_failure_count: 3 });
 assert.equal(incident.status, 200, JSON.stringify(incident.body));

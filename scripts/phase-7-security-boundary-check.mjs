@@ -34,6 +34,7 @@ const [
   deviceContract,
   advancedSalesActions,
   posPage,
+  posEntry,
   posV2CoreRoute,
   posCapabilities,
   posData,
@@ -80,6 +81,7 @@ const [
   source("../packages/contracts/src/device.ts"),
   source("../src/features/advanced-sales/actions.ts"),
   source("../src/app/(pos)/pos/page.tsx"),
+  source("../src/features/pos/pos-entry.tsx"),
   source("../src/app/api/pos/v2/bootstrap/route.ts"),
   source("../src/features/pos/pos-capabilities.ts"),
   source("../src/features/pos/data.ts"),
@@ -132,7 +134,8 @@ test("checkout keeps session-derived organization scope and capability-derived s
 });
 
 test("POS capability gates are enforced consistently in the UI, server actions, and API routes", () => {
-  assert.match(posPage, /<PosV2TerminalShell\s*\/>/);
+  assert.match(posPage, /<PosEntry\s+stationFirst=/);
+  assert.match(posEntry, /return <PosV2TerminalShell\s*\/>/);
   assert.match(posV2CoreRoute, /permissions\.includes\("pos\.access"\)/);
   assert.match(posV2CoreRoute, /permissions\.includes\("sales\.create"\)/);
   assert.match(posV2CoreRoute, /POS_ACCESS_FORBIDDEN/);

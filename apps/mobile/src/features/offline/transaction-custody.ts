@@ -7,6 +7,8 @@ export type TransactionCustodySummary = {
   conflict: number;
   failed: number;
   onlineCheckoutIntents: number;
+  stationCashDrafts: number;
+  stationCheckoutIntents: number;
   organizationCount: number;
 };
 
@@ -38,10 +40,21 @@ export async function getTransactionCustodySummary(
         "SELECT COUNT(*) AS count FROM checkout_intents WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN')",
       );
 
+  const stationDraftRow = organizationId
+    ? await database.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM station_cash_drafts WHERE organization_id=?", organizationId)
+    : await database.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM station_cash_drafts");
+  const stationIntentRow = organizationId
+    ? await database.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM station_cash_checkout_intents WHERE organization_id=? AND state IN ('PREPARED','SUBMITTING','UNKNOWN')", organizationId)
+    : await database.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM station_cash_checkout_intents WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN')");
+
   const organizations = organizationId
     ? [{ organization_id: organizationId }]
     : await database.getAllAsync<{ organization_id: string }>(
-        "SELECT organization_id FROM outbox_events WHERE state<>'SYNCED' UNION SELECT organization_id FROM checkout_intents WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN')",
+        "SELECT organization_id FROM outbox_events WHERE state<>'SYNCED' UNION SELECT organization_id FROM checkout_intents WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN') UNION SELECT organization_id FROM station_cash_drafts UNION SELECT organization_id FROM station_cash_checkout_intents WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN')",
       );
 
   const counts = Object.fromEntries(
@@ -53,15 +66,19 @@ export async function getTransactionCustodySummary(
   const conflict = counts.CONFLICT ?? 0;
   const failed = counts.FAILED ?? 0;
   const onlineCheckoutIntents = onlineCheckoutRow?.count ?? 0;
+  const stationCashDrafts = stationDraftRow?.count ?? 0;
+  const stationCheckoutIntents = stationIntentRow?.count ?? 0;
 
   return {
     unresolved:
-      localPending + syncing + conflict + failed + onlineCheckoutIntents,
+      localPending + syncing + conflict + failed + onlineCheckoutIntents + stationCashDrafts + stationCheckoutIntents,
     localPending,
     syncing,
     conflict,
     failed,
     onlineCheckoutIntents,
+    stationCashDrafts,
+    stationCheckoutIntents,
     organizationCount: organizations.length,
   };
 }

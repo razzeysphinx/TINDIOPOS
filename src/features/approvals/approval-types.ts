@@ -1,4 +1,5 @@
 import type { Json } from "@/lib/supabase/database.types";
+import type { OperatorAttribution } from "@/features/audit/operator-attribution";
 
 export type ApprovalPreparationResult =
   | {
@@ -54,6 +55,8 @@ export type ApprovalAuditLogRow = {
   amount_minor: number | null;
   reason: string | null;
   actor_employee_id: string | null;
+  operator_session_id: string | null;
+  operator: OperatorAttribution;
   created_at: string;
 };
 

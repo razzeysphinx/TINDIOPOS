@@ -43,7 +43,7 @@ test("Phase 15 Slice 02 mobile Store Hub config", () => {
   );
 
   assert.ok(
-    schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 13"),
+    schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 14"),
     "Phase 15 must install local schema version 11",
   );
 

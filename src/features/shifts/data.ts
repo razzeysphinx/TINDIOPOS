@@ -3,6 +3,14 @@ import "server-only";
 import type { BusinessContext } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 
+export type ShiftOperatorAttribution = {
+  kind: "INDIVIDUAL_OPERATOR" | "SHARED_LOCATION_OPERATOR" | "LEGACY_EMPLOYEE" | "LEGACY_UNATTRIBUTED";
+  integrity: "VERIFIED" | "LEGACY" | "BROKEN";
+  operatorSessionId: string | null;
+  employeeId: string | null;
+  label: string;
+};
+
 export type ShiftAuditReport = {
   shift: {
     id: string;
@@ -11,6 +19,8 @@ export type ShiftAuditReport = {
     register: string;
     openedBy: string;
     closedBy: string;
+    openingOperator: ShiftOperatorAttribution;
+    closingOperator: ShiftOperatorAttribution;
     openedAt: string;
     closedAt: string;
     openingCashMinor: number;
@@ -53,6 +63,7 @@ export type ShiftAuditReport = {
     reason: string;
     createdAt: string;
     employee: string;
+    operator: ShiftOperatorAttribution;
   }>;
   audit: {
     available: boolean;
@@ -71,6 +82,7 @@ export type ShiftAuditReport = {
       createdAt: string;
       actor: string;
       reason: string | null;
+      operator: ShiftOperatorAttribution;
     }>;
   };
 };

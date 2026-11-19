@@ -20,6 +20,7 @@ test("backend is an independently operated workspace", async () => {
     "@supabase/supabase-js",
     "@tindio/contracts",
     "jose",
+    "pg",
   ]);
   assert.equal(
     backendManifest.dependencies["@supabase/supabase-js"],
@@ -30,6 +31,7 @@ test("backend is an independently operated workspace", async () => {
     "workspace:*",
   );
   assert.equal(backendManifest.dependencies.jose, "6.2.5");
+  assert.equal(backendManifest.dependencies.pg, "8.23.1");
   assert.equal(backendManifest.scripts.typecheck, "tsc -p tsconfig.json --noEmit");
   assert.equal(backendManifest.scripts.build, "tsc -p tsconfig.build.json");
   assert.match(backendManifest.scripts.test, /test\/\*\.test\.mjs/);

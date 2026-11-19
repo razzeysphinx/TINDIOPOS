@@ -146,7 +146,7 @@ export function ReceiptListQuickView({
               <tr>
                 <th className="px-4 py-3 font-medium">Reference</th>
                 <th className="px-4 py-3 font-medium">Register</th>
-                <th className="px-4 py-3 font-medium">Cashier</th>
+                <th className="px-4 py-3 font-medium">Operator</th>
                 <th className="px-4 py-3 font-medium">Payment</th>
                 <th className="px-4 py-3 text-right font-medium">Total</th>
               </tr>
@@ -329,6 +329,7 @@ function ReceiptSurface({ detail, timezone }: { detail: ReceiptDetailData; timez
     <div className="flex min-h-full flex-col">
       <ReceiptDocument
         cashierName={detail.sale.cashierName}
+        operator={detail.sale.operator}
         className="min-h-full"
         currencyCode={detail.sale.currencyCode}
         discountMinor={detail.sale.discountMinor}

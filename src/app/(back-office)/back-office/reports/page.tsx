@@ -24,7 +24,7 @@ export const metadata = { title: "Business Reports" };
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string | string[]; end?: string | string[]; store?: string | string[]; section?: string | string[] }>;
+  searchParams: Promise<{ start?: string | string[]; end?: string | string[]; store?: string | string[]; operator?: string | string[]; section?: string | string[] }>;
 }) {
   const context = await requireBackOfficePermission("reports.view");
 

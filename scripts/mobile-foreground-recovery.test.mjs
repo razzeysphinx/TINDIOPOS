@@ -121,7 +121,7 @@ test("MOB-09 renewal occurs only on a safe cloud-online path", () => {
 
 test("MOB-09 enrollment immediately enters the existing automatic preparation lifecycle", () => {
   const enrollmentStart = deviceSetupSource.indexOf("const enroll = async () =>");
-  const persistAt = deviceSetupSource.indexOf("await saveMobileDeviceIdentity(next)", enrollmentStart);
+  const persistAt = deviceSetupSource.indexOf("await activateMobileDeviceIdentity(next)", enrollmentStart);
   const notifyAt = deviceSetupSource.indexOf("await onEnrolled?.()", enrollmentStart);
 
   assert.ok(enrollmentStart >= 0);

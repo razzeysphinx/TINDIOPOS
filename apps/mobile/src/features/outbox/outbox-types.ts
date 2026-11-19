@@ -60,6 +60,16 @@ export type SaleCompletedOutboxPayload = {
     shiftId: string;
     deviceId: string;
     deviceSequence: number;
+    operatorManifest?: {
+      manifestId: string;
+      verifierId: string;
+      employeeId: string;
+      policyVersion: number;
+      permissionVersion: number;
+      revocationCheckpoint: number;
+      trustedTimeSec: number;
+      trustedSequence: number;
+    };
   };
 };
 
@@ -106,6 +116,10 @@ export type NewDurableOutboxEvent = Pick<
   | "snapshot"
   | "createdAt"
 > & { payload: SaleCompletedOutboxPayloadBeforeSequence };
+
+export function isStationOfflineOperatorEvent(event: DurableOutboxEvent): boolean {
+  return event.payload.offline.operatorManifest !== undefined;
+}
 
 export type OutboxSummary = {
   pending: number;

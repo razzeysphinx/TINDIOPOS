@@ -3,6 +3,10 @@ import "server-only";
 import { z } from "zod";
 
 import {
+  operatorAttributionKindSchema,
+  type OperatorAttributionKind,
+} from "@/features/audit/operator-attribution";
+import {
   canAccessAllBackOfficeStores,
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
@@ -12,10 +16,31 @@ import { createClient } from "@/lib/supabase/server";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+const operatorAttributionIntegritySchema = z.enum(["VERIFIED", "LEGACY", "BROKEN"]);
+const operatorReportIdentitySchema = z.object({
+  employee_id: z.string().uuid().nullable(),
+  attribution_kind: operatorAttributionKindSchema,
+  attribution_integrity: operatorAttributionIntegritySchema,
+  store_id: z.string().uuid().nullable(),
+  name: z.string(),
+  operator_session_count: z.number(),
+});
+
+function hasValidOperatorIdentity(row: z.infer<typeof operatorReportIdentitySchema>) {
+  if (row.attribution_kind === "SHARED_LOCATION_OPERATOR") {
+    return row.employee_id === null && row.store_id !== null;
+  }
+  if (row.attribution_kind === "INDIVIDUAL_OPERATOR" || row.attribution_kind === "LEGACY_EMPLOYEE") {
+    return row.employee_id !== null && row.store_id === null;
+  }
+  return row.employee_id === null && row.store_id === null;
+}
+
 export type ReportFilter = {
   startDate: string;
   endDate: string;
   storeId: string | null;
+  operatorKind: OperatorAttributionKind | null;
 };
 
 const reportSnapshotSchema = z.object({
@@ -65,16 +90,16 @@ const reportSnapshotSchema = z.object({
     z.object({ name: z.string(), sales_minor: z.number(), quantity_sold: z.number() }),
   ),
   sales_by_employee: z.array(
-    z.object({
-      employee_id: z.string().uuid().nullable(),
-      attribution_kind: z.enum(["EMPLOYEE", "SHARED_LOCATION_OPERATOR"]).default("EMPLOYEE"),
-      store_id: z.string().uuid().nullable().default(null),
-      name: z.string(),
+    operatorReportIdentitySchema.extend({
       transaction_count: z.number(),
       sales_minor: z.number(),
-    }).refine((row) => row.attribution_kind === "EMPLOYEE"
-      ? row.employee_id !== null && row.store_id === null
-      : row.employee_id === null && row.store_id !== null),
+    }).refine(hasValidOperatorIdentity),
+  ),
+  refunds_by_operator: z.array(
+    operatorReportIdentitySchema.extend({
+      refund_count: z.number(),
+      refunds_minor: z.number(),
+    }).refine(hasValidOperatorIdentity),
   ),
   sales_by_store: z.array(
     z.object({
@@ -191,11 +216,14 @@ function daysBefore(date: string, days: number) {
 }
 
 export function resolveReportFilter(
-  searchParams: { start?: string | string[]; end?: string | string[]; store?: string | string[] },
+  searchParams: { start?: string | string[]; end?: string | string[]; store?: string | string[]; operator?: string | string[] },
   timezone: string,
 ): ReportFilter {
   const today = dateInTimezone(timezone);
-  const defaultFilter = { startDate: daysBefore(today, 29), endDate: today, storeId: null };
+  const operatorCandidate = firstString(searchParams.operator);
+  const parsedOperatorKind = operatorAttributionKindSchema.safeParse(operatorCandidate);
+  const operatorKind = parsedOperatorKind.success ? parsedOperatorKind.data : null;
+  const defaultFilter = { startDate: daysBefore(today, 29), endDate: today, storeId: null, operatorKind };
   const startDate = firstString(searchParams.start);
   const endDate = firstString(searchParams.end);
   const storeCandidate = firstString(searchParams.store);
@@ -209,7 +237,7 @@ export function resolveReportFilter(
   );
 
   if (rangeDays > 365) return defaultFilter;
-  return { startDate, endDate, storeId };
+  return { startDate, endDate, storeId, operatorKind };
 }
 
 /**
@@ -228,7 +256,7 @@ export function canQueryReportingScope(context: BusinessContext) {
 
 export function resolveScopedReportFilter(
   context: BusinessContext,
-  searchParams: { start?: string | string[]; end?: string | string[]; store?: string | string[] },
+  searchParams: { start?: string | string[]; end?: string | string[]; store?: string | string[]; operator?: string | string[] },
 ) {
   const filter = resolveReportFilter(searchParams, context.organization.timezone);
   const scope = resolveBackOfficeStoreScope(context, searchParams);
@@ -288,10 +316,26 @@ export async function getReportingSnapshot(
     const snapshots = await Promise.all(
       [...new Set(context.storeIds)].map((storeId) => loadOne(storeId)),
     );
-    return mergeReportingSnapshots(snapshots, filter);
+    return filterOperatorBreakdowns(mergeReportingSnapshots(snapshots, filter), filter.operatorKind);
   }
 
-  return loadOne(filter.storeId);
+  return filterOperatorBreakdowns(await loadOne(filter.storeId), filter.operatorKind);
+}
+
+function filterOperatorBreakdowns(
+  snapshot: ReportSnapshot,
+  operatorKind: OperatorAttributionKind | null,
+): ReportSnapshot {
+  if (!operatorKind) return snapshot;
+  return {
+    ...snapshot,
+    sales_by_employee: snapshot.sales_by_employee.filter(
+      (operator) => operator.attribution_kind === operatorKind,
+    ),
+    refunds_by_operator: snapshot.refunds_by_operator.filter(
+      (operator) => operator.attribution_kind === operatorKind,
+    ),
+  };
 }
 
 function mergeReportingSnapshots(snapshots: ReportSnapshot[], filter: ReportFilter): ReportSnapshot {
@@ -360,11 +404,22 @@ function mergeReportingSnapshots(snapshots: ReportSnapshot[], filter: ReportFilt
     })).sort((left, right) => right.sales_minor - left.sales_minor || left.name.localeCompare(right.name)),
     sales_by_employee: mergeRows(snapshots.map((snapshot) => snapshot.sales_by_employee),
       (row) => row.attribution_kind === "SHARED_LOCATION_OPERATOR"
-        ? `shared:${row.store_id}` : `employee:${row.employee_id}`, (left, right) => ({
+        ? `shared:${row.store_id}:${row.attribution_integrity}`
+        : `${row.attribution_kind}:${row.employee_id ?? row.name}:${row.attribution_integrity}`, (left, right) => ({
       ...left,
+      operator_session_count: left.operator_session_count + right.operator_session_count,
       transaction_count: left.transaction_count + right.transaction_count,
       sales_minor: left.sales_minor + right.sales_minor,
     })).sort((left, right) => right.sales_minor - left.sales_minor || left.name.localeCompare(right.name)),
+    refunds_by_operator: mergeRows(snapshots.map((snapshot) => snapshot.refunds_by_operator),
+      (row) => row.attribution_kind === "SHARED_LOCATION_OPERATOR"
+        ? `shared:${row.store_id}:${row.attribution_integrity}`
+        : `${row.attribution_kind}:${row.employee_id ?? row.name}:${row.attribution_integrity}`, (left, right) => ({
+      ...left,
+      operator_session_count: left.operator_session_count + right.operator_session_count,
+      refund_count: left.refund_count + right.refund_count,
+      refunds_minor: left.refunds_minor + right.refunds_minor,
+    })).sort((left, right) => right.refunds_minor - left.refunds_minor || left.name.localeCompare(right.name)),
     sales_by_store: mergeRows(snapshots.map((snapshot) => snapshot.sales_by_store), (row) => row.store_id, (left, right) => ({
       ...left,
       transaction_count: left.transaction_count + right.transaction_count,
@@ -443,5 +498,6 @@ function mergeReportingSnapshots(snapshots: ReportSnapshot[], filter: ReportFilt
 export function reportQueryString(filter: ReportFilter) {
   const query = new URLSearchParams({ start: filter.startDate, end: filter.endDate });
   if (filter.storeId) query.set("store", filter.storeId);
+  if (filter.operatorKind) query.set("operator", filter.operatorKind);
   return query.toString();
 }

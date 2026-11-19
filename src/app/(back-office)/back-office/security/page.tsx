@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SecurityApprovalManager } from "@/features/approvals/security-approval-manager";
 import { ApprovalRequestActions } from "@/features/approvals/approval-request-actions";
+import { operatorAttributionDescription, operatorAttributionKindSchema } from
+  "@/features/audit/operator-attribution";
 import { formatMinorMoney } from "@/features/catalog/catalog-money";
 import { loadSecurityOverview } from "@/features/approvals/data";
 import {
@@ -30,18 +32,22 @@ export const metadata = { title: "Approvals & Audit" };
 export default async function SecurityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ store?: string }>;
+  searchParams: Promise<{ store?: string; operator?: string }>;
 }) {
   const context = await requireBackOfficePermission(["approvals.manage", "audit.view"]);
   const parameters = await searchParams;
   const storeScope = resolveBackOfficeStoreScope(context, parameters);
   if (storeScope.invalidSelection) notFound();
+  const operatorKind = parameters.operator
+    ? operatorAttributionKindSchema.safeParse(parameters.operator)
+    : null;
+  if (operatorKind && !operatorKind.success) notFound();
 
   const canManageRules = hasPermission(context, "approvals.manage");
   const canViewAudit = hasPermission(context, "audit.view");
   const canAuthorize = hasPermission(context, "approvals.authorize");
   const [{ rules: rulesData, requests, auditEntries, employees }, stores, registersResult] = await Promise.all([
-    loadSecurityOverview(context, { includeAudit: canViewAudit, storeId: storeScope.selectedStoreId }),
+    loadSecurityOverview(context, { includeAudit: canViewAudit, storeId: storeScope.selectedStoreId, operatorKind: operatorKind?.data ?? null }),
     loadAuthorizedBackOfficeStores(context),
     (async () => {
       const supabase = await createClient();
@@ -71,7 +77,17 @@ export default async function SecurityPage({
         title="Approvals & Audit"
         description="Configure approval rules and review high-risk operational accountability."
       />
-      <GlobalFilterBar action="/back-office/security" namePrefix="security-filter" showDateRange={false} storeId={storeScope.selectedStoreId} stores={stores} />
+      <GlobalFilterBar action="/back-office/security" additionalFields={(
+        <label className="grid min-w-48 gap-1.5 text-sm font-medium">Operator mode
+          <select className="flex h-10 rounded-md border border-input bg-background px-3 text-sm" defaultValue={operatorKind?.data ?? ""} name="operator">
+            <option value="">All operator modes</option>
+            <option value="INDIVIDUAL_OPERATOR">Individual operator</option>
+            <option value="SHARED_LOCATION_OPERATOR">Shared location</option>
+            <option value="LEGACY_EMPLOYEE">Legacy employee</option>
+            <option value="LEGACY_UNATTRIBUTED">Legacy unattributed</option>
+          </select>
+        </label>
+      )} namePrefix="security-filter" showDateRange={false} storeId={storeScope.selectedStoreId} stores={stores} />
 
       {canManageRules ? (
         <Card>
@@ -118,7 +134,7 @@ export default async function SecurityPage({
           </div>
           {auditEntries.length > 0 ? (
             <div className="divide-y overflow-hidden rounded-lg border bg-card">
-              {auditEntries.map((entry) => <article className="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center" key={entry.id}><div><p className="font-medium">{entry.event_type.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted-foreground">{entry.operation_code ?? "Security"}{entry.reason ? ` · ${entry.reason}` : ""}{entry.actor_employee_id ? ` · ${employeeNumbers.get(entry.actor_employee_id) ?? "Employee"}` : ""}{entry.store_id ? ` · ${storeNames.get(entry.store_id) ?? "Store"}` : " · Organization"}{entry.register_id ? ` · ${registerNames.get(entry.register_id) ?? "Register"}` : ""}</p></div><p className="text-xs text-muted-foreground">{formatDate(entry.created_at)}</p></article>)}
+              {auditEntries.map((entry) => <article className="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center" key={entry.id}><div><p className="font-medium">{entry.event_type.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted-foreground">{entry.operation_code ?? "Security"}{entry.reason ? ` · ${entry.reason}` : ""}{` · ${operatorAttributionDescription(entry.operator)}`}{entry.store_id ? ` · ${storeNames.get(entry.store_id) ?? "Store"}` : " · Organization"}{entry.register_id ? ` · ${registerNames.get(entry.register_id) ?? "Register"}` : ""}</p></div><p className="text-xs text-muted-foreground">{formatDate(entry.created_at)}</p></article>)}
             </div>
           ) : <EmptyState text="No audit records are available yet." />}
         </section>

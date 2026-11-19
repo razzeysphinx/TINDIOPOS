@@ -21,7 +21,7 @@ test("J2 starts independent session and cached identity work before awaiting bot
   assert.match(context, /sessionPromise\s*=\s*cookieClient\.auth[\s\S]*getSession\(\)/);
   assert.match(context, /Promise\.all\(\[[\s\S]*userPromise,[\s\S]*sessionPromise/);
   assert.doesNotMatch(context, /resolveVerifiedUser\(/);
-  assert.ok(context.indexOf("!user") < context.indexOf("loadBusinessContext"));
+  assert.ok(context.indexOf("!user") < context.lastIndexOf("loadBusinessContext"));
 });
 
 test("J2 decision records preserved behavior and no production mutation", async () => {

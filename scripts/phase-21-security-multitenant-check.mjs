@@ -156,11 +156,10 @@ test(
       "tampered organization ID must be rejected",
     );
 
-    assert.ok(
-      syncService.includes(
-        'database.rpc("validate_pos_device"',
-      ),
-      "device validation must be server-side",
+    assert.match(
+      syncService,
+      /database\.rpc\(POS_SYNC_DEVICE_RPC,\{target_organization_id:context\.organization\.id,target_device_id:input\.device\.deviceId,target_secret:input\.device\.secret/,
+      "device validation must be server-side and bound to the active organization plus supplied device credential",
     );
 
     assert.ok(

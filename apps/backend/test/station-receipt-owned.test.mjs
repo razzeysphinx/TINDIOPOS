@@ -44,6 +44,9 @@ const detail = {
     storeId: grant.storeId, registerId: grant.registerId,
     currencyCode: "PHP", organizationName: "TINDIO", storeName: "Test Store",
     registerName: "Register", cashierName: "Shared location",
+    operator: { kind: "SHARED_LOCATION_OPERATOR", integrity: "VERIFIED",
+      operatorSessionId: grant.sessionId, employeeId: null,
+      label: "Shared location · Test Store" },
     subtotalMinor: 100, discountMinor: 0, taxMinor: 0, totalMinor: 100 },
   items: [], payments: [], refunds: [],
 };

@@ -7,6 +7,9 @@ import {
 import {
   createClient,
 } from "@/lib/supabase/server";
+import {
+  getAccessTokenClaims,
+} from "@/lib/auth/access-token-claims";
 
 import {
   createPosV2DatabaseClient,
@@ -128,7 +131,8 @@ export async function getPosV2Core(
 
   try {
     claimsResult =
-      await authClient.auth.getClaims(
+      await getAccessTokenClaims(
+        authClient,
         token,
       );
   } catch (error) {

@@ -256,6 +256,7 @@ export function isReceiptDetail(value: unknown): value is PosReceiptDetail {
 
   const receipt = value.receipt;
   const sale = value.sale;
+  const operator = sale.operator;
   return isString(receipt.id)
     && UUID_PATTERN.test(receipt.id)
     && isNumber(receipt.number)
@@ -273,6 +274,12 @@ export function isReceiptDetail(value: unknown): value is PosReceiptDetail {
     && isString(sale.storeName)
     && isString(sale.registerName)
     && isString(sale.cashierName)
+    && isRecord(operator)
+    && ["INDIVIDUAL_OPERATOR", "SHARED_LOCATION_OPERATOR", "LEGACY_EMPLOYEE", "LEGACY_UNATTRIBUTED"].includes(String(operator.kind))
+    && ["VERIFIED", "LEGACY", "BROKEN"].includes(String(operator.integrity))
+    && isNullableString(operator.operatorSessionId)
+    && isNullableString(operator.employeeId)
+    && isString(operator.label)
     && isNumber(sale.subtotalMinor)
     && isNumber(sale.discountMinor)
     && isNumber(sale.taxMinor)

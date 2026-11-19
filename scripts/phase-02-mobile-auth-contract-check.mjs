@@ -118,7 +118,7 @@ test(
 
     assert.match(
       posV2CoreContext,
-      /authClient\.auth\.getClaims/,
+      /getAccessTokenClaims\(\s*authClient,\s*token/,
     );
 
     assert.match(
@@ -138,12 +138,12 @@ test(
 
     assert.match(
       posV2CoreContext,
-      /authClient\.auth\.getClaims\(\s*token,?\s*\)/,
+      /getAccessTokenClaims\(\s*authClient,\s*token,?\s*\)/,
     );
 
     assert.match(
       posV2CoreContext,
-      /try\s*\{[\s\S]*authClient\.auth\.getClaims/,
+      /try\s*\{[\s\S]*getAccessTokenClaims\(\s*authClient,\s*token/,
     );
 
     assert.match(

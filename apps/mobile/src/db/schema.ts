@@ -1,5 +1,5 @@
 export const TINDIO_DATABASE_NAME = "tindio-mobile.db";
-export const TINDIO_LOCAL_SCHEMA_VERSION = 13;
+export const TINDIO_LOCAL_SCHEMA_VERSION = 14;
 
 export type LocalMigration = {
   version: number;
@@ -284,6 +284,32 @@ export const LOCAL_MIGRATIONS: LocalMigration[] = [
       CREATE INDEX IF NOT EXISTS idx_outbox_upgrade_custody
         ON outbox_events (organization_id, device_sequence, event_id)
         WHERE state <> 'SYNCED';
+    `,
+  },
+  {
+    version: 14,
+    name: "tso_06_station_cash_custody",
+    sql: `
+      CREATE TABLE IF NOT EXISTS station_cash_drafts (
+        organization_id TEXT NOT NULL, device_id TEXT NOT NULL,
+        store_id TEXT NOT NULL, register_id TEXT NOT NULL,
+        operator_kind TEXT NOT NULL, employee_id TEXT,
+        items_json TEXT NOT NULL, updated_at TEXT NOT NULL,
+        PRIMARY KEY (organization_id, device_id)
+      );
+      CREATE TABLE IF NOT EXISTS station_cash_checkout_intents (
+        organization_id TEXT NOT NULL, device_id TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL, store_id TEXT NOT NULL,
+        register_id TEXT NOT NULL, operator_kind TEXT NOT NULL,
+        employee_id TEXT, operator_session_id TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('PREPARED','SUBMITTING','UNKNOWN','COMPLETED','CANCELLED')),
+        result_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        PRIMARY KEY (organization_id, idempotency_key)
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_station_cash_unresolved
+        ON station_cash_checkout_intents (organization_id, device_id)
+        WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN');
     `,
   },
 ];

@@ -33,6 +33,12 @@ const authProofOrigin =
     .EXPO_PUBLIC_TINDIO_AUTH_PROOF_ORIGIN
     ?.trim();
 
+const offlineManifestKeyId =
+  process.env.EXPO_PUBLIC_TINDIO_OFFLINE_MANIFEST_KEY_ID?.trim();
+
+const offlineManifestPublicKeySpkiBase64 =
+  process.env.EXPO_PUBLIC_TINDIO_OFFLINE_MANIFEST_PUBLIC_KEY_SPKI_BASE64?.trim();
+
 if (
   !tindioApiUrl
   || !supabaseUrl
@@ -70,6 +76,7 @@ function normalizedUrl(
 }
 
 export const mobileEnvironment = {
+  stationAccessEnabled: process.env.EXPO_PUBLIC_TINDIO_STATION_ACCESS_ENABLED === "true",
   tindioApiUrl:
     normalizedUrl(
       tindioApiUrl,
@@ -91,4 +98,8 @@ export const mobileEnvironment = {
   neonAuthBaseUrl,
 
   authProofOrigin,
+
+  offlineManifestKeyId,
+
+  offlineManifestPublicKeySpkiBase64,
 } as const;

@@ -28,6 +28,12 @@ const receiptDetailSchema = z.object({
   receipt: z.object({ id: z.uuid(), number: z.number().int().positive() }),
   sale: z.object({ id: z.uuid(), storeId: z.uuid(), registerId: z.uuid(),
     currencyCode: z.string().length(3), cashierName: z.string().min(1),
+    operator: z.object({
+      kind: z.enum(["INDIVIDUAL_OPERATOR", "SHARED_LOCATION_OPERATOR", "LEGACY_EMPLOYEE", "LEGACY_UNATTRIBUTED"]),
+      integrity: z.enum(["VERIFIED", "LEGACY", "BROKEN"]),
+      operatorSessionId: z.uuid().nullable(), employeeId: z.uuid().nullable(),
+      label: z.string().min(1),
+    }),
     totalMinor: z.number().int().nonnegative() }),
   items: z.array(z.object({ id: z.uuid(), name: z.string(),
     quantity: z.number().positive(), lineTotalMinor: z.number().int() })),
@@ -297,7 +303,7 @@ export function WebStationCashSale({ catalog, identity, grant, storeId, register
           View receipt detail</Button>
         {receiptDetail?.receipt.id === pending.completion.receiptId ? <div
           className="space-y-2 rounded-md border p-3" aria-label="Receipt detail">
-          <p className="font-medium">{receiptDetail.sale.cashierName} · Receipt #{receiptDetail.receipt.number}</p>
+          <p className="font-medium">{receiptDetail.sale.operator.label} · Receipt #{receiptDetail.receipt.number}</p>
           <ul>{receiptDetail.items.map((item) => <li key={item.id}
             className="flex justify-between gap-2"><span>{item.name} × {item.quantity}</span>
             <span>{formatMoney(item.lineTotalMinor)}</span></li>)}</ul>

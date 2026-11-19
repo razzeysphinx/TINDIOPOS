@@ -3,7 +3,8 @@ import {
   Stack,
   usePathname,
 } from "expo-router";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -20,6 +21,8 @@ import {
 } from "../../src/features/sync/sync-telemetry-reporter";
 import { ProductionResponsivenessMonitor } from "../../src/features/observability/production-responsiveness-monitor";
 import { TindioProgressIndicator } from "../../src/ui/tindio-progress-indicator";
+import { loadActiveMobileDeviceIdentity } from "../../src/features/device/device-store";
+import { mobileEnvironment } from "../../src/lib/env";
 
 const authorizedSupportPaths = new Set([
   "/a45-certification",
@@ -70,9 +73,21 @@ export default function AppLayout() {
   const {
     loading,
     accessMode,
+    managerAccess,
   } = useSession();
+  const [stationEnrolled, setStationEnrolled] = useState<boolean | null>(
+    mobileEnvironment.stationAccessEnabled && Platform.OS === "android" ? null : false,
+  );
+  useEffect(() => {
+    if (!mobileEnvironment.stationAccessEnabled || Platform.OS !== "android") return;
+    let active = true;
+    void loadActiveMobileDeviceIdentity()
+      .then((identity) => { if (active) setStationEnrolled(Boolean(identity)); })
+      .catch(() => { if (active) setStationEnrolled(false); });
+    return () => { active = false; };
+  }, []);
 
-  if (loading) {
+  if (loading || stationEnrolled === null) {
     return (
       <View
         style={{
@@ -84,6 +99,10 @@ export default function AppLayout() {
         <TindioProgressIndicator label="Opening cashier workspace" />
       </View>
     );
+  }
+
+  if (stationEnrolled && !managerAccess) {
+    return <Redirect href={"/station" as never} />;
   }
 
   if (

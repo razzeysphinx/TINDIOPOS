@@ -14,6 +14,18 @@ export type PosReceiptPaymentType =
   | "VOUCHER"
   | "OTHER";
 
+export type PosReceiptOperatorAttribution = {
+  kind:
+    | "INDIVIDUAL_OPERATOR"
+    | "SHARED_LOCATION_OPERATOR"
+    | "LEGACY_EMPLOYEE"
+    | "LEGACY_UNATTRIBUTED";
+  integrity: "VERIFIED" | "LEGACY" | "BROKEN";
+  operatorSessionId: string | null;
+  employeeId: string | null;
+  label: string;
+};
+
 export type PosReceiptSummary = {
   receipt_id: string;
   sale_id: string;
@@ -52,6 +64,7 @@ export type PosReceiptDetail = {
     storeName: string;
     registerName: string;
     cashierName: string;
+    operator: PosReceiptOperatorAttribution;
     subtotalMinor: number;
     discountMinor: number;
     taxMinor: number;

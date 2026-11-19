@@ -70,8 +70,8 @@ function rowsForExport(kind: z.infer<typeof exportKindSchema>, storeSnapshots: S
       ];
     case "employees":
       return [
-        ["store_id", "store_name", "employee", "transactions", "sales_minor"],
-        ...storeSnapshots.flatMap(({ store, snapshot }) => snapshot.sales_by_employee.map((employee) => [store.id, store.name, employee.name, employee.transaction_count, employee.sales_minor])),
+        ["store_id", "store_name", "operator", "attribution_kind", "attribution_integrity", "employee_id", "attribution_store_id", "operator_session_count", "transactions", "sales_minor"],
+        ...storeSnapshots.flatMap(({ store, snapshot }) => snapshot.sales_by_employee.map((operator) => [store.id, store.name, operator.name, operator.attribution_kind, operator.attribution_integrity, operator.employee_id ?? "", operator.store_id ?? "", operator.operator_session_count, operator.transaction_count, operator.sales_minor])),
       ];
     case "payments":
       return [
@@ -90,7 +90,7 @@ function rowsForExport(kind: z.infer<typeof exportKindSchema>, storeSnapshots: S
       ];
     case "security":
       return [
-        ["store_id", "store_name", "metric", "count", "amount_minor"],
+        ["store_id", "store_name", "metric", "count", "amount_minor", "operator", "attribution_kind", "attribution_integrity", "employee_id", "attribution_store_id", "operator_session_count"],
         ...storeSnapshots.flatMap(({ store, snapshot }) => [
           [store.id, store.name, "Refunds", snapshot.security.refund_count, snapshot.summary.refunds_minor],
           [store.id, store.name, "Voids", snapshot.security.void_count, ""],
@@ -98,6 +98,7 @@ function rowsForExport(kind: z.infer<typeof exportKindSchema>, storeSnapshots: S
           [store.id, store.name, "High discounts", snapshot.security.high_discount_count, ""],
           [store.id, store.name, "Manager approvals", snapshot.security.manager_approval_count, ""],
           [store.id, store.name, "Cash discrepancies", snapshot.security.cash_discrepancy_count, snapshot.security.cash_discrepancy_minor],
+          ...snapshot.refunds_by_operator.map((operator) => [store.id, store.name, "Refunds by operator", operator.refund_count, operator.refunds_minor, operator.name, operator.attribution_kind, operator.attribution_integrity, operator.employee_id ?? "", operator.store_id ?? "", operator.operator_session_count]),
           ...snapshot.security.events.map((event) => [store.id, store.name, `Audit event: ${event.event_type}`, event.event_count, ""]),
         ]),
       ];
@@ -122,6 +123,7 @@ export async function GET(request: NextRequest) {
     start: request.nextUrl.searchParams.get("start") ?? undefined,
     end: request.nextUrl.searchParams.get("end") ?? undefined,
     store: request.nextUrl.searchParams.get("store") ?? undefined,
+    operator: request.nextUrl.searchParams.get("operator") ?? undefined,
   });
   const stores = (await loadReportStores(context)).filter((store) => !filter.storeId || store.id === filter.storeId);
   if (stores.length === 0) return NextResponse.json({ error: "No authorized store is available for this export." }, { status: 403 });

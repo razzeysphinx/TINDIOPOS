@@ -122,6 +122,7 @@ export function ReceiptDocument({
   currencyCode,
   registerName,
   cashierName,
+  operator,
   subtotalMinor,
   discountMinor,
   taxMinor,
@@ -138,6 +139,7 @@ export function ReceiptDocument({
   currencyCode: string;
   registerName: string;
   cashierName: string;
+  operator?: { kind: string; integrity: string; label: string };
   subtotalMinor: number;
   discountMinor: number;
   taxMinor: number;
@@ -180,7 +182,11 @@ export function ReceiptDocument({
         </p>
         <p className="mt-1 text-xs text-muted-foreground">{formatReceiptDate(issuedAt, timezone)}</p>
         {layout.showRegister ? <p className="mt-1 text-xs text-muted-foreground">Register: {registerName}</p> : null}
-        {layout.showCashier ? <p className="mt-1 text-xs text-muted-foreground">Cashier: {cashierName}</p> : null}
+        {layout.showCashier ? (
+          <p className="mt-1 text-xs text-muted-foreground" data-operator-kind={operator?.kind} data-operator-integrity={operator?.integrity}>
+            Operator: {operator?.label ?? cashierName}
+          </p>
+        ) : null}
       </header>
 
       <section className="border-b border-dashed py-4" aria-label="Purchased items">

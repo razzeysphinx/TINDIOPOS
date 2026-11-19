@@ -1255,7 +1255,8 @@ function ShiftAuditDetail({
     <ShiftReportSection title="Shift identity">
       <ShiftReportRow label="Store" value={detail.shift.store} />
       <ShiftReportRow label="Register" value={detail.shift.register} />
-      <ShiftReportRow label="Employee" value={detail.shift.openedBy} />
+      <ShiftReportRow label="Opening operator" value={shiftOperatorEvidence(detail.shift.openingOperator)} />
+      <ShiftReportRow label="Closing operator" value={shiftOperatorEvidence(detail.shift.closingOperator)} />
       <ShiftReportRow label="Opened" value={formatShiftTime(detail.shift.openedAt, timezone)} />
       <ShiftReportRow label="Closed" value={formatShiftTime(detail.shift.closedAt, timezone)} />
       <ShiftReportRow label="Duration" value={formatShiftDuration(detail.shift.openedAt, detail.shift.closedAt)} />
@@ -1293,7 +1294,7 @@ function ShiftAuditDetail({
       {cashActivity.length > 0 ? <>
         {cashActivity.map((movement) => <div className="border-b py-2.5 last:border-b-0" key={movement.id}>
           <div className="flex items-baseline justify-between gap-3"><span className="font-medium">{movement.type === "PAY_IN" ? "Pay in" : "Pay out"}</span><span className="font-medium tabular-nums">{movement.type === "PAY_IN" ? "+" : "−"}{formatMinorMoney(movement.amountMinor, currencyCode)}</span></div>
-          <p className="mt-1 text-xs text-muted-foreground">{movement.reason} · {movement.employee} · {formatShiftTime(movement.createdAt, timezone)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{movement.reason} · {shiftOperatorEvidence(movement.operator)} · {formatShiftTime(movement.createdAt, timezone)}</p>
         </div>)}
         {detail.cashMovements.length > 4 ? <Button className="mt-3" onClick={onToggleActivity} size="sm" type="button" variant="ghost">{showAllActivity ? "Show recent activity" : `View all ${detail.cashMovements.length} movements`}</Button> : null}
       </> : <p className="text-sm text-muted-foreground">No cash movements recorded.</p>}
@@ -1308,6 +1309,17 @@ function ShiftAuditDetail({
       {detail.audit.events.slice(0, 5).map((event) => <div className="border-b py-2.5 last:border-b-0" key={event.id}><p className="font-medium">{event.eventType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted-foreground">{event.actor} · {formatShiftTime(event.createdAt, timezone)}{event.reason ? ` · ${event.reason}` : ""}</p></div>)}
     </ShiftReportSection> : null}
   </>;
+}
+
+function shiftOperatorEvidence(operator: ShiftAuditReport["shift"]["openingOperator"]) {
+  const mode = operator.kind === "SHARED_LOCATION_OPERATOR"
+    ? "shared location"
+    : operator.kind === "INDIVIDUAL_OPERATOR"
+      ? "individual"
+      : operator.kind === "LEGACY_EMPLOYEE"
+        ? "legacy employee"
+        : "legacy unattributed";
+  return `${operator.label} · ${mode} · ${operator.integrity.toLowerCase()}`;
 }
 
 function ShiftReportSection({ children, title }: { children: ReactNode; title: string }) {

@@ -47,6 +47,20 @@ function formatPercentage(basisPoints: number) {
   return new Intl.NumberFormat("en-PH", { maximumFractionDigits: 1 }).format(basisPoints / 100) + "%";
 }
 
+function operatorAttributionLabel(row: {
+  attribution_kind: string;
+  attribution_integrity: string;
+}) {
+  const kind = row.attribution_kind === "SHARED_LOCATION_OPERATOR"
+    ? "Shared location"
+    : row.attribution_kind === "INDIVIDUAL_OPERATOR"
+      ? "Individual"
+      : row.attribution_kind === "LEGACY_EMPLOYEE"
+        ? "Legacy employee"
+        : "Legacy unattributed";
+  return `${kind} · ${row.attribution_integrity.toLowerCase()}`;
+}
+
 function formatChartDate(value: string) {
   return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" }).format(
     new Date(`${value}T00:00:00.000Z`),
@@ -180,8 +194,15 @@ function ReportPrintDocument({
   ]);
   const employeeRows = snapshot.sales_by_employee.slice(0, 12).map((employee) => [
     employee.name,
+    operatorAttributionLabel(employee),
     formatQuantity(employee.transaction_count),
     formatMinorMoney(employee.sales_minor, currencyCode),
+  ]);
+  const refundOperatorRows = snapshot.refunds_by_operator.slice(0, 12).map((operator) => [
+    operator.name,
+    operatorAttributionLabel(operator),
+    formatQuantity(operator.refund_count),
+    formatMinorMoney(operator.refunds_minor, currencyCode),
   ]);
   const registerRows = snapshot.sales_by_register.map((register) => [
     register.name,
@@ -241,8 +262,8 @@ function ReportPrintDocument({
       </section> : null}
 
       {includes("team-customers") ? <section data-report-print-section>
-        <h2>Employee performance</h2>
-        {employeeRows.length > 0 ? <ReportPrintTable columns={["Employee", "Transactions", "Sales"]} rows={employeeRows} /> : <p>No employee sales in this period.</p>}
+        <h2>Operator performance</h2>
+        {employeeRows.length > 0 ? <ReportPrintTable columns={["Operator", "Attribution", "Transactions", "Sales"]} rows={employeeRows} /> : <p>No operator sales in this period.</p>}
         <h2>Customer spend</h2>
         {customerRows.length > 0 ? <ReportPrintTable columns={["Customer", "Transactions", "Sales"]} rows={customerRows} /> : <p>No customer-linked sales in this period.</p>}
       </section> : null}
@@ -266,6 +287,8 @@ function ReportPrintDocument({
           <div><dt>Manual inventory changes</dt><dd>{formatQuantity(snapshot.security.manual_inventory_change_count)}</dd></div>
         </dl>
         {auditRows.length > 0 ? <ReportPrintTable columns={["Audit event", "Records"]} rows={auditRows} /> : <p>No security-relevant audit records in this period.</p>}
+        <h2>Refunds by operator</h2>
+        {refundOperatorRows.length > 0 ? <ReportPrintTable columns={["Operator", "Attribution", "Refunds", "Amount"]} rows={refundOperatorRows} /> : <p>No refunds in this period.</p>}
       </section> : null}
     </article>
   );
@@ -575,10 +598,11 @@ export function ReportingOverview({
               title="Sales by category"
             />
             <BreakdownCard
-              columns={["Operator", "Transactions", "Sales"]}
+              columns={["Operator", "Attribution", "Transactions", "Sales"]}
               empty="No operator sales in this period."
               rows={snapshot.sales_by_employee.map((employee) => [
                 employee.name,
+                operatorAttributionLabel(employee),
                 formatQuantity(employee.transaction_count),
                 formatMinorMoney(employee.sales_minor, currencyCode),
               ])}
@@ -739,10 +763,10 @@ function BusinessReportDetails({
   }
 
   if (section === "team-customers") {
-    return <section className="space-y-5"><SectionTitle description="Review named and shared-location sales alongside customer-linked spend." title="Operators & Customers" /><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Operator", "Transactions", "Sales"]} empty="No operator sales in this period." rows={snapshot.sales_by_employee.map((employee) => [employee.name, formatQuantity(employee.transaction_count), formatMinorMoney(employee.sales_minor, currencyCode)])} title="Sales by operator" /><BreakdownCard columns={["Customer", "Transactions", "Sales"]} empty="No customer-linked sales in this period." rows={snapshot.sales_by_customer.map((customer) => [customer.name, formatQuantity(customer.transaction_count), formatMinorMoney(customer.sales_minor, currencyCode)])} title="Customer spend" /></div></section>;
+    return <section className="space-y-5"><SectionTitle description="Review named and shared-location sales alongside customer-linked spend. Operator-mode filters affect attribution rows only; financial totals remain complete." title="Operators & Customers" /><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Operator", "Attribution", "Transactions", "Sales"]} empty="No operator sales match this period and operator mode." rows={snapshot.sales_by_employee.map((employee) => [employee.name, operatorAttributionLabel(employee), formatQuantity(employee.transaction_count), formatMinorMoney(employee.sales_minor, currencyCode)])} title="Sales by operator" /><BreakdownCard columns={["Customer", "Transactions", "Sales"]} empty="No customer-linked sales in this period." rows={snapshot.sales_by_customer.map((customer) => [customer.name, formatQuantity(customer.transaction_count), formatMinorMoney(customer.sales_minor, currencyCode)])} title="Customer spend" /></div></section>;
   }
 
-  return <section className="space-y-5"><SectionTitle description="Review sensitive or accountable activity from refunds, approval audits, shift closures, and inventory movements." title="Security & Accountability" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard detail={`${snapshot.security.refund_count} refunds · ${snapshot.security.void_count} voids`} icon={TrendingDown} label="Refunds & voids" tone="negative" value={formatMinorMoney(summary.refunds_minor, currencyCode)} /><MetricCard detail={`${snapshot.security.high_discount_count} high discounts · ${snapshot.security.price_override_count} price overrides`} icon={ReceiptText} label="Discount controls" value={formatQuantity(snapshot.security.manager_approval_count)} /><MetricCard detail={`${formatQuantity(snapshot.security.cash_discrepancy_count)} closed shifts with a difference`} icon={CircleDollarSign} label="Cash discrepancy" tone={snapshot.security.cash_discrepancy_absolute_minor > 0 ? "negative" : "default"} value={formatMinorMoney(snapshot.security.cash_discrepancy_absolute_minor, currencyCode)} /><MetricCard detail="Manual adjustments, damage, loss, and counts" icon={Warehouse} label="Inventory changes" value={formatQuantity(snapshot.security.manual_inventory_change_count)} /></div><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Audit event", "Records"]} empty="No security-relevant audit records in this period." rows={snapshot.security.events.map((event) => [event.event_type.replaceAll("_", " "), formatQuantity(event.event_count)])} title="Audit events" /></div></section>;
+  return <section className="space-y-5"><SectionTitle description="Review sensitive or accountable activity from refunds, approval audits, shift closures, and inventory movements." title="Security & Accountability" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard detail={`${snapshot.security.refund_count} refunds · ${snapshot.security.void_count} voids`} icon={TrendingDown} label="Refunds & voids" tone="negative" value={formatMinorMoney(summary.refunds_minor, currencyCode)} /><MetricCard detail={`${snapshot.security.high_discount_count} high discounts · ${snapshot.security.price_override_count} price overrides`} icon={ReceiptText} label="Discount controls" value={formatQuantity(snapshot.security.manager_approval_count)} /><MetricCard detail={`${formatQuantity(snapshot.security.cash_discrepancy_count)} closed shifts with a difference`} icon={CircleDollarSign} label="Cash discrepancy" tone={snapshot.security.cash_discrepancy_absolute_minor > 0 ? "negative" : "default"} value={formatMinorMoney(snapshot.security.cash_discrepancy_absolute_minor, currencyCode)} /><MetricCard detail="Manual adjustments, damage, loss, and counts" icon={Warehouse} label="Inventory changes" value={formatQuantity(snapshot.security.manual_inventory_change_count)} /></div><div className="grid gap-4 xl:grid-cols-2"><BreakdownCard columns={["Operator", "Attribution", "Refunds", "Amount"]} empty="No refunds in this period." rows={snapshot.refunds_by_operator.map((operator) => [operator.name, operatorAttributionLabel(operator), formatQuantity(operator.refund_count), formatMinorMoney(operator.refunds_minor, currencyCode)])} title="Refunds by operator" /><BreakdownCard columns={["Audit event", "Records"]} empty="No security-relevant audit records in this period." rows={snapshot.security.events.map((event) => [event.event_type.replaceAll("_", " "), formatQuantity(event.event_count)])} title="Audit events" /></div></section>;
 }
 
 function BreakdownCard({

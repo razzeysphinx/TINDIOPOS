@@ -15,6 +15,7 @@ import {
   TindioApiError,
 } from "../../lib/tindio-api";
 import { loadMobileDeviceIdentity } from "../device/device-store";
+import { replayStationOfflineCashSale, StationApiError } from "../station/station-api";
 import { recordRecoveryRun } from "../performance/performance-metrics";
 import { refreshDeviceCheckpoint } from "./checkpoint-sync";
 import { nextOutboxRetryAt } from "./retry-policy";
@@ -24,9 +25,10 @@ import {
   selectOrderedOutboxBatch,
   validateSyncPushResponse,
 } from "./sync-policy";
-import type {
-  DurableOutboxEvent,
-  OutboxSummary,
+import {
+  isStationOfflineOperatorEvent,
+  type DurableOutboxEvent,
+  type OutboxSummary,
 } from "./outbox-types";
 
 export type OutboxSyncReport = OutboxSummary & {
@@ -59,6 +61,31 @@ function retryMessage() {
 
 function unverifiedAckMessage() {
   return "TINDIO returned an incomplete or mismatched acknowledgement. This saved sale remains queued with its original identity.";
+}
+
+function stationReplayEvent(event: DurableOutboxEvent) {
+  const operator = event.payload.offline.operatorManifest;
+  const snapshot = event.snapshot;
+  if (!operator || snapshot.version !== 2
+    || snapshot.employeeId !== operator.employeeId
+    || snapshot.shiftId !== event.shiftId
+    || snapshot.payment.methodType !== "CASH"
+    || !event.payload.checkout.items.every((item) => Number.isInteger(item.quantity))) return null;
+  return {
+    eventId: event.eventId,
+    deviceSequence: event.deviceSequence,
+    localReceiptReference: event.localReference,
+    createdAt: event.payload.offline.createdAt,
+    shiftId: event.shiftId,
+    operator,
+    checkout: {
+      idempotencyKey: event.idempotencyKey,
+      items: event.payload.checkout.items.map((item) => ({
+        productId: item.productId, variantId: item.variantId, quantity: item.quantity,
+      })),
+      cash: { paymentMethodId: snapshot.payment.methodId, tenderedMinor: snapshot.tenderedMinor },
+    },
+  };
 }
 
 async function markRetryable(
@@ -263,6 +290,45 @@ async function synchronize(
       stopped = true;
       break;
     }
+
+    const stationOperatorBoundary = events.findIndex(isStationOfflineOperatorEvent);
+    if (stationOperatorBoundary === 0) {
+      const event = events[0];
+      const replay = stationReplayEvent(event);
+      if (!replay) {
+        await updateOutboxEvent(event.organizationId, event.eventId, {
+          state: "CONFLICT", lastError: "Saved offline operator evidence is incomplete.",
+          conflictType: "SERVER_REJECTED", nextRetryAt: null,
+        });
+        stopped = true;
+        break;
+      }
+      await claimBatch([event]);
+      batches += 1;
+      try {
+        const result = await replayStationOfflineCashSale(identity, replay);
+        await markOutboxEventSynced({ organizationId, eventId: event.eventId,
+          serverSaleId: result.saleId, officialReceiptNumber: result.receiptNumber,
+          syncedAt: new Date().toISOString() });
+        await recordServerCheckpoint({ organizationId, deviceId,
+          serverCheckpoint: result.serverCheckpoint, status: "STATION_OFFLINE_REPLAY" });
+        completed += 1;
+        continue;
+      } catch (error) {
+        if (error instanceof StationApiError && error.status === 409) {
+          await updateOutboxEvent(event.organizationId, event.eventId, {
+            state: "CONFLICT", lastError: "This saved offline sale requires review.",
+            conflictType: "SERVER_REJECTED", nextRetryAt: null,
+          });
+        } else {
+          await markRetryable(event, event.attempts + 1,
+            "Waiting for station-authorized replay of this saved sale.");
+        }
+        stopped = true;
+        break;
+      }
+    }
+    if (stationOperatorBoundary > 0) events = events.slice(0, stationOperatorBoundary);
 
     const contextMismatch = events.findIndex((event) =>
       !identity.binding

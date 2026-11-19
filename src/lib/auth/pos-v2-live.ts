@@ -28,6 +28,9 @@ import {
 import {
   createClient,
 } from "@/lib/supabase/server";
+import {
+  getAccessTokenClaims,
+} from "@/lib/auth/access-token-claims";
 
 const uuidSchema =
   z.uuid();
@@ -302,7 +305,8 @@ export async function getPosV2Live(
 
   try {
     claimsResult =
-      await authClient.auth.getClaims(
+      await getAccessTokenClaims(
+        authClient,
         token,
       );
   } catch (error) {

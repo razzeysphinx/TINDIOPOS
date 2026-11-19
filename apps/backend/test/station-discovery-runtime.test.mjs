@@ -71,6 +71,39 @@ test("session lifecycle RPCs bind station and session with fixed SQL", async () 
   assert.deepEqual(calls[1].params, ["org", "device", "secret", "app", "session", "REVOKE", "DEVICE_SECURITY"]);
 });
 
+test("offline manifest preparation binds session and generated IDs as parameters", async () => {
+  let seen;
+  const dependencies = createStationDiscoveryDependencies({
+    connectionString: "postgresql://tindio_station_api:password@ep-example-pooler.neon.tech/neondb?sslmode=require",
+    createRequestId: () => "request-id",
+    pool: { query: async (sql, params) => {
+      seen = { sql, params };
+      return { rows: [{ result: { ok: false, reason: "OFFLINE_UNLOCK_UNAVAILABLE" } }] };
+    } },
+  });
+  await dependencies.rpc("prepare_pos_station_offline_manifest_v1", {
+    target_organization_id: "org", target_device_id: "device",
+    target_secret: "secret", target_app_version: "app",
+    target_session_id: "session", target_manifest_id: "manifest",
+    target_verifier_id: "verifier",
+  });
+  assert.equal(seen.sql,
+    "select public.prepare_pos_station_offline_manifest_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::uuid) as result");
+  assert.deepEqual(seen.params,
+    ["org", "device", "secret", "app", "session", "manifest", "verifier"]);
+  assert.equal(seen.sql.includes("secret"), false);
+
+  await dependencies.rpc("revalidate_pos_station_offline_manifest_v1", {
+    target_organization_id: "org", target_device_id: "device",
+    target_secret: "secret", target_app_version: "app",
+    target_manifest_id: "manifest", target_verifier_id: "verifier",
+  });
+  assert.equal(seen.sql,
+    "select public.revalidate_pos_station_offline_manifest_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result");
+  assert.deepEqual(seen.params,
+    ["org", "device", "secret", "app", "manifest", "verifier"]);
+});
+
 test("station cash runtime sends cart JSON and secrets only as parameters", async () => {
   let seen;
   const dependencies = createStationCashCheckoutDependencies({

@@ -16,7 +16,7 @@ test("Phase 12 delta sync contract", () => {
   const outboxSync = read("apps/mobile/src/features/outbox/outbox-sync.ts");
   const resnapshot = read("apps/mobile/src/db/sync-resnapshot.ts");
 
-  assert.ok(schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 13") && schema.includes("sync_cursors"));
+  assert.ok(schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 14") && schema.includes("sync_cursors"));
   for (const text of [
     "pos_sync_changes",
     "bigint generated always as identity",

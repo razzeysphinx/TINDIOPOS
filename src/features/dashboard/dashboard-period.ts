@@ -124,7 +124,7 @@ export function resolveDashboardPeriod(
     }
   }
 
-  const filter = { startDate, endDate, storeId };
+  const filter = { startDate, endDate, storeId, operatorKind: null };
   if (comparison === "none") {
     return { comparison, comparisonFilter: null, comparisonLabel: null, filter, period, periodLabel };
   }
@@ -142,7 +142,7 @@ export function resolveDashboardPeriod(
 
   return {
     comparison,
-    comparisonFilter: { startDate: comparisonStart, endDate: comparisonEnd, storeId },
+    comparisonFilter: { startDate: comparisonStart, endDate: comparisonEnd, storeId, operatorKind: null },
     comparisonLabel,
     filter,
     period,

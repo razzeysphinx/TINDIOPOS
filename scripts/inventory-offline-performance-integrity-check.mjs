@@ -44,7 +44,7 @@ test("the authoritative checkout still supplies exactly-once replay protection",
 
 test("POS V2 catalogue loading stays bearer-authorized and page-bounded", () => {
   assert.match(catalogRoute, /getPosV2CatalogContext/);
-  assert.match(catalogRoute, /authClient\.auth\.getClaims/);
+  assert.match(catalogRoute, /getAccessTokenClaims\(\s*authClient,\s*token/);
   assert.match(
     catalogRoute,
     /posCatalogV2QuerySchema/,

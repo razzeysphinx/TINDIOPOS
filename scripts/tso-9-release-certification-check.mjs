@@ -21,8 +21,8 @@ test("TSO support preserves secrets, financial custody, and honest shared attrib
 
 test("TSO release decision fails closed while exact-artifact gates remain open", () => {
   assert.match(report, /Decision: \*\*NO-GO FOR TSO ROLLOUT\*\*/);
-  assert.match(report, /No exact certified commit/);
-  assert.match(report, /No exact current artifacts/);
+  assert.match(report, /b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e/);
+  assert.match(report, /No signed or deployed release artifacts/);
   assert.match(report, /TSO-7 trusted-time hardware gate blocked/);
   assert.match(report, /Canonical database intentionally unchanged/);
   assert.match(report, /TSO-10 controlled rollout must not begin/);

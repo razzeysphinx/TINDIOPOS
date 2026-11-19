@@ -27,8 +27,9 @@ Offline impact: none.
 - Repository migration-order check: **PASS** after sorting tracked and untracked migration paths before asserting the canonical `0002`–`0058` sequence.
 - Backend workspace dependency boundary: **PASS** with the existing pinned `pg@8.23.1` Neon runtime explicitly certified.
 - Full backend build/test after fixing the TSO-8 test's working-directory assumption: **PASS — 863/863**.
-- Current web responsive evidence: **PASS** against a local Next.js production build at 390×844 compact and 1280×900 desktop, with no horizontal overflow. Captures and manifest are under `test-results/tso-09-web/`; the runner uses synthetic Playwright route interception and performs no backend writes.
-- Current dirty-tree compile gates: **PASS** for web/shared TypeScript, mobile TypeScript, and the optimized Next.js production build (95 static/dynamic page entries generated). This proves buildability, not a frozen deployment identity.
+- Current web responsive evidence: **PASS** against a local Next.js production build from frozen release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e` at 390×844 compact and 1280×900 desktop, with no horizontal overflow. Captures and manifest are under `test-results/tso-09-web/`; the runner uses synthetic Playwright route interception and performs no backend writes.
+- Exact-commit compile gates: **PASS** for web/shared TypeScript, mobile TypeScript, and the optimized Next.js production build (95 static/dynamic page entries generated). This proves buildability, not a deployed or signed artifact identity.
+- Frozen release-candidate commit: **PASS — `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e`**. Exact-commit recertification passes web/shared TypeScript, mobile TypeScript, backend station 64/64, mobile station 14/14, the optimized Next.js production build, and compact/desktop responsive evidence. No signed Android or deployed web artifact has been certified yet.
 - Full static catalogue: **274/276 commands pass after harness recertification**. The two remaining command failures are the same intentional J1 performance-baseline gate (`test:architecture-phase-j1-performance-baseline` and its aggregate `test:architecture-phase-j`). The Docker source-connectivity check is now correctly classified as a local-database integration test rather than an unattended static test.
 - Repaired legacy guard set: **PASS — 52/52**, including explicit post-D Auth/TSO route inventory, provider-neutral claims verification, `PosEntry` V2 indirection, TSO-8 operator terminology, IndexedDB v5, and durable active-station enrollment.
 - Phase J1 repository-count baseline: **FAIL / requires recertification**. The tracked runtime grew from 666 to 717 source files, database callsites from 401 to 427, and client factories from 174 to 179 during later feature delivery. This is not accepted as low-end-device performance evidence.
@@ -50,7 +51,7 @@ Remaining required work:
 3. Measure the current release candidate on low-end phone and tablet hardware, including TalkBack/large-text interaction.
 4. Run fresh-install, in-place-upgrade, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate.
 5. Close or formally retain the TSO-7 trusted-time hardware blocker.
-6. Freeze a clean commit and record exact web/mobile/database artifact identities.
+6. Record the deployed web identity, signed Android artifact identity, and database migration identity derived from frozen release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e`.
 7. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
 
 The support runbook and current NO-GO report are now written. Their open items remain the exact-artifact physical, performance, rollback, database-promotion, and release-freeze gates above.

@@ -1,6 +1,6 @@
 # TSO-9 release decision — NO-GO
 
-Decision date: 2026-11-19
+Decision date: 2026-11-19; evidence updated 2026-11-24
 Source of truth: `TINDIO_TRUSTED_STATION_OPERATOR_ACCESS_HANDOVER.md`
 Decision: **NO-GO FOR TSO ROLLOUT**
 
@@ -19,12 +19,14 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 - Release-candidate commit `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e` is frozen and passes exact-commit typechecks, station suites, production build, and responsive browser evidence.
 - The repaired static catalogue passes 274/276 commands; only J1 and its aggregate Phase-J command fail on the same deliberately retained performance-baseline drift.
 - Existing Realme RMX2189 evidence proves station-first launch, unlock, manual/background lock, switch, revocation, and in-place data preservation for an earlier proof artifact.
+- Exact local Android candidate commit `917f4b2` produced `com.tindio.pos` version `1.0.0` (`23`), SHA-256 `7A1F2208B72942771CC5869E505489AF2A9165E3055BC602EC600BCE46FD69BB`. Its certificate matches the installed versionCode 22 certificate, and a data-preserving `adb install -r` upgrade passed on the Realme RMX2189 without changing the original first-install timestamp.
+- Exact-candidate phone smoke evidence passes: 2,924 ms cold launch, 144 ms hot resume, background/foreground process survival, readable unauthenticated preparation-required screen, and no matched fatal Android or React Native process error. This is local debug-signed physical evidence, not production release approval.
 - The TSO support runbook is available at `docs/mobile-program/TSO_STATION_SUPPORT_RUNBOOK.md`.
 
 ## Release blockers
 
-1. **No signed or deployed release artifacts.** The exact release-candidate commit is frozen, but there is no deployed web identity or production-signed Android artifact derived from it.
-2. **Physical station unavailable now.** ADB is not installed or discoverable on this Windows station, so current phone/tablet screenshots, TalkBack, large-text, low-end performance, fresh install, upgrade, restart, theft/revocation, and rollback cannot be certified against the final artifact.
+1. **No signed or deployed release artifacts for production.** The exact release-candidate commit is frozen and a debug-signed phone candidate has been measured, but there is no deployed web identity or production-signed Android artifact derived from it.
+2. **Physical matrix incomplete.** The current Realme phone is connected and its exact-candidate in-place upgrade, launch, and resume gates pass. Tablet, TalkBack, large-text, sustained low-end performance, fresh install, authenticated lock, offline/online restart, theft/revocation, and rollback remain uncertified against the final artifact.
 3. **TSO-7 trusted-time hardware gate blocked.** The connected device used earlier did not provide certified `OFFLINE_POST_REBOOT_TRUSTED_TIME_V1`; production offline operator UI remains disconnected.
 4. **Performance baseline requires recertification.** Since the historical J1 baseline, runtime sources grew from 666 to 717, database callsites from 401 to 427, and runtime client factories from 174 to 179. Static instrumentation passes, but this is not low-end-device performance evidence.
 5. **Canonical database intentionally unchanged.** TSO migrations `0020` through `0058` have not been deliberately promoted and certified on canonical Neon.

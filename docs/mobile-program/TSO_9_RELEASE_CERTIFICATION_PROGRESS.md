@@ -40,6 +40,17 @@ Offline impact: none.
 - Earlier in-place upgrade, fresh-install, binary rollback, offline restart, and custody preservation campaigns remain useful supporting evidence, but they are not an exact artifact certification for the current uncommitted TSO tree.
 - TSO-7 trusted-time clock/reboot certification: **BLOCKED** pending supported Android hardware/provider; production offline operator UI remains disconnected.
 
+### Exact Android candidate evidence, 2026-11-24
+
+- Tracked candidate commit: **`917f4b2`**, derived from implementation release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e` with Android `versionCode` 23.
+- Local physical-test APK: `com.tindio.pos`, version `1.0.0` (`23`), 75,652,718 bytes, SHA-256 **`7A1F2208B72942771CC5869E505489AF2A9165E3055BC602EC600BCE46FD69BB`**.
+- Signing gate: **PASS for in-place physical testing**. The candidate and installed versionCode 22 APK have the same certificate SHA-256, `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`. The certificate is Android Debug and is **not** accepted as a production release signer.
+- Device: Realme RMX2189 / Android 11, 720×1600 at 320 dpi, normal font scale.
+- Data-preserving upgrade: **PASS** using only `adb install -r`. Version advanced from 22 to 23; `firstInstallTime` remained `2026-10-17 11:41:08`; package signature identity remained `[51ed3f60]`. No uninstall, clear-data, or downgrade operation was used.
+- Runtime smoke: **PASS**. Cold launch completed in 2,924 ms; hot foreground resume completed in 144 ms; the process remained alive across background/foreground; no fatal Android or React Native error matched the post-launch process log scan.
+- UI evidence: **PASS for unauthenticated launch/readability**. The app rendered the TINDIO sign-in screen and explicitly reported `Terminal readiness: PREPARATION REQUIRED` and that offline access was not prepared. The capture and UI hierarchy are retained under `.tmp/tso9-physical-evidence/` on this workstation.
+- Authenticated lock, offline/online/restart, theft/revocation, rollback, TalkBack, and large-text campaigns remain open for this exact candidate because the preserved app state is logged out and no certified live manager session was supplied. No credentials were invented or embedded to bypass that gate.
+
 ## Current gate status
 
 TSO-9 is **IN PROGRESS / NO-GO FOR ROLLOUT**.
@@ -48,10 +59,10 @@ Remaining required work:
 
 1. Rebaseline J1 only after low-end hardware performance evidence is collected; do not normalize the current drift from static counts alone.
 2. Repeat the passing web compact/desktop capture against the frozen release deployment identity.
-3. Measure the current release candidate on low-end phone and tablet hardware, including TalkBack/large-text interaction.
-4. Run fresh-install, in-place-upgrade, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate.
+3. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
+4. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
 5. Close or formally retain the TSO-7 trusted-time hardware blocker.
-6. Record the deployed web identity, signed Android artifact identity, and database migration identity derived from frozen release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e`.
+6. Record the deployed web identity, production-signed Android artifact identity, and database migration identity derived from frozen release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e`. The local debug-signed Android candidate identity is recorded above but is not deployable release proof.
 7. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
 
 The support runbook and current NO-GO report are now written. Their open items remain the exact-artifact physical, performance, rollback, database-promotion, and release-freeze gates above.

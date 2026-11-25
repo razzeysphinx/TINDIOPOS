@@ -48,7 +48,22 @@ After separate explicit approval, one guarded transaction:
 The transaction asserted the old-link, new-user, and rollback-link preconditions
 before writing and committed all link changes atomically.
 
+## Claim-only deployment and email delivery
+
+- Commit `2f96411` added claim-only Neon recovery while leaving normal production
+  login on Supabase.
+- Vercel deployment `dpl_FTBdFTQE3TNR4ci3r4ibCxQbh7cD` reached Ready and serves
+  `https://tindiopos.vercel.app`.
+- `/forgot-password`, `/reset-password`, and `/login` each returned HTTP 200.
+- Production `TINDIO_AUTH_PROVIDER` was not changed.
+- After separate explicit approval, exactly two password-reset/account-claim
+  requests were sent to the privately resolved migrated emails.
+- Neon recorded exactly two fresh, unexpired verification challenges at
+  `2026-11-25T13:13:58Z`; they expire at approximately 10:13 PM on
+  2026-11-25 in Asia/Shanghai.
+- Emails and reset tokens are absent from repository evidence and chat.
+
 ## Remaining stop
 
-Do not switch production Auth traffic or delete Supabase. Both users must first
-complete password claim and supported-client verification.
+Do not switch production Auth traffic or delete Supabase. Both users must use
+their claim links before expiry and pass supported-client verification.

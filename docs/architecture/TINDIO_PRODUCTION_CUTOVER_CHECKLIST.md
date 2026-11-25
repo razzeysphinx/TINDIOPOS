@@ -16,6 +16,8 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY —
       See `TINDIO_NEON_AUTH_ACCOUNT_CREATION_20261125.md`.
 - [x] Both canonical Neon subjects linked atomically to their stable profiles;
       both Supabase provider links remain intact for rollback.
+- [x] Claim-only production recovery deployed without switching normal login;
+      exactly two authorized claim emails and two live reset challenges verified.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and

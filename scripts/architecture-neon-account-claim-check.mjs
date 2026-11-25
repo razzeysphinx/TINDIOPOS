@@ -5,8 +5,9 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Neon account claim remains gated and non-enumerating", async () => {
-  const [actions, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration, readOnlyToken] = await Promise.all([
+  const [actions, authForm, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration, readOnlyToken] = await Promise.all([
     read("src/features/auth/actions.ts"),
+    read("src/features/auth/auth-form.tsx"),
     read("src/features/auth/password-recovery-actions.ts"),
     read("src/app/auth/neon/complete/route.ts"),
     read("src/app/api/auth/token/route.ts"),
@@ -18,6 +19,8 @@ test("Neon account claim remains gated and non-enumerating", async () => {
 
   assert.match(actions, /isNeonWebCutoverEnabled\(\)/);
   assert.match(actions, /\/auth\/neon\/complete\?next=/);
+  assert.match(actions, /return \{ redirectTo: result\.redirectTo \}/);
+  assert.match(authForm, /window\.location\.assign\(state\.redirectTo\)/);
   assert.doesNotMatch(actions, /auth\.token\(\)/);
   assert.match(completion, /await auth\.token\(\)/);
   assert.match(completion, /export async function GET\(request: NextRequest\)/);

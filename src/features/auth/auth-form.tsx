@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 
 import {
@@ -52,6 +52,12 @@ function SignInForm({
     null,
   );
 
+  useEffect(() => {
+    if (state?.redirectTo) {
+      window.location.assign(state.redirectTo);
+    }
+  }, [state]);
+
   return (
     <form action={formAction} className="space-y-5">
       <input name="next" type="hidden" value={nextPath ?? "/back-office"} />
@@ -90,7 +96,7 @@ function SignInForm({
         />
       </Field>
       <SubmitButton isPending={isPending}>Sign in</SubmitButton>
-      {state ? (
+      {state?.message ? (
         <p
           className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
           role="alert"

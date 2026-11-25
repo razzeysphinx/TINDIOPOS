@@ -21,6 +21,11 @@ export type AuthActionResult =
 export type AuthFormState = {
   message: string;
   fieldErrors?: Record<string, string[]>;
+  redirectTo?: never;
+} | {
+  message?: never;
+  fieldErrors?: never;
+  redirectTo: string;
 } | null;
 
 export async function signInAction(
@@ -177,6 +182,10 @@ export async function signInFormAction(
       message: result.message,
       fieldErrors: result.fieldErrors,
     };
+  }
+
+  if (result.redirectTo.startsWith("/auth/neon/complete")) {
+    return { redirectTo: result.redirectTo };
   }
 
   redirect(result.redirectTo);

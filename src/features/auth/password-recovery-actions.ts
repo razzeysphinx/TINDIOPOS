@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
-  createNeonWebProofAuth,
-  getNeonWebProofOrigin,
-  isNeonWebCutoverEnabled,
+  createNeonAccountClaimAuth,
+  getNeonAccountClaimOrigin,
+  isNeonAccountClaimEnabled,
 } from "@/lib/auth/neon-web-proof";
 
 export type PasswordRecoveryState = { message: string; ok: boolean } | null;
@@ -25,7 +25,7 @@ export async function requestPasswordRecoveryAction(
   _previous: PasswordRecoveryState,
   formData: FormData,
 ): Promise<PasswordRecoveryState> {
-  if (!isNeonWebCutoverEnabled()) {
+  if (!isNeonAccountClaimEnabled()) {
     return { ok: false, message: "Neon account recovery is not enabled yet." };
   }
 
@@ -34,10 +34,10 @@ export async function requestPasswordRecoveryAction(
     return { ok: false, message: "Enter a valid email address." };
   }
 
-  const auth = createNeonWebProofAuth();
+  const auth = createNeonAccountClaimAuth();
   await auth.requestPasswordReset({
     email: email.data,
-    redirectTo: `${getNeonWebProofOrigin()}/reset-password`,
+    redirectTo: `${getNeonAccountClaimOrigin()}/reset-password`,
   });
 
   return {
@@ -50,7 +50,7 @@ export async function resetPasswordAction(
   _previous: PasswordRecoveryState,
   formData: FormData,
 ): Promise<PasswordRecoveryState> {
-  if (!isNeonWebCutoverEnabled()) {
+  if (!isNeonAccountClaimEnabled()) {
     return { ok: false, message: "Neon account recovery is not enabled yet." };
   }
 
@@ -66,7 +66,7 @@ export async function resetPasswordAction(
     };
   }
 
-  const auth = createNeonWebProofAuth();
+  const auth = createNeonAccountClaimAuth();
   const { error } = await auth.resetPassword({
     newPassword: parsed.data.password,
     token: parsed.data.token,

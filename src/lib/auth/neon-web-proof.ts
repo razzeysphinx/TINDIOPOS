@@ -2,7 +2,7 @@ import "server-only";
 
 import { createNeonAuth } from "@neondatabase/auth/next/server";
 
-import { resolveWebAuthProvider } from "@/lib/auth/provider";
+import { isManagedNeonAuthUrl, resolveWebAuthProvider } from "@/lib/auth/provider";
 
 const SYNTHETIC_EMAIL_SUFFIX = "@auth-proof.tindio.invalid";
 
@@ -104,6 +104,62 @@ export function isNeonWebCutoverEnabled(
 ) {
   return environment.TINDIO_AUTH_PROVIDER === "neon"
     && environment.TINDIO_AUTH_CUTOVER_MODE === "enabled";
+}
+
+export function isNeonAccountClaimEnabled(
+  environment: NodeJS.ProcessEnv = process.env,
+) {
+  return environment.TINDIO_AUTH_CLAIM_MODE === "enabled"
+    || isNeonWebCutoverEnabled(environment);
+}
+
+export function getNeonAccountClaimOrigin(
+  environment: NodeJS.ProcessEnv = process.env,
+) {
+  const rawOrigin = environment.TINDIO_AUTH_ORIGIN?.trim();
+
+  try {
+    if (!rawOrigin) throw new NeonWebProofConfigurationError();
+    const origin = new URL(rawOrigin);
+    if (
+      origin.protocol !== "https:"
+      || origin.username
+      || origin.password
+      || origin.pathname !== "/"
+      || origin.search
+      || origin.hash
+    ) {
+      throw new NeonWebProofConfigurationError();
+    }
+    return origin.origin;
+  } catch (error) {
+    if (error instanceof NeonWebProofConfigurationError) throw error;
+    throw new NeonWebProofConfigurationError();
+  }
+}
+
+export function createNeonAccountClaimAuth(
+  environment: NodeJS.ProcessEnv = process.env,
+) {
+  if (!isNeonAccountClaimEnabled(environment)) {
+    throw new NeonWebProofConfigurationError();
+  }
+
+  const baseUrl = environment.NEON_AUTH_BASE_URL?.trim();
+  const cookieSecret = environment.NEON_AUTH_COOKIE_SECRET?.trim();
+  if (!baseUrl || !isManagedNeonAuthUrl(baseUrl) || !cookieSecret || cookieSecret.length < 32) {
+    throw new NeonWebProofConfigurationError();
+  }
+
+  return createNeonAuth({
+    baseUrl,
+    cookies: {
+      secret: cookieSecret,
+      sameSite: "strict",
+      sessionDataTtl: 1,
+    },
+    logLevel: "warn",
+  });
 }
 
 export function createNeonWebProofAuth(

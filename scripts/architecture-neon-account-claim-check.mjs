@@ -16,8 +16,10 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.match(actions, /active TINDIO profile/);
   assert.match(recovery, /If this email has a TINDIO account/);
   assert.doesNotMatch(recovery, /user not found|email does not exist/i);
-  assert.match(recovery, /getNeonWebProofOrigin\(\)/);
+  assert.match(recovery, /getNeonAccountClaimOrigin\(\)/);
+  assert.match(recovery, /isNeonAccountClaimEnabled\(\)/);
   assert.match(authConfiguration, /TINDIO_AUTH_CUTOVER_MODE === "enabled"/);
+  assert.match(authConfiguration, /TINDIO_AUTH_CLAIM_MODE === "enabled"/);
   assert.match(authConfiguration, /origin\.protocol === "https:"/);
 });
 

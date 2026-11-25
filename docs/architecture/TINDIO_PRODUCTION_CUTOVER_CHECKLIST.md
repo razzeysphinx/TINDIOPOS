@@ -14,6 +14,8 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY —
 - [x] Two exact canonical Neon Auth accounts created under explicit authorization;
       public signup was restored to disabled and identity links remain unchanged.
       See `TINDIO_NEON_AUTH_ACCOUNT_CREATION_20261125.md`.
+- [x] Both canonical Neon subjects linked atomically to their stable profiles;
+      both Supabase provider links remain intact for rollback.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and

@@ -34,8 +34,21 @@ written to repository evidence or chat.
 - Supabase Auth remains active as rollback; no Supabase account was changed or
   deleted.
 
+## Authorized identity-link transaction
+
+After separate explicit approval, one guarded transaction:
+
+- linked Neon subject `715e26d2-6c76-42c2-9694-18930164465a` to stable profile
+  `1e1cde7e-e309-4a7e-9179-89263c761626`;
+- replaced the old proof subject for profile
+  `f076a587-ea0b-44b9-83a3-6f7319feb9e5` with Neon subject
+  `93a4e5ea-9631-4f48-8a95-0e9a9d473bb2`; and
+- verified both original Supabase identity links remain intact.
+
+The transaction asserted the old-link, new-user, and rollback-link preconditions
+before writing and committed all link changes atomically.
+
 ## Remaining stop
 
-Do not switch production Auth traffic or delete Supabase. The new Neon subjects
-must first be linked to the two stable profiles under exact authorization, then
-both users must complete password claim and supported-client verification.
+Do not switch production Auth traffic or delete Supabase. Both users must first
+complete password claim and supported-client verification.

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "status": "BLOCKED",
   "eas": {
-    "owner": null,
-    "projectId": null
+    "owner": "razzeysphinx",
+    "projectId": "5aeaba14-efcb-4a48-a634-fef2e4432bcb"
   },
   "endpoints": {
     "tindioApiOrigin": null,
@@ -31,5 +31,5 @@
     "supportEmail": null
   },
   "publicPolicyEvidencePath": "docs/mobile-program/evidence/PHASE_24_GOOGLE_PLAY_RELEASE_EVIDENCE.json",
-  "notes": "Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and the approved EAS project, public production origins, remote signing verification, and A47 public-policy evidence are complete."
+  "notes": "EAS project @razzeysphinx/tindio-pos is linked. Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and public production origins, remote signing verification, and A47 public-policy evidence are complete."
 }

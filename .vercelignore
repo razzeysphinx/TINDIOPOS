@@ -1,0 +1,9 @@
+.tmp/
+.next/
+node_modules/
+test-results/
+apps/backend/dist/
+apps/mobile/android/
+apps/mobile/modules/*/android/build/
+archive/
+.audit/

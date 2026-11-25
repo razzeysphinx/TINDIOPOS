@@ -22,7 +22,8 @@ test("TSO support preserves secrets, financial custody, and honest shared attrib
 test("TSO release decision fails closed while exact-artifact gates remain open", () => {
   assert.match(report, /Decision: \*\*NO-GO FOR TSO ROLLOUT\*\*/);
   assert.match(report, /b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e/);
-  assert.match(report, /No signed or deployed release artifacts/);
+  assert.match(report, /No production-signed Android release artifact/);
+  assert.match(report, /dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk/);
   assert.match(report, /TSO-7 trusted-time hardware gate blocked/);
   assert.match(report, /Canonical database intentionally unchanged/);
   assert.match(report, /TSO-10 controlled rollout must not begin/);
@@ -42,6 +43,6 @@ test("TSO web evidence is reproducible, responsive, and backend-write-free", () 
 test("TSO static certification retains the genuine performance blocker", () => {
   assert.match(progress, /274\/276 commands pass after harness recertification/);
   assert.match(progress, /same intentional J1 performance-baseline gate/);
-  assert.match(progress, /Rebaseline J1 only after low-end hardware performance evidence/);
+  assert.match(progress, /Rebaseline J1 only after sustained low-end hardware performance evidence passes/);
   assert.match(report, /only J1 and its aggregate Phase-J command fail/);
 });

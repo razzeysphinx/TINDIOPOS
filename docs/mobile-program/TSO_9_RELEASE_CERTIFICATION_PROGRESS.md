@@ -51,18 +51,30 @@ Offline impact: none.
 - UI evidence: **PASS for unauthenticated launch/readability**. The app rendered the TINDIO sign-in screen and explicitly reported `Terminal readiness: PREPARATION REQUIRED` and that offline access was not prepared. The capture and UI hierarchy are retained under `.tmp/tso9-physical-evidence/` on this workstation.
 - Authenticated lock, offline/online/restart, theft/revocation, rollback, TalkBack, and large-text campaigns remain open for this exact candidate because the preserved app state is logged out and no certified live manager session was supplied. No credentials were invented or embedded to bypass that gate.
 
+### Finalization audit, 2026-11-25
+
+- Current tracked candidate commit: **`2fb9376f9ea1ea59bebe626666a4961a6fcd86c3`**. The Android APK identity remains `com.tindio.pos` version `1.0.0` (`23`), SHA-256 **`7A1F2208B72942771CC5869E505489AF2A9165E3055BC602EC600BCE46FD69BB`**.
+- Web deployment identity: Vercel deployment **`dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk`**, immutable URL `https://tindiopos-94cly5hby-razzeysphinx.vercel.app`, production alias `https://tindiopos.vercel.app`. The deployment reached `READY` from the current tracked candidate.
+- Deployed station capture remains **BLOCKED by the certified production scope**, not by a build failure: `/pos/station` returns 404 while `TINDIO_TSO_5_WEB_ENABLED` remains disabled, and Vercel Authentication protects the deployment. The production flag was intentionally not enabled before GO.
+- Realme RMX2189 repeat launch sample: three cold launches completed in **2,078 ms, 2,068 ms, and 2,170 ms**. Post-launch memory was **137,170 KB total PSS**, **250,498 KB total RSS**, and **403 KB swap PSS**. This is supporting logged-out launch evidence only.
+- The small initial-frame sample reported **8/13 janky frames (61.54%)**, with p50 **24 ms**, p90 **89 ms**, and p95/p99 **150 ms**. This does not satisfy sustained low-end performance certification and does not justify rebaselining J1.
+- The device remained at normal font scale `1.0`. Android/OEM permissions rejected the attempted ADB font-scale change, so no large-text pass is claimed and no device font setting was changed. TalkBack is installed, but the exact-candidate interaction campaign remains open.
+- Current repository-count baseline is **735 runtime source files, 430 database query callsites, and 179 runtime client factories**. The J1 baseline remains deliberately failing pending sustained physical evidence.
+- Canonical Neon read-only audit: project `divine-sound-41148108`, branch `br-snowy-heart-b5nf6q3n`, database `tindio_r6_recovery` has no migration-ledger table and does not contain the TSO access-foundation objects introduced by migration `0020` (`pos_access_policies`, `pos_operator_sessions`, or `pos_access_events`). Therefore migrations `0020` through `0058` are **not certified as applied to canonical Neon**. No canonical write was performed.
+- Production Android packaging remains **BLOCKED** by `apps/mobile/production-release.json`: EAS owner/project, production origins, remote signing verification, approved branding/listing screenshots, support email, and public-policy evidence are incomplete. The debug-signed APK cannot be promoted as a production artifact.
+
 ## Current gate status
 
 TSO-9 is **IN PROGRESS / NO-GO FOR ROLLOUT**.
 
 Remaining required work:
 
-1. Rebaseline J1 only after low-end hardware performance evidence is collected; do not normalize the current drift from static counts alone.
-2. Repeat the passing web compact/desktop capture against the frozen release deployment identity.
+1. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.
+2. Repeat the passing web compact/desktop capture against deployment `dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk` after the station route is deliberately enabled in a protected certification scope.
 3. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
 4. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
 5. Close or formally retain the TSO-7 trusted-time hardware blocker.
-6. Record the deployed web identity, production-signed Android artifact identity, and database migration identity derived from frozen release candidate `b5e1228ba35d3c4c745dbd9268dc8d74a8c40f3e`. The local debug-signed Android candidate identity is recorded above but is not deployable release proof.
+6. Produce and record a production-signed Android artifact, then deliberately promote and certify migrations `0020` through `0058` on canonical Neon. The deployed web identity and the current absence of canonical TSO migrations are now recorded; the local debug-signed Android candidate is not deployable release proof.
 7. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
 
 The support runbook and current NO-GO report are now written. Their open items remain the exact-artifact physical, performance, rollback, database-promotion, and release-freeze gates above.

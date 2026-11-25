@@ -14,10 +14,10 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ confirmed?: string; email?: string; next?: string; reset?: string }>;
+  searchParams: Promise<{ confirmed?: string; email?: string; next?: string; reset?: string; session?: string }>;
 }) {
   await connection();
-  const { confirmed, email, next, reset } = await searchParams;
+  const { confirmed, email, next, reset, session } = await searchParams;
   const nextPath = getSafeRedirectPath(next, "/workspace");
   const user = await getVerifiedUser();
 
@@ -61,6 +61,11 @@ export default async function LoginPage({
           {reset === "complete" ? (
             <p className="mt-5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-950" role="status">
               Password updated. You can now sign in.
+            </p>
+          ) : null}
+          {session === "failed" ? (
+            <p className="mt-5 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-sm text-destructive" role="alert">
+              TINDIO could not complete the secure session. The incomplete session was revoked; please try again.
             </p>
           ) : null}
           {confirmed === "pending" ? (

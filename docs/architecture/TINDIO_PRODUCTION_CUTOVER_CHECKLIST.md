@@ -20,6 +20,8 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY —
       exactly two authorized claim emails and two live reset challenges verified.
 - [x] Both migrated accounts passed the owner-run Neon password/JWT/profile/
       employee canary; canary sessions were immediately revoked.
+- [x] Production cookie/JWT request-boundary defect diagnosed and corrected with
+      a two-request completion route; two incomplete sessions were revoked.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and

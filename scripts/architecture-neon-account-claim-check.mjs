@@ -5,9 +5,10 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Neon account claim remains gated and non-enumerating", async () => {
-  const [actions, recovery, tokenRoute, browserApi, serverClient, authConfiguration] = await Promise.all([
+  const [actions, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration] = await Promise.all([
     read("src/features/auth/actions.ts"),
     read("src/features/auth/password-recovery-actions.ts"),
+    read("src/app/auth/neon/complete/page.tsx"),
     read("src/app/api/auth/token/route.ts"),
     read("src/features/pos/pos-v2-browser-api.ts"),
     read("src/lib/supabase/server.ts"),
@@ -15,8 +16,12 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   ]);
 
   assert.match(actions, /isNeonWebCutoverEnabled\(\)/);
-  assert.match(actions, /resolveCurrentProfileId/);
-  assert.match(actions, /active TINDIO profile/);
+  assert.match(actions, /\/auth\/neon\/complete\?next=/);
+  assert.doesNotMatch(actions, /auth\.token\(\)/);
+  assert.match(completion, /await auth\.token\(\)/);
+  assert.match(completion, /resolveCurrentProfileId/);
+  assert.match(completion, /revokeIncompleteSession/);
+  assert.match(completion, /status", "active"/);
   assert.match(recovery, /If this email has a TINDIO account/);
   assert.doesNotMatch(recovery, /user not found|email does not exist/i);
   assert.match(recovery, /getNeonAccountClaimOrigin\(\)/);
@@ -31,20 +36,14 @@ test("Neon account claim remains gated and non-enumerating", async () => {
 });
 
 test("Neon account claim surfaces and sanitized inventory exist", async () => {
-  const [forgotPage, resetPage, canaryAction, canaryPage, inventory] = await Promise.all([
+  const [forgotPage, resetPage, inventory] = await Promise.all([
     read("src/app/(auth)/forgot-password/page.tsx"),
     read("src/app/(auth)/reset-password/page.tsx"),
-    read("src/features/auth/neon-account-check-actions.ts"),
-    read("src/app/(auth)/neon-account-check/page.tsx"),
     read("docs/architecture/TINDIO_SUPABASE_FINAL_INVENTORY_20261125.md"),
   ]);
 
   assert.match(forgotPage, /PasswordRecoveryForm/);
   assert.match(resetPage, /token/);
-  assert.match(canaryAction, /resolveCurrentProfileId/);
-  assert.match(canaryAction, /status", "active"/);
-  assert.match(canaryAction, /revokeSession/);
-  assert.match(canaryPage, /NeonAccountCheckForm/);
   assert.match(inventory, /exactly two email\/password users/);
   assert.match(inventory, /zero buckets/);
   assert.match(inventory, /zero functions/);

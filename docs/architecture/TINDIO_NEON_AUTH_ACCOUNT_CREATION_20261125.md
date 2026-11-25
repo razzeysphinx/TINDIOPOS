@@ -83,6 +83,26 @@ browser POS API calls and injects the authenticated Neon token into server-side
 Data API clients. Supabase Realtime remains a separately tracked dependency and
 must not be mistaken for completed Supabase retirement.
 
+## Production login timing incident and correction
+
+On 2026-11-26, the first production login attempts exposed a request-boundary
+bug: the password request created a Neon session, but the same Server Action
+requested the JWT before the browser could receive the new session cookie.
+TINDIO failed closed with `TINDIO could not establish a secure session`.
+
+Correction:
+
+- credential acceptance now only stages the cookie and redirects to
+  `/auth/neon/complete`;
+- the completion route runs in a new HTTP request, obtains and validates the JWT,
+  resolves the stable profile, verifies active employee access, and then enters
+  the requested route;
+- any completion failure revokes the incomplete session and signs out;
+- regression checks forbid `auth.token()` in the credential Server Action;
+- the temporary `/neon-account-check` surface was removed; and
+- the two exact incomplete sessions created by the failed attempts were revoked,
+  with zero remaining.
+
 ## Remaining stop
 
 Do not switch production Auth traffic or delete Supabase. Both users must use

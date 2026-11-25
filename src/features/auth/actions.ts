@@ -6,13 +6,11 @@ import { signInSchema, signUpSchema } from "@/features/auth/auth-schema";
 import {
   ensureCurrentIdentityProfile,
 } from "@/lib/auth/identity-provisioning";
-import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import {
   createNeonWebProofAuth,
   isNeonWebCutoverEnabled,
 } from "@/lib/auth/neon-web-proof";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
-import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
 import { getPublicEnvironment } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,43 +44,10 @@ export async function signInAction(
     if (error) {
       return { ok: false, message: "Email or password is incorrect." };
     }
-
-    const tokenResult = await auth.token();
-    const token = tokenResult?.data?.token;
-    if (typeof token !== "string") {
-      await auth.signOut();
-      return { ok: false, message: "TINDIO could not establish a secure session." };
-    }
-
-    const database = createPosV2DatabaseClient(token);
-    const profileId = await resolveCurrentProfileId(database);
-    if (!profileId) {
-      await auth.signOut();
-      return {
-        ok: false,
-        message: "This Neon account is not linked to an active TINDIO profile.",
-      };
-    }
-
-    const { data: membership, error: membershipError } = await database
-      .from("employees")
-      .select("id")
-      .eq("profile_id", profileId)
-      .eq("status", "active")
-      .limit(1)
-      .maybeSingle();
-
-    if (membershipError || !membership) {
-      await auth.signOut();
-      return {
-        ok: false,
-        message: "TINDIO could not verify active employee access for this account.",
-      };
-    }
-
+    const next = getSafeRedirectPath(requestedNext, "/workspace");
     return {
       ok: true,
-      redirectTo: getSafeRedirectPath(requestedNext, "/workspace"),
+      redirectTo: `/auth/neon/complete?next=${encodeURIComponent(next)}`,
     };
   }
 

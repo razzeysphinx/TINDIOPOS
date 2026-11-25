@@ -23,6 +23,7 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 - Exact-candidate phone smoke evidence passes: 2,924 ms cold launch, 144 ms hot resume, background/foreground process survival, readable unauthenticated preparation-required screen, and no matched fatal Android or React Native process error. This is local debug-signed physical evidence, not production release approval.
 - Current tracked candidate `2fb9376f9ea1ea59bebe626666a4961a6fcd86c3` is deployed as Vercel deployment `dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk` at `https://tindiopos-94cly5hby-razzeysphinx.vercel.app` and the production alias. The deployment is `READY`; the station route remains intentionally disabled before GO.
 - Three repeat Realme cold launches completed in 2,078 ms, 2,068 ms, and 2,170 ms. These are supporting logged-out launch measurements, not sustained operational performance certification.
+- Isolated canonical-child branch `br-spring-truth-b5fuy541` passes the complete `0020`–`0058` migration replay **39/39**, terminal schema checks, backend build, and targeted station/TSO-8 tests **80/80**. This proves the migration sequence on a canonical clone; it is not authorization or evidence of canonical promotion.
 - The TSO support runbook is available at `docs/mobile-program/TSO_STATION_SUPPORT_RUNBOOK.md`.
 
 ## Release blockers
@@ -31,7 +32,7 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 2. **Physical matrix incomplete.** The current Realme phone is connected and its exact-candidate in-place upgrade, launch, and resume gates pass. Tablet, TalkBack, large-text, sustained low-end performance, fresh install, authenticated lock, offline/online restart, theft/revocation, and rollback remain uncertified against the final artifact.
 3. **TSO-7 trusted-time hardware gate blocked.** The connected device used earlier did not provide certified `OFFLINE_POST_REBOOT_TRUSTED_TIME_V1`; production offline operator UI remains disconnected.
 4. **Performance baseline requires recertification.** Current counts are 735 runtime sources, 430 database callsites, and 179 runtime client factories. The repeat launch timings are acceptable supporting data, but the small initial-frame sample reported 61.54% jank and is not sustained low-end operational evidence.
-5. **Canonical database intentionally unchanged.** A read-only audit confirmed that canonical Neon has no migration ledger and lacks the TSO foundation objects introduced by `0020`. TSO migrations `0020` through `0058` have not been deliberately promoted or certified there.
+5. **Canonical database intentionally unchanged.** A read-only audit confirmed that canonical Neon has no migration ledger and lacks the TSO foundation objects introduced by `0020`. The complete `0020`–`0058` sequence passes on isolated branch `br-spring-truth-b5fuy541`, but it has not been explicitly authorized, promoted, or post-promotion certified on canonical.
 6. **Deployed Web station evidence is still closed by release controls.** Deployment `dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk` is healthy, but `/pos/station` is 404 while `TINDIO_TSO_5_WEB_ENABLED` is off and Vercel Authentication is enabled. Turning the production feature on before the remaining gates pass would contradict this report.
 
 ## Conditions to change the decision to GO

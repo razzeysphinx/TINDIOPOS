@@ -13,7 +13,7 @@ import { supabase } from "../../lib/supabase";
 import { secureStorage } from "../../lib/secure-storage";
 import {
   createNeonMobileAuth,
-  neonMobileProofEnabled,
+  neonMobileAuthEnabled,
 } from "./neon-mobile-auth";
 
 type MobileAuthSessionAdapter = AuthSessionAdapter & {
@@ -84,11 +84,12 @@ function event(value: string): AuthStateEvent {
   }
 }
 
-const neonProofEnabled = neonMobileProofEnabled({
+const neonProofEnabled = neonMobileAuthEnabled({
   provider: mobileEnvironment.authProvider,
   proofMode: mobileEnvironment.authProofMode,
+  cutoverMode: mobileEnvironment.authCutoverMode,
   baseUrl: mobileEnvironment.neonAuthBaseUrl,
-  origin: mobileEnvironment.authProofOrigin,
+  origin: mobileEnvironment.authOrigin ?? mobileEnvironment.authProofOrigin,
   productionBuild: process.env.EAS_BUILD_PROFILE === "production",
 });
 
@@ -162,7 +163,7 @@ const supabaseMobileAuth: MobileAuthSessionAdapter = {
 export const mobileAuth: MobileAuthSessionAdapter = provider === "neon"
   ? createNeonMobileAuth({
       baseUrl: mobileEnvironment.neonAuthBaseUrl!,
-      origin: mobileEnvironment.authProofOrigin!,
+      origin: (mobileEnvironment.authOrigin ?? mobileEnvironment.authProofOrigin)!,
       storage: secureStorage,
     })
   : supabaseMobileAuth;

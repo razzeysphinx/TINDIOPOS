@@ -1,6 +1,6 @@
 # TINDIO production cutover checklist
 
-Status: **NOT READY — OWNER APPROVAL REQUIRED AT CUTOVER**
+Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY**
 
 ## Before any production Auth change
 
@@ -61,7 +61,9 @@ Status: **NOT READY — OWNER APPROVAL REQUIRED AT CUTOVER**
 
 ## Cutover and retirement
 
-- [ ] Explicit owner approval recorded for production provisioning/import.
+- [x] Owner authorization to begin controlled preparation is recorded in
+      `TINDIO_AUTH_CUTOVER_AUTHORIZATION_20261125.md`; real provisioning/import
+      remains blocked by the identity export and claim-policy gates.
 - [ ] Cutover maintenance/freeze procedure rehearsed. H2-H4 define the staged
       procedure and isolated evaluator; production-like rehearsal is not run.
 - [ ] Account import or claim process produces a complete auditable mapping.

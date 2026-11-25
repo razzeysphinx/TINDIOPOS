@@ -12,6 +12,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 export type BackendAuthEnvironment = {
   TINDIO_AUTH_PROVIDER?: string;
   TINDIO_AUTH_PROOF_MODE?: string;
+  TINDIO_AUTH_CUTOVER_MODE?: string;
   NODE_ENV?: string;
   VERCEL?: string;
   VERCEL_ENV?: string;
@@ -166,13 +167,18 @@ function neonProofEnabled(environment: BackendAuthEnvironment) {
     && managedNeonAuthConfiguration(environment) !== null;
 }
 
+function neonCutoverEnabled(environment: BackendAuthEnvironment) {
+  return environment.TINDIO_AUTH_CUTOVER_MODE === "enabled"
+    && managedNeonAuthConfiguration(environment) !== null;
+}
+
 export function resolveBackendAuthProvider(
   configuredProvider: string | null | undefined,
   environment: BackendAuthEnvironment = {},
 ): TindioAuthProvider {
   return resolveTindioAuthProvider(
     configuredProvider,
-    neonProofEnabled(environment)
+    neonProofEnabled(environment) || neonCutoverEnabled(environment)
       ? ["supabase", "neon"]
       : ["supabase"],
   );
@@ -195,7 +201,7 @@ export function createBackendAuthTokenVerifier({
   if (provider === "neon") {
     const configuration = managedNeonAuthConfiguration(environment);
     if (!configuration) {
-      throw new Error("Managed Neon Auth proof configuration is required");
+      throw new Error("Managed Neon Auth configuration is required");
     }
     const keySet = neonRemoteKeySets.get(configuration.jwksUrl)
       ?? createRemoteJWKSet(new URL(configuration.jwksUrl));

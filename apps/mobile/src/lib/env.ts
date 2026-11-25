@@ -23,6 +23,11 @@ const authProofMode =
     .EXPO_PUBLIC_TINDIO_AUTH_PROOF_MODE
     ?.trim();
 
+const authCutoverMode =
+  process.env
+    .EXPO_PUBLIC_TINDIO_AUTH_CUTOVER_MODE
+    ?.trim();
+
 const neonAuthBaseUrl =
   process.env
     .EXPO_PUBLIC_NEON_AUTH_BASE_URL
@@ -31,6 +36,11 @@ const neonAuthBaseUrl =
 const authProofOrigin =
   process.env
     .EXPO_PUBLIC_TINDIO_AUTH_PROOF_ORIGIN
+    ?.trim();
+
+const authOrigin =
+  process.env
+    .EXPO_PUBLIC_TINDIO_AUTH_ORIGIN
     ?.trim();
 
 const offlineManifestKeyId =
@@ -95,9 +105,13 @@ export const mobileEnvironment = {
 
   authProofMode,
 
+  authCutoverMode,
+
   neonAuthBaseUrl,
 
   authProofOrigin,
+
+  authOrigin,
 
   offlineManifestKeyId,
 

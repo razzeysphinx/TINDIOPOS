@@ -7,6 +7,13 @@ import { getPublicEnvironment } from "@/lib/supabase/env";
 export function createClient() {
   resolveWebAuthProvider(
     process.env.NEXT_PUBLIC_TINDIO_AUTH_PROVIDER,
+    {
+      mode: undefined,
+      cutoverMode: process.env.NEXT_PUBLIC_TINDIO_AUTH_CUTOVER_MODE,
+      nodeEnvironment: undefined,
+      deploymentEnvironment: undefined,
+      neonAuthBaseUrl: process.env.NEXT_PUBLIC_NEON_AUTH_BASE_URL,
+    },
   );
 
   const environment = getPublicEnvironment();

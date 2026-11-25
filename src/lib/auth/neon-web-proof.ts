@@ -33,6 +33,7 @@ export function getNeonWebProofConfiguration(
       environment.TINDIO_AUTH_PROVIDER,
       {
         mode: environment.TINDIO_AUTH_PROOF_MODE,
+        cutoverMode: environment.TINDIO_AUTH_CUTOVER_MODE,
         nodeEnvironment: environment.NODE_ENV,
         deploymentEnvironment:
           environment.VERCEL_ENV

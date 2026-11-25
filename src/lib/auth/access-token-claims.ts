@@ -98,6 +98,7 @@ export async function getAccessTokenClaims(
       process.env.TINDIO_AUTH_PROVIDER,
       {
         mode: process.env.TINDIO_AUTH_PROOF_MODE,
+        cutoverMode: process.env.TINDIO_AUTH_CUTOVER_MODE,
         nodeEnvironment: process.env.NODE_ENV,
         deploymentEnvironment:
           process.env.VERCEL_ENV

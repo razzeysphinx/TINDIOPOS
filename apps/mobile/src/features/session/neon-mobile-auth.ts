@@ -90,6 +90,20 @@ function localProofOrigin(value: string) {
   }
 }
 
+function productionAuthOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && url.pathname === "/"
+      && !url.username
+      && !url.password
+      && !url.search
+      && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
 export function neonMobileProofEnabled(configuration: {
   provider: string | null | undefined;
   proofMode: string | null | undefined;
@@ -107,6 +121,29 @@ export function neonMobileProofEnabled(configuration: {
     && Boolean(configuration.origin && localProofOrigin(configuration.origin));
 }
 
+export function neonMobileAuthEnabled(configuration: {
+  provider: string | null | undefined;
+  proofMode: string | null | undefined;
+  cutoverMode: string | null | undefined;
+  baseUrl: string | null | undefined;
+  origin: string | null | undefined;
+  productionBuild: boolean;
+}) {
+  if (configuration.provider !== "neon") return false;
+  if (!configuration.baseUrl || !managedNeonAuthUrl(configuration.baseUrl)) {
+    return false;
+  }
+
+  if (configuration.cutoverMode === "enabled") {
+    return Boolean(
+      configuration.origin
+      && productionAuthOrigin(configuration.origin),
+    );
+  }
+
+  return neonMobileProofEnabled(configuration);
+}
+
 export function createNeonMobileAuth(options: {
   baseUrl: string;
   origin: string;
@@ -117,8 +154,11 @@ export function createNeonMobileAuth(options: {
   if (!managedNeonAuthUrl(options.baseUrl)) {
     throw new Error("The isolated Neon Mobile Auth proof is not enabled.");
   }
-  if (!localProofOrigin(options.origin)) {
-    throw new Error("The Neon Mobile Auth proof origin must be localhost.");
+  if (
+    !localProofOrigin(options.origin)
+    && !productionAuthOrigin(options.origin)
+  ) {
+    throw new Error("The Neon Mobile Auth origin is not allowed.");
   }
 
   const baseUrl = options.baseUrl.replace(/\/$/, "");

@@ -11,6 +11,7 @@ import {
   getDatabaseEnvironment,
 } from "@/lib/database/env";
 import { resolveWebAuthProvider } from "@/lib/auth/provider";
+import { createNeonWebProofAuth } from "@/lib/auth/neon-web-proof";
 import {
   createNeonDataApiFetch,
 } from "@/lib/database/neon-data-api-fetch";
@@ -20,6 +21,7 @@ import type {
 import {
   getPublicEnvironment,
 } from "@/lib/supabase/env";
+import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
 
 export async function createClient(
   options: {
@@ -29,7 +31,7 @@ export async function createClient(
     >;
   } = {},
 ) {
-  resolveWebAuthProvider(
+  const authProvider = resolveWebAuthProvider(
     process.env.TINDIO_AUTH_PROVIDER,
     {
       mode: process.env.TINDIO_AUTH_PROOF_MODE,
@@ -48,6 +50,16 @@ export async function createClient(
 
   const databaseEnvironment =
     getDatabaseEnvironment();
+
+  if (authProvider === "neon") {
+    const auth = createNeonWebProofAuth();
+    const tokenResult = await auth.token();
+    const token = tokenResult?.data?.token;
+
+    if (typeof token === "string") {
+      return createPosV2DatabaseClient(token, options);
+    }
+  }
 
   const cookieStore =
     await cookies();

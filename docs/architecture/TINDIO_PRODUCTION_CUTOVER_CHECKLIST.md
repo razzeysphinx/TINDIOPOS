@@ -18,6 +18,8 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY —
       both Supabase provider links remain intact for rollback.
 - [x] Claim-only production recovery deployed without switching normal login;
       exactly two authorized claim emails and two live reset challenges verified.
+- [x] Both migrated accounts passed the owner-run Neon password/JWT/profile/
+      employee canary; canary sessions were immediately revoked.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and

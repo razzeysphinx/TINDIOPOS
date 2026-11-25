@@ -5,9 +5,12 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Neon account claim remains gated and non-enumerating", async () => {
-  const [actions, recovery, authConfiguration] = await Promise.all([
+  const [actions, recovery, tokenRoute, browserApi, serverClient, authConfiguration] = await Promise.all([
     read("src/features/auth/actions.ts"),
     read("src/features/auth/password-recovery-actions.ts"),
+    read("src/app/api/auth/token/route.ts"),
+    read("src/features/pos/pos-v2-browser-api.ts"),
+    read("src/lib/supabase/server.ts"),
     read("src/lib/auth/neon-web-proof.ts"),
   ]);
 
@@ -21,6 +24,10 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.match(authConfiguration, /TINDIO_AUTH_CUTOVER_MODE === "enabled"/);
   assert.match(authConfiguration, /TINDIO_AUTH_CLAIM_MODE === "enabled"/);
   assert.match(authConfiguration, /origin\.protocol === "https:"/);
+  assert.match(tokenRoute, /isNeonWebCutoverEnabled/);
+  assert.match(tokenRoute, /private, no-store/);
+  assert.match(browserApi, /fetch\("\/api\/auth\/token"/);
+  assert.match(serverClient, /createPosV2DatabaseClient\(token, options\)/);
 });
 
 test("Neon account claim surfaces and sanitized inventory exist", async () => {

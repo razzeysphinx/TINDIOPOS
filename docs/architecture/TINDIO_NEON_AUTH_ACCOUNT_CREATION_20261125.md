@@ -63,6 +63,26 @@ before writing and committed all link changes atomically.
   2026-11-25 in Asia/Shanghai.
 - Emails and reset tokens are absent from repository evidence and chat.
 
+## Owner-run two-account canary
+
+- Deployment `dpl_GpEiNgDGnEKa9Unm84ob7n4LustG` exposed the temporary
+  `/neon-account-check` certification surface while normal login remained on
+  Supabase.
+- The owner reported both migrated accounts passed the canary on 2026-11-25.
+- Each pass required Neon password acceptance, JWT issuance, Data API signature
+  validation, stable-profile resolution, and active employee membership.
+- Every canary session was revoked and signed out before the success result was
+  returned.
+- Database verification found the two claim challenges consumed and all four
+  Neon/Supabase identity links intact.
+
+## Remaining token-adapter preparation
+
+Commit following this evidence adds a same-origin, no-store Neon token bridge for
+browser POS API calls and injects the authenticated Neon token into server-side
+Data API clients. Supabase Realtime remains a separately tracked dependency and
+must not be mistaken for completed Supabase retirement.
+
 ## Remaining stop
 
 Do not switch production Auth traffic or delete Supabase. Both users must use

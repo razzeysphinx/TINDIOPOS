@@ -81,6 +81,26 @@ export class PosV2ApiError
 async function accessToken(
   refresh = false,
 ) {
+  const neonCutover =
+    process.env.NEXT_PUBLIC_TINDIO_AUTH_PROVIDER === "neon"
+    && process.env.NEXT_PUBLIC_TINDIO_AUTH_CUTOVER_MODE === "enabled";
+
+  if (neonCutover) {
+    const response = await fetch("/api/auth/token", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    const payload = await response.json().catch(() => null) as {
+      accessToken?: unknown;
+    } | null;
+
+    if (!response.ok || typeof payload?.accessToken !== "string") {
+      throw new PosV2ApiError("Sign in is required.", 401, "AUTH_REQUIRED", null);
+    }
+
+    return payload.accessToken;
+  }
+
   const client =
     getBrowserClient();
   const result =

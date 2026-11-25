@@ -11,6 +11,9 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY —
       one-to-one to canonical profile IDs; no business relations, Storage
       buckets, or Edge Functions require migration. See
       `TINDIO_SUPABASE_FINAL_INVENTORY_20261125.md`.
+- [x] Two exact canonical Neon Auth accounts created under explicit authorization;
+      public signup was restored to disabled and identity links remain unchanged.
+      See `TINDIO_NEON_AUTH_ACCOUNT_CREATION_20261125.md`.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and

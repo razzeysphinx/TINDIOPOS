@@ -5,7 +5,7 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Neon account claim remains gated and non-enumerating", async () => {
-  const [actions, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration] = await Promise.all([
+  const [actions, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration, readOnlyToken] = await Promise.all([
     read("src/features/auth/actions.ts"),
     read("src/features/auth/password-recovery-actions.ts"),
     read("src/app/auth/neon/complete/route.ts"),
@@ -13,6 +13,7 @@ test("Neon account claim remains gated and non-enumerating", async () => {
     read("src/features/pos/pos-v2-browser-api.ts"),
     read("src/lib/supabase/server.ts"),
     read("src/lib/auth/neon-web-proof.ts"),
+    read("src/lib/auth/neon-read-only-token.ts"),
   ]);
 
   assert.match(actions, /isNeonWebCutoverEnabled\(\)/);
@@ -20,7 +21,7 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.doesNotMatch(actions, /auth\.token\(\)/);
   assert.match(completion, /await auth\.token\(\)/);
   assert.match(completion, /export async function GET\(request: NextRequest\)/);
-  assert.match(completion, /resolveCurrentProfileId/);
+  assert.match(completion, /"current_profile_id"/);
   assert.match(completion, /revokeIncompleteSession/);
   assert.match(completion, /status", "active"/);
   assert.match(recovery, /If this email has a TINDIO account/);
@@ -34,6 +35,11 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.match(tokenRoute, /private, no-store/);
   assert.match(browserApi, /fetch\("\/api\/auth\/token"/);
   assert.match(serverClient, /createPosV2DatabaseClient\(token, options\)/);
+  assert.match(serverClient, /getNeonReadOnlyToken\(\)/);
+  assert.match(readOnlyToken, /cookieStore\.has\(NEON_AUTH_SESSION_COOKIE\)/);
+  assert.match(readOnlyToken, /cache: "no-store"/);
+  assert.doesNotMatch(readOnlyToken, /cookieStore\.(set|delete)\(/);
+  assert.match(completion, /stage: "employee" \| "profile" \| "token" \| "unexpected"/);
 });
 
 test("Neon account claim surfaces and sanitized inventory exist", async () => {

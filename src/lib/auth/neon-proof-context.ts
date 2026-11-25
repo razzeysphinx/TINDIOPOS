@@ -2,15 +2,14 @@ import "server-only";
 
 import { cache } from "react";
 
-import { createNeonWebProofAuth, getNeonWebProofConfiguration, isNeonWebCutoverEnabled, isSyntheticNeonProofEmail } from "@/lib/auth/neon-web-proof";
+import { getNeonReadOnlyToken } from "@/lib/auth/neon-read-only-token";
+import { getNeonWebProofConfiguration, isNeonWebCutoverEnabled, isSyntheticNeonProofEmail } from "@/lib/auth/neon-web-proof";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
 
 export const getNeonProofIdentity = cache(async () => {
   const configuration = getNeonWebProofConfiguration();
-  const auth = createNeonWebProofAuth();
-  const tokenResult = await auth.token();
-  const token = tokenResult?.data?.token;
+  const token = await getNeonReadOnlyToken();
   if (typeof token !== "string" || token.split(".").length !== 3) return null;
 
   let claims: Record<string, unknown>;

@@ -11,7 +11,7 @@ import {
   getDatabaseEnvironment,
 } from "@/lib/database/env";
 import { resolveWebAuthProvider } from "@/lib/auth/provider";
-import { createNeonWebProofAuth } from "@/lib/auth/neon-web-proof";
+import { getNeonReadOnlyToken } from "@/lib/auth/neon-read-only-token";
 import {
   createNeonDataApiFetch,
 } from "@/lib/database/neon-data-api-fetch";
@@ -52,9 +52,7 @@ export async function createClient(
     getDatabaseEnvironment();
 
   if (authProvider === "neon") {
-    const auth = createNeonWebProofAuth();
-    const tokenResult = await auth.token();
-    const token = tokenResult?.data?.token;
+    const token = await getNeonReadOnlyToken();
 
     if (typeof token === "string") {
       return createPosV2DatabaseClient(token, options);

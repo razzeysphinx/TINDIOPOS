@@ -6,8 +6,10 @@
     "projectId": "5aeaba14-efcb-4a48-a634-fef2e4432bcb"
   },
   "endpoints": {
-    "tindioApiOrigin": null,
-    "supabaseAuthOrigin": null
+    "tindioApiOrigin": "https://tindiopos.vercel.app",
+    "authProvider": "neon",
+    "neonAuthBaseUrl": "https://ep-wandering-voice-b5w9m9db.neonauth.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery/auth",
+    "authOrigin": "https://tindiopos.vercel.app"
   },
   "signing": {
     "credentialsSource": "remote",
@@ -31,5 +33,5 @@
     "supportEmail": null
   },
   "publicPolicyEvidencePath": "docs/mobile-program/evidence/PHASE_24_GOOGLE_PLAY_RELEASE_EVIDENCE.json",
-  "notes": "EAS project @razzeysphinx/tindio-pos is linked and EAS-managed Android production signing was configured on 2026-11-25. Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and public production origins and A47 public-policy evidence are complete."
+  "notes": "EAS project @razzeysphinx/tindio-pos is linked, EAS-managed Android production signing is configured, and the production build manifest targets canonical Neon Auth with station access disabled. Production remains blocked until canonical Neon Auth is hardened and approved for cutover, candidate branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and A47 public-policy evidence is complete."
 }

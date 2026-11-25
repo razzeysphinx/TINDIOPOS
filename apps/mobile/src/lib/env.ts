@@ -49,14 +49,21 @@ const offlineManifestKeyId =
 const offlineManifestPublicKeySpkiBase64 =
   process.env.EXPO_PUBLIC_TINDIO_OFFLINE_MANIFEST_PUBLIC_KEY_SPKI_BASE64?.trim();
 
-if (
-  !tindioApiUrl
-  || !supabaseUrl
-  || !supabasePublishableKey
-) {
+const usesNeonAuth = authProvider === "neon"
+  && (authCutoverMode === "enabled" || authProofMode === "local");
+
+if (!tindioApiUrl) {
   throw new Error(
     "TINDIO Mobile public environment is incomplete.",
   );
+}
+
+if (
+  usesNeonAuth
+    ? (!neonAuthBaseUrl || !(authOrigin ?? authProofOrigin))
+    : (!supabaseUrl || !supabasePublishableKey)
+) {
+  throw new Error("TINDIO Mobile Auth environment is incomplete.");
 }
 
 const isProductionBuild =
@@ -94,10 +101,12 @@ export const mobileEnvironment = {
     ),
 
   supabaseUrl:
-    normalizedUrl(
-      supabaseUrl,
-      "EXPO_PUBLIC_SUPABASE_URL",
-    ),
+    supabaseUrl
+      ? normalizedUrl(
+          supabaseUrl,
+          "EXPO_PUBLIC_SUPABASE_URL",
+        )
+      : null,
 
   supabasePublishableKey,
 

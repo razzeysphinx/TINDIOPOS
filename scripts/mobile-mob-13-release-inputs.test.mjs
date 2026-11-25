@@ -23,7 +23,9 @@ const readyManifest = {
   },
   endpoints: {
     tindioApiOrigin: "https://pos.tindio.com",
-    supabaseAuthOrigin: "https://auth.tindio.com",
+    authProvider: "neon",
+    neonAuthBaseUrl: "https://ep-release-proof.neonauth.c-7.us-east-2.aws.neon.tech/tindio/auth",
+    authOrigin: "https://pos.tindio.com",
   },
   signing: {
     credentialsSource: "remote",
@@ -50,8 +52,10 @@ const readyManifest = {
 
 const readyEnvironment = {
   EXPO_PUBLIC_TINDIO_API_URL: "https://pos.tindio.com",
-  EXPO_PUBLIC_SUPABASE_URL: "https://auth.tindio.com",
-  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_release_contract_value",
+  EXPO_PUBLIC_TINDIO_AUTH_PROVIDER: "neon",
+  EXPO_PUBLIC_TINDIO_AUTH_CUTOVER_MODE: "enabled",
+  EXPO_PUBLIC_NEON_AUTH_BASE_URL: "https://ep-release-proof.neonauth.c-7.us-east-2.aws.neon.tech/tindio/auth",
+  EXPO_PUBLIC_TINDIO_AUTH_ORIGIN: "https://pos.tindio.com",
 };
 
 test("MOB-13 blocks production while release inputs are unapproved", () => {
@@ -192,15 +196,16 @@ test("MOB-13 readiness audit reports every current blocker without secret values
   assert.deepEqual(report.blocked, [
     "manifest_status",
     "production_api_origin",
-    "supabase_auth_origin",
-    "supabase_publishable_key",
+    "neon_auth_provider",
+    "neon_auth_base_url",
+    "auth_origin",
     "branding_approval",
     "listing_approval",
     "support_email",
     "phone_screenshots",
   ]);
-  assert.equal(report.checks.length, 15);
-  assert.doesNotMatch(JSON.stringify(report), /sb_publishable/u);
+  assert.equal(report.checks.length, 16);
+  assert.doesNotMatch(JSON.stringify(report), /publishable|password|secret/iu);
 });
 
 test("MOB-13 readiness audit becomes ready only with complete approved inputs", () => {

@@ -99,9 +99,10 @@ const provider = resolveTindioAuthProvider(
 );
 
 const supabaseMobileAuth: MobileAuthSessionAdapter = {
-  provider,
+  provider: "supabase",
 
   async getSession() {
+    if (!supabase) return failure(new Error("Supabase Auth is not configured."), "PROVIDER_UNAVAILABLE");
     const result = await supabase.auth.getSession();
     if (result.error) return failure(result.error, "INVALID_SESSION");
     return {
@@ -113,6 +114,7 @@ const supabaseMobileAuth: MobileAuthSessionAdapter = {
   },
 
   async refreshSession() {
+    if (!supabase) return failure(new Error("Supabase Auth is not configured."), "PROVIDER_UNAVAILABLE");
     const result = await supabase.auth.refreshSession();
     if (result.error) return failure(result.error, "INVALID_SESSION");
     return {
@@ -124,6 +126,7 @@ const supabaseMobileAuth: MobileAuthSessionAdapter = {
   },
 
   async signInWithPassword(credentials) {
+    if (!supabase) return failure(new Error("Supabase Auth is not configured."), "PROVIDER_UNAVAILABLE");
     const result = await supabase.auth.signInWithPassword(credentials);
     if (result.error || !result.data.session) {
       return failure(
@@ -135,12 +138,17 @@ const supabaseMobileAuth: MobileAuthSessionAdapter = {
   },
 
   async signOut() {
+    if (!supabase) return failure(new Error("Supabase Auth is not configured."), "PROVIDER_UNAVAILABLE");
     const result = await supabase.auth.signOut();
     if (result.error) return failure(result.error, "PROVIDER_UNAVAILABLE");
     return { ok: true, value: null };
   },
 
   onAuthStateChange(listener) {
+    if (!supabase) {
+      listener("INITIAL_SESSION", null);
+      return () => {};
+    }
     const subscription = supabase.auth.onAuthStateChange(
       (nextEvent, session) => listener(
         event(nextEvent),
@@ -152,11 +160,11 @@ const supabaseMobileAuth: MobileAuthSessionAdapter = {
   },
 
   startAutoRefresh() {
-    supabase.auth.startAutoRefresh();
+    supabase?.auth.startAutoRefresh();
   },
 
   stopAutoRefresh() {
-    supabase.auth.stopAutoRefresh();
+    supabase?.auth.stopAutoRefresh();
   },
 };
 

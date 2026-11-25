@@ -5,14 +5,19 @@ import { mobileEnvironment } from "./env";
 import { secureStorage } from "./secure-storage";
 
 export const SUPABASE_MOBILE_AUTH_STORAGE_KEY =
-  supabaseMobileAuthStorageKey(mobileEnvironment.supabaseUrl);
+  mobileEnvironment.supabaseUrl
+    ? supabaseMobileAuthStorageKey(mobileEnvironment.supabaseUrl)
+    : "tindio.auth.supabase.legacy.v1";
 
-export const supabase = createClient(mobileEnvironment.supabaseUrl, mobileEnvironment.supabasePublishableKey, {
-  auth: {
-    storage: secureStorage,
-    storageKey: SUPABASE_MOBILE_AUTH_STORAGE_KEY,
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: false,
-  },
-});
+export const supabase = mobileEnvironment.supabaseUrl
+  && mobileEnvironment.supabasePublishableKey
+    ? createClient(mobileEnvironment.supabaseUrl, mobileEnvironment.supabasePublishableKey, {
+        auth: {
+          storage: secureStorage,
+          storageKey: SUPABASE_MOBILE_AUTH_STORAGE_KEY,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;

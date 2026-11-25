@@ -59,6 +59,23 @@ function productionOrigin(value, name) {
   return url.origin;
 }
 
+function neonAuthBaseUrl(value, name) {
+  const normalized = requiredString(value, name);
+  const url = new URL(normalized);
+  if (
+    url.protocol !== "https:"
+    || !/^[a-z0-9-]+\.neonauth(?:\.[a-z0-9-]+)*\.neon\.tech$/iu.test(url.hostname)
+    || !url.pathname.replace(/\/$/u, "").endsWith("/auth")
+    || url.username
+    || url.password
+    || url.search
+    || url.hash
+  ) {
+    throw new Error(`MOB-13 production release input ${name} must be a managed Neon Auth URL.`);
+  }
+  return normalized.replace(/\/$/u, "");
+}
+
 function auditProductionReleaseReadiness(manifest, environment) {
   const checks = [];
   const add = (id, ready, blockedReason) => {
@@ -116,29 +133,45 @@ function auditProductionReleaseReadiness(manifest, environment) {
     "Approved and embedded public HTTPS API origins are missing, invalid, or different.",
   );
 
-  const supabaseOriginReady = valid(() => {
-    const approved = productionOrigin(
-      manifest.endpoints?.supabaseAuthOrigin,
-      "endpoints.supabaseAuthOrigin",
+  const neonProviderReady = manifest.endpoints?.authProvider === "neon"
+    && environment.EXPO_PUBLIC_TINDIO_AUTH_PROVIDER === "neon"
+    && environment.EXPO_PUBLIC_TINDIO_AUTH_CUTOVER_MODE === "enabled";
+  add(
+    "neon_auth_provider",
+    neonProviderReady,
+    "The approved and embedded production Auth provider must be Neon with cutover enabled.",
+  );
+  const neonBaseUrlReady = valid(() => {
+    const approved = neonAuthBaseUrl(
+      manifest.endpoints?.neonAuthBaseUrl,
+      "endpoints.neonAuthBaseUrl",
     );
-    const embedded = productionOrigin(
-      environment.EXPO_PUBLIC_SUPABASE_URL,
-      "EXPO_PUBLIC_SUPABASE_URL",
+    const embedded = neonAuthBaseUrl(
+      environment.EXPO_PUBLIC_NEON_AUTH_BASE_URL,
+      "EXPO_PUBLIC_NEON_AUTH_BASE_URL",
     );
-    if (approved !== embedded) throw new Error("Supabase Auth origin mismatch.");
+    if (approved !== embedded) throw new Error("Neon Auth URL mismatch.");
   });
   add(
-    "supabase_auth_origin",
-    supabaseOriginReady,
-    "Approved and embedded public HTTPS Supabase Auth origins are missing, invalid, or different.",
+    "neon_auth_base_url",
+    neonBaseUrlReady,
+    "Approved and embedded managed Neon Auth URLs are missing, invalid, or different.",
   );
+  const authOriginReady = valid(() => {
+    const approved = productionOrigin(
+      manifest.endpoints?.authOrigin,
+      "endpoints.authOrigin",
+    );
+    const embedded = productionOrigin(
+      environment.EXPO_PUBLIC_TINDIO_AUTH_ORIGIN,
+      "EXPO_PUBLIC_TINDIO_AUTH_ORIGIN",
+    );
+    if (approved !== embedded) throw new Error("Auth origin mismatch.");
+  });
   add(
-    "supabase_publishable_key",
-    valid(() => requiredString(
-      environment.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-      "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-    )),
-    "The production Supabase publishable key is not available to the build environment.",
+    "auth_origin",
+    authOriginReady,
+    "Approved and embedded public HTTPS Auth origins are missing, invalid, or different.",
   );
   add(
     "remote_signing",
@@ -243,31 +276,44 @@ function assertProductionReleaseInputs(manifest, environment) {
     manifest.endpoints?.tindioApiOrigin,
     "endpoints.tindioApiOrigin",
   );
-  const approvedSupabaseOrigin = productionOrigin(
-    manifest.endpoints?.supabaseAuthOrigin,
-    "endpoints.supabaseAuthOrigin",
+  if (
+    manifest.endpoints?.authProvider !== "neon"
+    || environment.EXPO_PUBLIC_TINDIO_AUTH_PROVIDER !== "neon"
+    || environment.EXPO_PUBLIC_TINDIO_AUTH_CUTOVER_MODE !== "enabled"
+  ) {
+    throw new Error("MOB-13 production Auth provider must be Neon with cutover enabled.");
+  }
+  const approvedNeonAuthBaseUrl = neonAuthBaseUrl(
+    manifest.endpoints?.neonAuthBaseUrl,
+    "endpoints.neonAuthBaseUrl",
+  );
+  const approvedAuthOrigin = productionOrigin(
+    manifest.endpoints?.authOrigin,
+    "endpoints.authOrigin",
   );
   const embeddedApiOrigin = productionOrigin(
     environment.EXPO_PUBLIC_TINDIO_API_URL,
     "EXPO_PUBLIC_TINDIO_API_URL",
   );
-  const embeddedSupabaseOrigin = productionOrigin(
-    environment.EXPO_PUBLIC_SUPABASE_URL,
-    "EXPO_PUBLIC_SUPABASE_URL",
+  const embeddedNeonAuthBaseUrl = neonAuthBaseUrl(
+    environment.EXPO_PUBLIC_NEON_AUTH_BASE_URL,
+    "EXPO_PUBLIC_NEON_AUTH_BASE_URL",
+  );
+  const embeddedAuthOrigin = productionOrigin(
+    environment.EXPO_PUBLIC_TINDIO_AUTH_ORIGIN,
+    "EXPO_PUBLIC_TINDIO_AUTH_ORIGIN",
   );
 
   if (embeddedApiOrigin !== approvedApiOrigin) {
     throw new Error("MOB-13 production API origin does not match the approved release manifest.");
   }
 
-  if (embeddedSupabaseOrigin !== approvedSupabaseOrigin) {
-    throw new Error("MOB-13 Supabase Auth origin does not match the approved release manifest.");
+  if (embeddedNeonAuthBaseUrl !== approvedNeonAuthBaseUrl) {
+    throw new Error("MOB-13 Neon Auth URL does not match the approved release manifest.");
   }
-
-  requiredString(
-    environment.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  );
+  if (embeddedAuthOrigin !== approvedAuthOrigin) {
+    throw new Error("MOB-13 Auth origin does not match the approved release manifest.");
+  }
 
   if (
     manifest.signing?.credentialsSource !== "remote"
@@ -334,5 +380,6 @@ function assertProductionReleaseInputs(manifest, environment) {
 module.exports = {
   auditProductionReleaseReadiness,
   assertProductionReleaseInputs,
+  neonAuthBaseUrl,
   productionOrigin,
 };

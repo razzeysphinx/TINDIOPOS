@@ -1,5 +1,4 @@
-import { connection } from "next/server";
-import { redirect } from "next/navigation";
+import { NextResponse, type NextRequest } from "next/server";
 
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import {
@@ -18,31 +17,26 @@ async function revokeIncompleteSession() {
   await auth.signOut();
 }
 
-function failedLoginRedirect(): never {
-  redirect("/login?session=failed");
+function failedLoginResponse(request: NextRequest) {
+  return NextResponse.redirect(new URL("/login?session=failed", request.url));
 }
 
-export default async function CompleteNeonLoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
-  await connection();
-  if (!isNeonWebCutoverEnabled()) failedLoginRedirect();
+export async function GET(request: NextRequest) {
+  if (!isNeonWebCutoverEnabled()) return failedLoginResponse(request);
 
   const auth = createNeonWebProofAuth();
   const tokenResult = await auth.token();
   const token = tokenResult?.data?.token;
   if (typeof token !== "string" || token.split(".").length !== 3) {
     await revokeIncompleteSession();
-    failedLoginRedirect();
+    return failedLoginResponse(request);
   }
 
   const database = createPosV2DatabaseClient(token);
   const profileId = await resolveCurrentProfileId(database);
   if (!profileId) {
     await revokeIncompleteSession();
-    failedLoginRedirect();
+    return failedLoginResponse(request);
   }
 
   const { data: employee, error } = await database
@@ -54,9 +48,12 @@ export default async function CompleteNeonLoginPage({
     .maybeSingle();
   if (error || !employee) {
     await revokeIncompleteSession();
-    failedLoginRedirect();
+    return failedLoginResponse(request);
   }
 
-  const { next } = await searchParams;
-  redirect(getSafeRedirectPath(next, "/workspace"));
+  const next = getSafeRedirectPath(
+    request.nextUrl.searchParams.get("next"),
+    "/workspace",
+  );
+  return NextResponse.redirect(new URL(next, request.url));
 }

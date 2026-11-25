@@ -8,7 +8,7 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   const [actions, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration] = await Promise.all([
     read("src/features/auth/actions.ts"),
     read("src/features/auth/password-recovery-actions.ts"),
-    read("src/app/auth/neon/complete/page.tsx"),
+    read("src/app/auth/neon/complete/route.ts"),
     read("src/app/api/auth/token/route.ts"),
     read("src/features/pos/pos-v2-browser-api.ts"),
     read("src/lib/supabase/server.ts"),
@@ -19,6 +19,7 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.match(actions, /\/auth\/neon\/complete\?next=/);
   assert.doesNotMatch(actions, /auth\.token\(\)/);
   assert.match(completion, /await auth\.token\(\)/);
+  assert.match(completion, /export async function GET\(request: NextRequest\)/);
   assert.match(completion, /resolveCurrentProfileId/);
   assert.match(completion, /revokeIncompleteSession/);
   assert.match(completion, /status", "active"/);

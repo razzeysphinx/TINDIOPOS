@@ -24,14 +24,20 @@ test("Neon account claim remains gated and non-enumerating", async () => {
 });
 
 test("Neon account claim surfaces and sanitized inventory exist", async () => {
-  const [forgotPage, resetPage, inventory] = await Promise.all([
+  const [forgotPage, resetPage, canaryAction, canaryPage, inventory] = await Promise.all([
     read("src/app/(auth)/forgot-password/page.tsx"),
     read("src/app/(auth)/reset-password/page.tsx"),
+    read("src/features/auth/neon-account-check-actions.ts"),
+    read("src/app/(auth)/neon-account-check/page.tsx"),
     read("docs/architecture/TINDIO_SUPABASE_FINAL_INVENTORY_20261125.md"),
   ]);
 
   assert.match(forgotPage, /PasswordRecoveryForm/);
   assert.match(resetPage, /token/);
+  assert.match(canaryAction, /resolveCurrentProfileId/);
+  assert.match(canaryAction, /status", "active"/);
+  assert.match(canaryAction, /revokeSession/);
+  assert.match(canaryPage, /NeonAccountCheckForm/);
   assert.match(inventory, /exactly two email\/password users/);
   assert.match(inventory, /zero buckets/);
   assert.match(inventory, /zero functions/);

@@ -6,6 +6,7 @@ import { TindioMark } from "@/components/brand/tindio-mark";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getVerifiedUser } from "@/lib/auth/dal";
+import { isNeonWebCutoverEnabled } from "@/lib/auth/neon-web-proof";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export const metadata = { title: "Sign in" };
@@ -13,10 +14,10 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ confirmed?: string; email?: string; next?: string }>;
+  searchParams: Promise<{ confirmed?: string; email?: string; next?: string; reset?: string }>;
 }) {
   await connection();
-  const { confirmed, email, next } = await searchParams;
+  const { confirmed, email, next, reset } = await searchParams;
   const nextPath = getSafeRedirectPath(next, "/workspace");
   const user = await getVerifiedUser();
 
@@ -26,6 +27,7 @@ export default async function LoginPage({
 
   const isInvitationFlow = nextPath.startsWith("/join?");
   const defaultEmail = typeof email === "string" && email.length <= 254 ? email : "";
+  const neonCutoverEnabled = isNeonWebCutoverEnabled();
 
   return (
     <>
@@ -51,6 +53,16 @@ export default async function LoginPage({
             mode="login"
             nextPath={nextPath}
           />
+          <p className="mt-4 text-center text-sm">
+            <Link className="font-semibold text-primary hover:underline" href="/forgot-password">
+              Forgot your password?
+            </Link>
+          </p>
+          {reset === "complete" ? (
+            <p className="mt-5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-950" role="status">
+              Password updated. You can now sign in.
+            </p>
+          ) : null}
           {confirmed === "pending" ? (
             <p
               aria-live="polite"
@@ -63,15 +75,17 @@ export default async function LoginPage({
               Check your email for the confirmation link, then return here to sign in.
             </p>
           ) : null}
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            New to TINDIO?{" "}
-            <Link
-              className="font-semibold text-primary hover:underline"
-              href={`/signup?next=${encodeURIComponent(nextPath)}`}
-            >
-              Create an account
-            </Link>
-          </p>
+          {!neonCutoverEnabled ? (
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              New to TINDIO?{" "}
+              <Link
+                className="font-semibold text-primary hover:underline"
+                href={`/signup?next=${encodeURIComponent(nextPath)}`}
+              >
+                Create an account
+              </Link>
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </>

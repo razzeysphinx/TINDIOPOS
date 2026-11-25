@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { createNeonWebProofAuth, getNeonWebProofConfiguration, isSyntheticNeonProofEmail } from "@/lib/auth/neon-web-proof";
+import { createNeonWebProofAuth, getNeonWebProofConfiguration, isNeonWebCutoverEnabled, isSyntheticNeonProofEmail } from "@/lib/auth/neon-web-proof";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
 
@@ -21,7 +21,7 @@ export const getNeonProofIdentity = cache(async () => {
   const subject = typeof claims.sub === "string" ? claims.sub : null;
   const email = typeof claims.email === "string" ? claims.email : null;
   if (claims.iss !== expectedIssuer || !subject || !email
-    || !isSyntheticNeonProofEmail(email)
+    || (!isNeonWebCutoverEnabled() && !isSyntheticNeonProofEmail(email))
     || claims.role !== "authenticated") return null;
 
   const database = createPosV2DatabaseClient(token);

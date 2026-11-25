@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("Neon account claim remains gated and non-enumerating", async () => {
+  const [actions, recovery, authConfiguration] = await Promise.all([
+    read("src/features/auth/actions.ts"),
+    read("src/features/auth/password-recovery-actions.ts"),
+    read("src/lib/auth/neon-web-proof.ts"),
+  ]);
+
+  assert.match(actions, /isNeonWebCutoverEnabled\(\)/);
+  assert.match(actions, /resolveCurrentProfileId/);
+  assert.match(actions, /active TINDIO profile/);
+  assert.match(recovery, /If this email has a TINDIO account/);
+  assert.doesNotMatch(recovery, /user not found|email does not exist/i);
+  assert.match(recovery, /getNeonWebProofOrigin\(\)/);
+  assert.match(authConfiguration, /TINDIO_AUTH_CUTOVER_MODE === "enabled"/);
+  assert.match(authConfiguration, /origin\.protocol === "https:"/);
+});
+
+test("Neon account claim surfaces and sanitized inventory exist", async () => {
+  const [forgotPage, resetPage, inventory] = await Promise.all([
+    read("src/app/(auth)/forgot-password/page.tsx"),
+    read("src/app/(auth)/reset-password/page.tsx"),
+    read("docs/architecture/TINDIO_SUPABASE_FINAL_INVENTORY_20261125.md"),
+  ]);
+
+  assert.match(forgotPage, /PasswordRecoveryForm/);
+  assert.match(resetPage, /token/);
+  assert.match(inventory, /exactly two email\/password users/);
+  assert.match(inventory, /zero buckets/);
+  assert.match(inventory, /zero functions/);
+  assert.doesNotMatch(inventory, /service_role|password\s*[:=]|@[^\s]+\.[a-z]{2,}/i);
+});

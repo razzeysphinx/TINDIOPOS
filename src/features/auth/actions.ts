@@ -6,7 +6,13 @@ import { signInSchema, signUpSchema } from "@/features/auth/auth-schema";
 import {
   ensureCurrentIdentityProfile,
 } from "@/lib/auth/identity-provisioning";
+import { resolveCurrentProfileId } from "@/lib/auth/identity";
+import {
+  createNeonWebProofAuth,
+  isNeonWebCutoverEnabled,
+} from "@/lib/auth/neon-web-proof";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
+import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
 import { getPublicEnvironment } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,6 +36,53 @@ export async function signInAction(
       ok: false,
       message: "Check the highlighted details and try again.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  if (isNeonWebCutoverEnabled()) {
+    const auth = createNeonWebProofAuth();
+    const { error } = await auth.signIn.email(parsed.data);
+
+    if (error) {
+      return { ok: false, message: "Email or password is incorrect." };
+    }
+
+    const tokenResult = await auth.token();
+    const token = tokenResult?.data?.token;
+    if (typeof token !== "string") {
+      await auth.signOut();
+      return { ok: false, message: "TINDIO could not establish a secure session." };
+    }
+
+    const database = createPosV2DatabaseClient(token);
+    const profileId = await resolveCurrentProfileId(database);
+    if (!profileId) {
+      await auth.signOut();
+      return {
+        ok: false,
+        message: "This Neon account is not linked to an active TINDIO profile.",
+      };
+    }
+
+    const { data: membership, error: membershipError } = await database
+      .from("employees")
+      .select("id")
+      .eq("profile_id", profileId)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+
+    if (membershipError || !membership) {
+      await auth.signOut();
+      return {
+        ok: false,
+        message: "TINDIO could not verify active employee access for this account.",
+      };
+    }
+
+    return {
+      ok: true,
+      redirectTo: getSafeRedirectPath(requestedNext, "/workspace"),
     };
   }
 
@@ -178,6 +231,13 @@ export async function signUpAction(
     };
   }
 
+  if (isNeonWebCutoverEnabled()) {
+    return {
+      ok: false,
+      message: "New account creation is temporarily disabled during the Neon account migration.",
+    };
+  }
+
   const { NEXT_PUBLIC_APP_URL } = getPublicEnvironment();
   const next = getSafeRedirectPath(requestedNext, "/onboarding");
   const supabase = await createClient();
@@ -271,6 +331,16 @@ export async function signUpFormAction(
 }
 
 export async function signOutAction(formData?: FormData) {
+  if (isNeonWebCutoverEnabled()) {
+    const auth = createNeonWebProofAuth();
+    const { data: current } = await auth.getSession();
+    if (current?.session?.token) {
+      await auth.revokeSession({ token: current.session.token });
+    }
+    await auth.signOut();
+    redirect(getSafeRedirectPath(formData?.get("next"), "/login"));
+  }
+
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect(getSafeRedirectPath(formData?.get("next"), "/login"));

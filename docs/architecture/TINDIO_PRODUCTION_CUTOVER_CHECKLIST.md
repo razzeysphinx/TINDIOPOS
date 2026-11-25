@@ -1,12 +1,16 @@
 # TINDIO production cutover checklist
 
-Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY**
+Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY — OWNER APPROVAL REQUIRED**
 
 ## Before any production Auth change
 
 - [x] Canonical repository/branch/HEAD verified.
 - [x] Canonical Neon project and branch verified read-only.
 - [x] Current Supabase Auth/Web/Mobile dependency inventory recorded.
+- [x] Restored Supabase project inspected: exactly two confirmed Auth users map
+      one-to-one to canonical profile IDs; no business relations, Storage
+      buckets, or Edge Functions require migration. See
+      `TINDIO_SUPABASE_FINAL_INVENTORY_20261125.md`.
 - [x] Phase E provider capability, account/region access, linked-branch status,
       and 13-flow synthetic proof requirements assessed read-only.
 - [x] Disposable Neon branch and synthetic Auth environment approved and
@@ -61,9 +65,12 @@ Status: **CONTROLLED PREPARATION AUTHORIZED — PRODUCTION TRAFFIC NOT READY**
 
 ## Cutover and retirement
 
+- [ ] Explicit owner approval recorded for production provisioning/import after
+      both exact account targets and the reversible claim sequence are reviewed.
 - [x] Owner authorization to begin controlled preparation is recorded in
-      `TINDIO_AUTH_CUTOVER_AUTHORIZATION_20261125.md`; real provisioning/import
-      remains blocked by the identity export and claim-policy gates.
+      `TINDIO_AUTH_CUTOVER_AUTHORIZATION_20261125.md`; canonical account creation
+      and identity-link mutation remain blocked by exact-target approval and the
+      account-claim verification gate.
 - [ ] Cutover maintenance/freeze procedure rehearsed. H2-H4 define the staged
       procedure and isolated evaluator; production-like rehearsal is not run.
 - [ ] Account import or claim process produces a complete auditable mapping.

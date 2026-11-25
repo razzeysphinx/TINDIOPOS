@@ -15,7 +15,10 @@ import type { TableRow } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import { getNeonProofIdentity } from "@/lib/auth/neon-proof-context";
-import { getNeonWebProofConfiguration } from "@/lib/auth/neon-web-proof";
+import {
+  getNeonWebProofConfiguration,
+  isNeonWebCutoverEnabled,
+} from "@/lib/auth/neon-web-proof";
 import {
   hasInventoryBackOfficeResponsibility,
   hasInventoryControlResponsibility,
@@ -592,7 +595,12 @@ export async function requireUser() {
   const user = await getVerifiedUser();
 
   if (!user) {
-    redirect(process.env.TINDIO_AUTH_PROVIDER === "neon" ? "/auth-proof" : "/login");
+    redirect(
+      process.env.TINDIO_AUTH_PROVIDER === "neon"
+        && !isNeonWebCutoverEnabled()
+        ? "/auth-proof"
+        : "/login",
+    );
   }
 
   return user;

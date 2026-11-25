@@ -191,11 +191,9 @@ test("MOB-13 readiness audit reports every current blocker without secret values
   assert.equal(report.status, "BLOCKED");
   assert.deepEqual(report.blocked, [
     "manifest_status",
-    "eas_identity",
     "production_api_origin",
     "supabase_auth_origin",
     "supabase_publishable_key",
-    "remote_signing",
     "branding_approval",
     "listing_approval",
     "support_email",

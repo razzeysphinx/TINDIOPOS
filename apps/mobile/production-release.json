@@ -11,8 +11,8 @@
   },
   "signing": {
     "credentialsSource": "remote",
-    "status": "NOT_VERIFIED",
-    "verifiedAt": null
+    "status": "VERIFIED",
+    "verifiedAt": "2026-11-25T08:06:45.703Z"
   },
   "branding": {
     "status": "CANDIDATE_REVIEW_REQUIRED",
@@ -31,5 +31,5 @@
     "supportEmail": null
   },
   "publicPolicyEvidencePath": "docs/mobile-program/evidence/PHASE_24_GOOGLE_PLAY_RELEASE_EVIDENCE.json",
-  "notes": "EAS project @razzeysphinx/tindio-pos is linked. Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and public production origins, remote signing verification, and A47 public-policy evidence are complete."
+  "notes": "EAS project @razzeysphinx/tindio-pos is linked and EAS-managed Android production signing was configured on 2026-11-25. Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and public production origins and A47 public-policy evidence are complete."
 }

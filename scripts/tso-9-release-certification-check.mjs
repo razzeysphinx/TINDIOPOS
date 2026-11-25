@@ -25,7 +25,7 @@ test("TSO release decision fails closed while exact-artifact gates remain open",
   assert.match(report, /No production-signed Android release artifact/);
   assert.match(report, /dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk/);
   assert.match(report, /TSO-7 trusted-time hardware gate blocked/);
-  assert.match(report, /Canonical database intentionally unchanged/);
+  assert.match(report, /Canonical Neon promotion is complete/);
   assert.match(report, /TSO-10 controlled rollout must not begin/);
   assert.match(progress, /IN PROGRESS \/ NO-GO FOR ROLLOUT/);
 });

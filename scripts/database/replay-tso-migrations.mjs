@@ -7,11 +7,18 @@ const backendRequire = createRequire(new URL("../../apps/backend/package.json", 
 const { Client } = backendRequire("pg");
 const migrationPattern = /^(?<number>\d{4})_.+\.sql$/u;
 
-assert.equal(
-  process.env.TINDIO_TSO_MIGRATION_REPLAY,
-  "YES",
-  "Set TINDIO_TSO_MIGRATION_REPLAY=YES for an explicitly approved isolated-branch rehearsal.",
+const mode = process.env.TINDIO_TSO_MIGRATION_MODE;
+assert.ok(
+  ["ISOLATED_REPLAY", "CANONICAL_PROMOTION"].includes(mode),
+  "Set TINDIO_TSO_MIGRATION_MODE to an explicitly approved migration mode.",
 );
+if (mode === "CANONICAL_PROMOTION") {
+  assert.equal(
+    process.env.TINDIO_TSO_CANONICAL_BRANCH_ID,
+    "br-snowy-heart-b5nf6q3n",
+    "Canonical promotion requires the explicitly approved branch ID.",
+  );
+}
 assert.ok(process.env.DATABASE_URL_UNPOOLED, "DATABASE_URL_UNPOOLED is required.");
 
 const target = new URL(process.env.DATABASE_URL_UNPOOLED);
@@ -55,4 +62,4 @@ try {
   await client.end();
 }
 
-console.log(`TSO MIGRATION REPLAY: PASS (${migrations.length}/${migrations.length})`);
+console.log(`TSO MIGRATION ${mode}: PASS (${migrations.length}/${migrations.length})`);

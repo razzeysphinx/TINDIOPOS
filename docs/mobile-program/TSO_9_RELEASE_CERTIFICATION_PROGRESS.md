@@ -77,6 +77,14 @@ Offline impact: none.
 
 TSO-9 is **IN PROGRESS / NO-GO FOR ROLLOUT**.
 
+Requirements rebaseline, 2026-11-28: final Android artifact work is paused by
+the approved Unified POS Experience direction. The new additive plan is
+`TINDIO_UNIFIED_POS_ACCESS_AND_UI_PHASE_PLAN.md`. It introduces registered-email
+passwordless onboarding, adaptive owner/team/shared protection, and a 100%
+covered Web/mobile POS parity manifest. Existing TSO security, custody,
+attribution, offline, and migration evidence remains valid for what it tested,
+but a final release artifact must use the amended access and UI contract.
+
 Remaining required work:
 
 1. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.

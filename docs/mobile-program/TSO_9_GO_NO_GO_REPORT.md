@@ -29,7 +29,8 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 - The mobile production gate and EAS environment now target canonical Neon Auth without requiring Supabase configuration; station access remains disabled. Canonical Neon Auth now trusts the production origin, rejects localhost, disables public signup, and revokes sessions after password reset. Email verification remains temporarily disabled, and only 1 of 2 Auth users has a Neon identity link. Production Web/API Auth cutover remains off.
 - The TSO support runbook is available at `docs/mobile-program/TSO_STATION_SUPPORT_RUNBOOK.md`.
 - Production Web now authenticates with canonical Neon Auth. Secure-session completion passes on deployment `dpl_3FMAXFsQh73yk9wXjmLVe8shU8E7`; the linked Owner then reaches `/workspace/no-access` because the Web DAL treats an RLS-filtered intermediate role query as an empty permission set.
-- The authorization repair passes on isolated canonical child `br-dawn-scene-b5itgcde`: migration `0059` exposes a self-scoped, authenticated-only workspace authorization RPC, and the matching DAL, architecture, workspace-access, Phase-E4, TypeScript, and production-build gates pass. This proof does not authorize or claim canonical promotion.
+- The authorization repair passes on isolated canonical child `br-dawn-scene-b5itgcde`: migration `0059` exposes a self-scoped, authenticated-only workspace authorization RPC, and the matching DAL, architecture, workspace-access, Phase-E4, TypeScript, and production-build gates pass.
+- Migration `0059` is promoted to canonical Neon after exact authorization, with authenticated-only execution and fail-closed no-identity behavior verified. Matching commit `6dd9da4f147c95e293e48bdcfdb34feb3a70b7e0` is deployed as `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826` and is `READY` at the production alias. Public login and unauthenticated redirect checks pass; authenticated Owner workspace verification is still required.
 
 ## Release blockers
 
@@ -38,7 +39,7 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 3. **TSO-7 trusted-time hardware gate blocked.** The connected device used earlier did not provide certified `OFFLINE_POST_REBOOT_TRUSTED_TIME_V1`; production offline operator UI remains disconnected.
 4. **Performance baseline requires recertification.** Current counts are 735 runtime sources, 430 database callsites, and 179 runtime client factories. The repeat launch timings are acceptable supporting data, but the small initial-frame sample reported 61.54% jank and is not sustained low-end operational evidence.
 5. **Deployed Web station evidence is still closed by release controls.** Deployment `dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk` is healthy, but `/pos/station` is 404 while `TINDIO_TSO_5_WEB_ENABLED` is off and Vercel Authentication is enabled. Turning the production feature on before the remaining gates pass would contradict this report.
-6. **Canonical workspace authorization repair is not promoted.** Migration `0059` and the matching DAL pass on isolated branch `br-dawn-scene-b5itgcde`, but canonical branch `br-snowy-heart-b5nf6q3n` is unchanged. Until the migration and matching Web build are promoted and the linked Owner workspace is verified, normal Back Office access is not release-ready.
+6. **Authenticated Owner workspace verification remains open.** Migration `0059` and matching deployment `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826` are promoted and their unauthenticated route checks pass, but the linked Owner must still prove the deployed authorization path no longer reaches `/workspace/no-access`. The proof branch remains retained until this succeeds.
 
 ## Conditions to change the decision to GO
 
@@ -47,7 +48,7 @@ Decision: **NO-GO FOR TSO ROLLOUT**
 - Complete fresh-install, in-place-upgrade, offline/online/restart, theft/revocation, session replay, and rollback campaigns without custody or reconciliation failure.
 - Resolve the trusted-time hardware gate or keep offline operator unlock disabled in the certified release scope with an explicit approved limitation.
 - Re-run static, database, live Neon isolation, and financial reconciliation gates from the frozen commit.
-- Promote migration `0059` with the matching Web build, verify the linked Owner's effective roles and permissions through the deployed origin, and confirm `/workspace/no-access` is no longer reached for that authorized account.
+- Verify the linked Owner's effective roles and permissions through deployment `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826`, confirm `/workspace/no-access` is no longer reached for that authorized account, and then delete proof branch `br-dawn-scene-b5itgcde`.
 - Retain recovery branch `br-soft-pine-b5ut598c` through the controlled rollout and use it only under an explicitly approved rollback decision.
 
 Until every condition is met, TSO feature flags must remain disabled in production and TSO-10 controlled rollout must not begin.

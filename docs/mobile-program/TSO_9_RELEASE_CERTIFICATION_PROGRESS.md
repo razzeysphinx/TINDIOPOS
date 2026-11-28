@@ -71,7 +71,7 @@ Offline impact: none.
 - Deployed Web Auth cutover, 2026-11-28: **ACTIVE on canonical Neon Auth**. Production login and secure-session completion now pass after the cookie-round-trip and full-navigation fixes in commits `fefb819` and `82774d3`, deployed as `dpl_3FMAXFsQh73yk9wXjmLVe8shU8E7` at `https://tindiopos.vercel.app`.
 - Workspace authorization defect, 2026-11-28: the linked Owner reaches `/workspace/no-access` because the Web DAL resolves roles and permissions through separate JWT-scoped table reads and treats an RLS-filtered empty intermediate result as a valid empty permission set. The canonical employee, Owner role, and 65 permissions are present; no account or role mutation is required.
 - Isolated authorization repair, 2026-11-28: **PASS on branch `br-dawn-scene-b5itgcde`**. Migration `0059_tso_neon_workspace_authorization_context.sql` adds a self-scoped `SECURITY DEFINER` RPC executable only by `tindio_authenticated`; the no-identity path fails closed with `IDENTITY_UNMAPPED`. The DAL now consumes this single provider-neutral authorization boundary and rejects malformed or employee-mismatched results. Architecture, workspace-access, Phase-E4, TypeScript, and optimized production-build gates pass.
-- Canonical authorization promotion, 2026-11-28: **PASS for migration and deployment**. After exact authorization, migration `0059` was applied transactionally to project `divine-sound-41148108`, branch `br-snowy-heart-b5nf6q3n`, database `tindio_r6_recovery`. Post-promotion checks confirm `SECURITY DEFINER`, execution granted to `tindio_authenticated`, execution denied to public/anonymous roles, and fail-closed `IDENTITY_UNMAPPED` behavior without a JWT. Commit `6dd9da4f147c95e293e48bdcfdb34feb3a70b7e0` is deployed as `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826`, `READY`, at `https://tindiopos.vercel.app`; `/login` returns 200 and unauthenticated workspace routes redirect to `/login`. Authenticated Owner workspace verification remains open, so proof branch `br-dawn-scene-b5itgcde` is retained until that check passes.
+- Canonical authorization promotion, 2026-11-28: **PASS / CLOSED**. After exact authorization, migration `0059` was applied transactionally to project `divine-sound-41148108`, branch `br-snowy-heart-b5nf6q3n`, database `tindio_r6_recovery`. Post-promotion checks confirm `SECURITY DEFINER`, execution granted to `tindio_authenticated`, execution denied to public/anonymous roles, and fail-closed `IDENTITY_UNMAPPED` behavior without a JWT. Commit `6dd9da4f147c95e293e48bdcfdb34feb3a70b7e0` is deployed as `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826`, `READY`, at `https://tindiopos.vercel.app`; `/login` returns 200 and unauthenticated workspace routes redirect to `/login`. The authenticated Owner session redirected `/workspace` to `/back-office`; Back Office and POS returned 200 with no warning/error logs in the final session window. Authorized proof branch `br-dawn-scene-b5itgcde` was deleted after verification.
 
 ## Current gate status
 
@@ -79,13 +79,12 @@ TSO-9 is **IN PROGRESS / NO-GO FOR ROLLOUT**.
 
 Remaining required work:
 
-1. Prove the linked Owner receives the expected workspace rather than `/workspace/no-access` on deployment `dpl_GHFxtj1xnqBhkJxX78m6cWEbg826`, then remove retained proof branch `br-dawn-scene-b5itgcde`.
-2. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.
-3. Repeat the passing web compact/desktop capture against the current deployed release after the station route is deliberately enabled in a protected certification scope.
-4. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
-5. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
-6. Close or formally retain the TSO-7 trusted-time hardware blocker.
-7. Produce and record a production-signed Android artifact. The deployed web identity and canonical database migration identity are now recorded and certified; the local debug-signed Android candidate is not deployable release proof.
-8. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
+1. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.
+2. Repeat the passing web compact/desktop capture against the current deployed release after the station route is deliberately enabled in a protected certification scope.
+3. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
+4. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
+5. Close or formally retain the TSO-7 trusted-time hardware blocker.
+6. Produce and record a production-signed Android artifact. The deployed web identity and canonical database migration identity are now recorded and certified; the local debug-signed Android candidate is not deployable release proof.
+7. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
 
 The support runbook and current NO-GO report are now written. Their open items remain the exact-artifact physical, performance, rollback, database-promotion, and release-freeze gates above.

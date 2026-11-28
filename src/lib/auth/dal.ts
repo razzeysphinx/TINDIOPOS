@@ -78,6 +78,47 @@ export type BusinessContext = {
   storeIds: string[];
 };
 
+type WorkspaceAuthorizationResult = {
+  employeeId: string;
+  features: Array<{
+    featureKey: string;
+    isEnabled: boolean;
+  }>;
+  ok: true;
+  permissions: string[];
+  roleNames: string[];
+  storeIds: string[];
+};
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value)
+    && value.every((item) => typeof item === "string");
+}
+
+function isWorkspaceAuthorizationResult(
+  value: unknown,
+): value is WorkspaceAuthorizationResult {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const result = value as Record<string, unknown>;
+  return result.ok === true
+    && typeof result.employeeId === "string"
+    && isStringArray(result.roleNames)
+    && isStringArray(result.permissions)
+    && isStringArray(result.storeIds)
+    && Array.isArray(result.features)
+    && result.features.every((feature) => {
+      if (typeof feature !== "object" || feature === null || Array.isArray(feature)) {
+        return false;
+      }
+      const row = feature as Record<string, unknown>;
+      return typeof row.featureKey === "string"
+        && typeof row.isEnabled === "boolean";
+    });
+}
+
 export async function resolveVerifiedUser(
   supabase: Awaited<ReturnType<typeof createClient>>,
   accessToken?: string,
@@ -331,125 +372,27 @@ export async function loadBusinessContext({
     };
   }
 
-  const [
-    roleLinksResult,
-    storeLinksResult,
-    featuresResult,
-  ] = await Promise.all([
-    supabase
-      .from("employee_roles")
-      .select("role_id")
-      .eq("organization_id", employee.organization_id)
-      .eq("employee_id", employee.id),
-
-    supabase
-      .from("employee_stores")
-      .select("store_id")
-      .eq("organization_id", employee.organization_id)
-      .eq("employee_id", employee.id),
-
-    supabase
-      .from("organization_features")
-      .select("feature_key, is_enabled")
-      .eq("organization_id", employee.organization_id),
-  ]);
-
-  if (roleLinksResult.error) {
-    throw new Error(
-      `Unable to load roles: ${roleLinksResult.error.message}`,
-    );
-  }
-
-  if (storeLinksResult.error) {
-    throw new Error(
-      `Unable to load store assignments: ${storeLinksResult.error.message}`,
-    );
-  }
-
-  if (featuresResult.error) {
-    throw new Error(
-      `Unable to load business features: ${featuresResult.error.message}`,
-    );
-  }
-
-  const roleIds =
-    roleLinksResult.data.map((link) => link.role_id);
-
-  let roleNames: string[] = [];
-  let permissions: string[] = [];
-
-  if (roleIds.length > 0) {
-    const [
-      rolesResult,
-      permissionsResult,
-    ] = await Promise.all([
-      supabase
-        .from("roles")
-        .select("name")
-        .in("id", roleIds),
-
-      supabase
-        .from("role_permissions")
-        .select("permission_code")
-        .eq("organization_id", employee.organization_id)
-        .in("role_id", roleIds),
-    ]);
-
-    if (rolesResult.error || permissionsResult.error) {
-      throw new Error(
-        `Unable to resolve permissions: ${rolesResult.error?.message ?? permissionsResult.error?.message}`,
-      );
-    }
-
-    roleNames =
-      rolesResult.data
-        .map((role) => role.name)
-        .sort();
-
-    permissions = [
-      ...new Set(
-        permissionsResult.data.map(
-          (permission) => permission.permission_code,
-        ),
-      ),
-    ].sort();
-  }
-
-  let storeIds = [
-    ...new Set(
-      storeLinksResult.data.map(
-        (link) => link.store_id,
-      ),
-    ),
-  ];
+  const { data: authorizationData, error: authorizationError } =
+    await supabase.rpc("get_current_workspace_authorization_v1", {
+      target_organization_id: employee.organization_id,
+    });
 
   if (
-    hasOrganizationWideStoreScope({
-      permissions,
-    })
+    authorizationError
+    || !isWorkspaceAuthorizationResult(authorizationData)
+    || authorizationData.employeeId !== employee.id
   ) {
-    const {
-      data: organizationStores,
-      error: organizationStoresError,
-    } = await supabase
-      .from("stores")
-      .select("id")
-      .eq("organization_id", employee.organization_id);
-
-    if (organizationStoresError) {
-      throw new Error(
-        `Unable to load organization-wide store scope: ${organizationStoresError.message}`,
-      );
-    }
-
-    storeIds = [
-      ...new Set(
-        (organizationStores ?? []).map(
-          (store) => store.id,
-        ),
-      ),
-    ];
+    throw new Error(
+      `Unable to resolve workspace authorization: ${authorizationError?.message ?? "Invalid authorization context"}`,
+    );
   }
+
+  const {
+    features: authorizationFeatures,
+    permissions,
+    roleNames,
+    storeIds,
+  } = authorizationData;
 
   return {
     requestAuth,
@@ -490,12 +433,12 @@ export async function loadBusinessContext({
 
     features:
       createFeatureSettings(
-        (featuresResult.data ?? []).map(
+        authorizationFeatures.map(
           (feature) => ({
             featureKey:
-              feature.feature_key as FeatureKey,
+              feature.featureKey as FeatureKey,
             isEnabled:
-              feature.is_enabled,
+              feature.isEnabled,
           }),
         ),
       ),

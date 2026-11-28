@@ -68,7 +68,9 @@ Offline impact: none.
 - EAS-managed Android signing, 2026-11-25: **PASS / CONFIGURED** after separate explicit authorization. EAS generated and retained the production keystore; no private key, password, or keystore file was downloaded or written to the repository. The non-secret verification time is `2026-11-25T08:06:45.703Z`. An actual production AAB and its public signer certificate fingerprint remain to be produced and inspected after the production build environment passes its fail-closed gate.
 - Provider-neutral production release gate, 2026-11-25: the stale Supabase-only origin/key requirement was replaced with exact canonical Neon Auth provider, managed base URL, cutover-mode, and public-origin checks. The EAS production environment now contains only the required non-secret public values and keeps `EXPO_PUBLIC_TINDIO_STATION_ACCESS_ENABLED=false`. With those values injected, infrastructure checks pass; manifest approval, branding/listing approval, support email, and truthful phone screenshots remain blocked.
 - Canonical Neon Auth hardening, 2026-11-25: **PASS for the explicitly approved controls**. Branch `br-snowy-heart-b5nf6q3n` now trusts only `https://tindiopos.vercel.app`, disallows localhost, disables new public signup, revokes sessions after password reset, and uses application name `TINDIO`. Email verification remains disabled temporarily because both existing Auth users are unverified. Identity readiness remains **BLOCKED**: canonical Auth has 2 users but only 1 Neon identity link. No user or identity row was changed or deleted.
-- Deployed Web Auth cutover remains **OFF**. Production Vercel contains the database cutover variables and legacy Supabase public variables but does not yet contain the new `TINDIO_AUTH_PROVIDER`, cutover-mode, Neon Auth base/JWKS, or public Neon Auth variables. Switching production Web/API authentication requires a separate explicit traffic-cutover authorization and a verified linked-manager sign-in.
+- Deployed Web Auth cutover, 2026-11-28: **ACTIVE on canonical Neon Auth**. Production login and secure-session completion now pass after the cookie-round-trip and full-navigation fixes in commits `fefb819` and `82774d3`, deployed as `dpl_3FMAXFsQh73yk9wXjmLVe8shU8E7` at `https://tindiopos.vercel.app`.
+- Workspace authorization defect, 2026-11-28: the linked Owner reaches `/workspace/no-access` because the Web DAL resolves roles and permissions through separate JWT-scoped table reads and treats an RLS-filtered empty intermediate result as a valid empty permission set. The canonical employee, Owner role, and 65 permissions are present; no account or role mutation is required.
+- Isolated authorization repair, 2026-11-28: **PASS on branch `br-dawn-scene-b5itgcde`**. Migration `0059_tso_neon_workspace_authorization_context.sql` adds a self-scoped `SECURITY DEFINER` RPC executable only by `tindio_authenticated`; the no-identity path fails closed with `IDENTITY_UNMAPPED`. The DAL now consumes this single provider-neutral authorization boundary and rejects malformed or employee-mismatched results. Architecture, workspace-access, Phase-E4, TypeScript, and optimized production-build gates pass. Canonical branch `br-snowy-heart-b5nf6q3n` remains unchanged pending exact promotion authorization.
 
 ## Current gate status
 
@@ -76,12 +78,13 @@ TSO-9 is **IN PROGRESS / NO-GO FOR ROLLOUT**.
 
 Remaining required work:
 
-1. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.
-2. Repeat the passing web compact/desktop capture against deployment `dpl_7QxopiUN1tNL9ZsLLegzY7DDpJFk` after the station route is deliberately enabled in a protected certification scope.
-3. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
-4. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
-5. Close or formally retain the TSO-7 trusted-time hardware blocker.
-6. Produce and record a production-signed Android artifact. The deployed web identity and canonical database migration identity are now recorded and certified; the local debug-signed Android candidate is not deployable release proof.
-7. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
+1. Promote verified migration `0059` to canonical Neon, deploy the matching Web candidate, and prove the linked Owner receives the expected workspace rather than `/workspace/no-access`.
+2. Rebaseline J1 only after sustained low-end hardware performance evidence passes; do not normalize the current drift or the high-jank initial-frame sample from static counts alone.
+3. Repeat the passing web compact/desktop capture against the current deployed release after the station route is deliberately enabled in a protected certification scope.
+4. Complete tablet, TalkBack, large-text, and sustained low-end performance evidence. The exact phone candidate now has launch and foreground/background evidence only.
+5. Run fresh-install, authenticated lock, offline/online/restart, theft/revocation, and rollback campaigns against the exact release candidate. The data-preserving phone in-place-upgrade gate is now closed.
+6. Close or formally retain the TSO-7 trusted-time hardware blocker.
+7. Produce and record a production-signed Android artifact. The deployed web identity and canonical database migration identity are now recorded and certified; the local debug-signed Android candidate is not deployable release proof.
+8. Replace the current evidence-backed **NO-GO** report with **GO** only after every exact-artifact gate passes.
 
 The support runbook and current NO-GO report are now written. Their open items remain the exact-artifact physical, performance, rollback, database-promotion, and release-freeze gates above.

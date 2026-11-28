@@ -7698,6 +7698,10 @@ export type Database = {
         Args: { target_organization_id: string }
         Returns: Json
       }
+      get_current_workspace_authorization_v1: {
+        Args: { target_organization_id: string }
+        Returns: Json
+      }
       get_organization_recovery_snapshot: {
         Args: { target_organization_id: string }
         Returns: Json

@@ -5,7 +5,7 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Neon account claim remains gated and non-enumerating", async () => {
-  const [actions, authForm, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration, readOnlyToken] = await Promise.all([
+  const [actions, authForm, recovery, completion, tokenRoute, browserApi, serverClient, authConfiguration, readOnlyToken, dal, authorizationMigration] = await Promise.all([
     read("src/features/auth/actions.ts"),
     read("src/features/auth/auth-form.tsx"),
     read("src/features/auth/password-recovery-actions.ts"),
@@ -15,6 +15,8 @@ test("Neon account claim remains gated and non-enumerating", async () => {
     read("src/lib/supabase/server.ts"),
     read("src/lib/auth/neon-web-proof.ts"),
     read("src/lib/auth/neon-read-only-token.ts"),
+    read("src/lib/auth/dal.ts"),
+    read("database/migrations/0059_tso_neon_workspace_authorization_context.sql"),
   ]);
 
   assert.match(actions, /isNeonWebCutoverEnabled\(\)/);
@@ -43,6 +45,12 @@ test("Neon account claim remains gated and non-enumerating", async () => {
   assert.match(readOnlyToken, /cache: "no-store"/);
   assert.doesNotMatch(readOnlyToken, /cookieStore\.(set|delete)\(/);
   assert.match(completion, /stage: "employee" \| "profile" \| "token" \| "unexpected"/);
+  assert.match(dal, /get_current_workspace_authorization_v1/);
+  assert.doesNotMatch(dal, /const \[\s*roleLinksResult/);
+  assert.match(authorizationMigration, /security definer/i);
+  assert.match(authorizationMigration, /current_profile_id uuid := private\.current_profile_id\(\)/);
+  assert.match(authorizationMigration, /grant execute[\s\S]*to tindio_authenticated/i);
+  assert.doesNotMatch(authorizationMigration, /grant execute[\s\S]*to (?:public|anon|authenticated)\s*;/i);
 });
 
 test("Neon account claim surfaces and sanitized inventory exist", async () => {

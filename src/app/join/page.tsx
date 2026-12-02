@@ -51,13 +51,13 @@ export default async function JoinBusinessPage({
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <Link
-            className={buttonVariants({ className: "w-full" })}
+            className={buttonVariants({ className: "w-full min-h-12" })}
             href={signInPath}
           >
             Sign in
           </Link>
           <Link
-            className={buttonVariants({ className: "w-full", variant: "outline" })}
+            className={buttonVariants({ className: "w-full min-h-12", variant: "outline" })}
             href={signUpPath}
           >
             Create account
@@ -178,7 +178,7 @@ function InvitationUnavailable({
       <CardContent className="space-y-5">
         <p className="text-sm leading-6 text-muted-foreground">{message}</p>
         {actions ?? (
-          <Link className={buttonVariants({ className: "w-full" })} href="/login">
+          <Link className={buttonVariants({ className: "w-full min-h-12" })} href="/login">
             Return to sign in
           </Link>
         )}
@@ -191,7 +191,7 @@ function InvitationSignOutAction({ signInPath }: { signInPath: string }) {
   return (
     <form action={signOutAction}>
       <input name="next" type="hidden" value={signInPath} />
-      <Button className="w-full" type="submit">
+      <Button className="w-full min-h-12" type="submit">
         Sign out and use another account
       </Button>
     </form>

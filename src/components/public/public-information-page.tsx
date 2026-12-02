@@ -16,7 +16,7 @@ export function PublicInformationPage({
 }) {
   return (
     <main className="min-h-svh bg-background px-5 py-6 sm:px-8 sm:py-10">
-      <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-5 sm:px-10">
           <Link aria-label="TINDIO home" href="/">
             <TindioMark />
@@ -35,8 +35,9 @@ export function PublicInformationPage({
             {children}
           </div>
         </article>
-        <footer className="border-t border-border bg-muted/35 px-6 py-5 text-sm text-muted-foreground sm:px-10">
-          TINDIO POS · package com.tindio.pos
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/35 px-6 py-5 text-sm text-muted-foreground sm:px-10">
+          <TindioMark />
+          <span>TINDIO POS · package com.tindio.pos</span>
         </footer>
       </div>
     </main>

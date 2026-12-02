@@ -38,7 +38,7 @@ function DialogContent({
 
   return (
     <DialogPrimitive.Portal>
-      {!nonBlocking ? <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-foreground/30 backdrop-blur-[1px] transition-opacity motion-reduce:transition-none data-ending-style:opacity-0" /> : null}
+      {!nonBlocking ? <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-foreground/30 transition-opacity duration-[var(--tindio-motion-standard)] motion-reduce:transition-none data-ending-style:opacity-0" /> : null}
       <DialogPrimitive.Viewport
         className={cn(
           "fixed inset-0 z-50 flex overflow-y-auto",
@@ -52,7 +52,7 @@ function DialogContent({
       >
         <DialogPrimitive.Popup
           className={cn(
-            "relative my-auto max-h-[calc(100svh-1.5rem)] w-full overflow-hidden rounded-xl border bg-background shadow-2xl outline-none motion-reduce:transition-none",
+            "relative my-auto max-h-[calc(100svh-1.5rem)] w-full overflow-hidden rounded-xl border bg-background shadow-2xl outline-none duration-[var(--tindio-motion-standard)] motion-reduce:transition-none",
             nonBlocking && "pointer-events-auto",
             !isSideDrawer && "transition-all data-ending-style:scale-95 data-ending-style:opacity-0",
             isSideDrawer && "transition-[transform,opacity] data-starting-style:opacity-0 data-ending-style:opacity-0",

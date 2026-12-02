@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## TINDIO visual identity
+
+Before editing user-facing UI or brand assets, read root `DESIGN.md` and `docs/branding/BRAND_GUIDELINES.md` (paths relative to repository root). Preserve all existing platform instructions and the authoritative UI workflow, security, custody and release contracts. Do not treat brand artwork approval as production certification.

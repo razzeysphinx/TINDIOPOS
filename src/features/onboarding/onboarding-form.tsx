@@ -79,6 +79,7 @@ export function OnboardingForm() {
           <div className="space-y-2" key={field.name}>
             <Label htmlFor={field.name}>{field.label}</Label>
             <Input
+              className="h-12"
               id={field.name}
               aria-invalid={Boolean(error)}
               placeholder={field.placeholder}
@@ -100,7 +101,7 @@ export function OnboardingForm() {
       <div className="space-y-2">
         <Label htmlFor="businessType">Business type</Label>
         <select
-          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-12 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           id="businessType"
           {...form.register("businessType")}
         >
@@ -115,9 +116,9 @@ export function OnboardingForm() {
         </p>
       </div>
 
-      <Button className="h-11 w-full" disabled={isPending} type="submit">
+      <Button className="h-12 w-full" aria-busy={isPending} disabled={isPending} type="submit">
         {isPending ? (
-          <LoaderCircle className="animate-spin" aria-hidden="true" />
+          <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
         ) : (
           <ArrowRight aria-hidden="true" />
         )}

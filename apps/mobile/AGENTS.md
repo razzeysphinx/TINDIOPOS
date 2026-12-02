@@ -39,3 +39,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## TINDIO visual identity
+
+Before editing user-facing UI or brand assets, read root `DESIGN.md` and `docs/branding/BRAND_GUIDELINES.md` (paths relative to repository root). Preserve all existing platform instructions and the authoritative UI workflow, security, custody and release contracts. Do not treat brand artwork approval as production certification.

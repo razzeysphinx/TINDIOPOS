@@ -30,14 +30,14 @@ export default async function LoginPage({
   return (
     <>
       <Link className="mb-8 inline-flex lg:hidden" href="/">
-        <TindioMark />
+        <TindioMark reveal />
       </Link>
       <Card className="border-border/80 shadow-sm">
         <CardHeader className="space-y-2">
           <p className="text-sm font-semibold text-primary">Welcome back</p>
-          <CardTitle className="text-3xl tracking-[-0.035em]">
+          <CardTitle className="text-3xl tracking-[-0.035em]"><h1>
             {isInvitationFlow ? "Sign in to join your business" : "Sign in to TINDIO"}
-          </CardTitle>
+          </h1></CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">
             {isInvitationFlow
               ? "Use the exact email address that received the employee invitation."

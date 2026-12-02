@@ -7,28 +7,33 @@ type TindioAccessibilityPreferences = {
 };
 
 const defaultPreferences: TindioAccessibilityPreferences = {
-  reduceMotionEnabled: false,
+  reduceMotionEnabled: true,
   screenReaderEnabled: false,
 };
 
 const TindioAccessibilityContext = createContext<TindioAccessibilityPreferences>(defaultPreferences);
 
 export function TindioAccessibilityProvider({ children }: { children: ReactNode }) {
-  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
+  // Default to static presentation until the OS preference is known.
+  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(true);
   const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
+    let motionChanged = false;
     void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (active) setReduceMotionEnabled(enabled);
-    });
+      if (active && !motionChanged) setReduceMotionEnabled(enabled);
+    }).catch(() => { /* Keep the conservative static preference. */ });
     void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
       if (active) setScreenReaderEnabled(enabled);
     });
 
     const reduceMotionSubscription = AccessibilityInfo.addEventListener(
       "reduceMotionChanged",
-      setReduceMotionEnabled,
+      (enabled) => {
+        motionChanged = true;
+        if (active) setReduceMotionEnabled(enabled);
+      },
     );
     const screenReaderSubscription = AccessibilityInfo.addEventListener(
       "screenReaderChanged",

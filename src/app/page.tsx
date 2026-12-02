@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   Building2,
-  CircleCheck,
   Layers3,
   ReceiptText,
   ShieldCheck,
@@ -39,14 +38,14 @@ export default function Home() {
   return (
     <main className="min-h-svh bg-background px-5 py-5 sm:px-8 sm:py-8 lg:px-12">
       <div className="mx-auto flex min-h-[calc(100svh-2.5rem)] max-w-6xl flex-col rounded-2xl border border-border bg-card shadow-sm sm:min-h-[calc(100svh-4rem)]">
-        <header className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-8">
           <TindioMark />
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground sm:inline-flex">
               <span className="size-1.5 rounded-full bg-primary" />
-              Ready for operations
+              TINDIO POS
             </span>
-            <Link className={buttonVariants({ variant: "outline" })} href="/login">
+            <Link className={buttonVariants({ variant: "outline", className: "min-h-12" })} href="/login">
               Sign in
             </Link>
           </div>
@@ -68,12 +67,12 @@ export default function Home() {
                 transaction.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Link className={buttonVariants({ size: "lg" })} href="/signup">
+                <Link className={buttonVariants({ size: "lg", className: "min-h-12" })} href="/signup">
                   Set up your business
                   <ArrowUpRight aria-hidden="true" />
                 </Link>
                 <Link
-                  className={buttonVariants({ size: "lg", variant: "outline" })}
+                  className={buttonVariants({ size: "lg", variant: "outline", className: "min-h-12" })}
                   href="/back-office"
                 >
                   Open Back Office
@@ -100,8 +99,8 @@ export default function Home() {
           <aside className="border-t border-border bg-muted/45 p-6 sm:p-10 lg:border-t-0 lg:border-l lg:p-12">
             <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold">Build status</p>
-                <CircleCheck className="size-5 text-primary" aria-label="Ready" />
+                <p className="text-sm font-semibold">Product overview</p>
+                <Store className="size-5 text-primary" aria-hidden="true" />
               </div>
               <dl className="mt-6 space-y-4 text-sm">
                 <StatusRow label="Application" value="Next.js Back Office" />

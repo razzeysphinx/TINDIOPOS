@@ -32,14 +32,14 @@ const readyManifest = {
   },
   branding: {
     status: "APPROVED",
-    appIcon: "assets/branding/tindio-icon-candidate-1024.png",
-    adaptiveForeground: "assets/branding/tindio-mark-candidate-1024.png",
-    splash: "assets/branding/tindio-mark-candidate-1024.png",
+    appIcon: "assets/branding/tindio-icon-v2-1024.png",
+    adaptiveForeground: "assets/branding/tindio-adaptive-v2-1024.png",
+    splash: "assets/branding/tindio-splash-v2-1024.png",
   },
   storeListing: {
     status: "READY",
     featureGraphic: "assets/play/feature-graphic-candidate-1024x500.png",
-    phoneScreenshots: ["assets/branding/tindio-icon-candidate-1024.png"],
+    phoneScreenshots: ["assets/branding/tindio-icon-v2-1024.png"],
     sevenInchTabletScreenshots: [],
     tenInchTabletScreenshots: [],
     shortDescription: "Approved description",
@@ -130,30 +130,30 @@ function pngDimensions(file) {
   };
 }
 
-test("MOB-13 candidate artwork replaces Expo templates at exact export sizes", () => {
+test("MOB-13 Signature X v2 artwork replaces candidate assets at exact export sizes", () => {
   const app = JSON.parse(fs.readFileSync("apps/mobile/app.json", "utf8")).expo;
   const splash = app.plugins.find(
     (plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
   )?.[1];
-  assert.equal(app.icon, "./assets/branding/tindio-icon-candidate-1024.png");
+  assert.equal(app.icon, "./assets/branding/tindio-icon-v2-1024.png");
   assert.equal(
     app.android.adaptiveIcon.foregroundImage,
-    "./assets/branding/tindio-mark-candidate-1024.png",
+    "./assets/branding/tindio-adaptive-v2-1024.png",
   );
-  assert.equal(app.android.adaptiveIcon.backgroundColor, "#F4EFE5");
+  assert.equal(app.android.adaptiveIcon.backgroundColor, "#022620");
   assert.equal(app.android.adaptiveIcon.backgroundImage, undefined);
   assert.equal(app.android.adaptiveIcon.monochromeImage, undefined);
   assert.equal(app.web.favicon, app.icon);
   assert.deepEqual(splash?.dark, {
-    backgroundColor: "#F4EFE5",
-    image: "./assets/branding/tindio-mark-candidate-1024.png",
+    backgroundColor: "#022620",
+    image: "./assets/branding/tindio-splash-v2-1024.png",
   });
   assert.deepEqual(
-    pngDimensions("apps/mobile/assets/branding/tindio-icon-candidate-1024.png"),
+    pngDimensions("apps/mobile/assets/branding/tindio-icon-v2-1024.png"),
     { width: 1024, height: 1024 },
   );
   assert.deepEqual(
-    pngDimensions("apps/mobile/assets/branding/tindio-mark-candidate-1024.png"),
+    pngDimensions("apps/mobile/assets/branding/tindio-adaptive-v2-1024.png"),
     { width: 1024, height: 1024 },
   );
   assert.deepEqual(

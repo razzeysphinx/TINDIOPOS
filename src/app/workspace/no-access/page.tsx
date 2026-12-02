@@ -1,6 +1,7 @@
 import { LogOut, ShieldAlert } from "lucide-react";
 import { connection } from "next/server";
 
+import { TindioMark } from "@/components/brand/tindio-mark";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/features/auth/actions";
@@ -16,8 +17,9 @@ export default async function WorkspaceNoAccessPage() {
     <main className="grid min-h-svh place-items-center bg-muted/35 px-4 py-8">
       <Card className="w-full max-w-lg">
         <CardHeader>
+          <TindioMark className="mb-4" />
           <ShieldAlert aria-hidden="true" className="size-8 text-primary" />
-          <CardTitle className="mt-3">Workspace access is required</CardTitle>
+          <CardTitle className="mt-3"><h1>Workspace access is required</h1></CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 text-sm leading-6 text-muted-foreground">
           <p>
@@ -25,7 +27,7 @@ export default async function WorkspaceNoAccessPage() {
           </p>
           <p>Ask an owner or administrator to assign the appropriate role, then sign in again.</p>
           <form action={signOutAction}>
-            <Button type="submit" variant="outline">
+            <Button className="min-h-12" type="submit" variant="outline">
               <LogOut aria-hidden="true" />
               Sign out
             </Button>

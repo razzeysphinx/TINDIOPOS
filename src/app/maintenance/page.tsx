@@ -1,7 +1,10 @@
+import { TindioMark } from "@/components/brand/tindio-mark";
+
 export default function MaintenancePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl items-center px-6 py-16">
-      <section className="space-y-3">
+    <main className="grid min-h-svh place-items-center bg-background px-5 py-8">
+      <section className="w-full max-w-xl space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <TindioMark className="mb-6" />
         <p className="text-sm font-medium text-muted-foreground">
           TINDIO maintenance
         </p>

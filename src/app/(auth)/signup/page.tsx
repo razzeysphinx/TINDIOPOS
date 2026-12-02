@@ -35,9 +35,9 @@ export default async function SignUpPage({
       <Card className="border-border/80 shadow-sm">
         <CardHeader className="space-y-2">
           <p className="text-sm font-semibold text-primary">Start securely</p>
-          <CardTitle className="text-3xl tracking-[-0.035em]">
+          <CardTitle className="text-3xl tracking-[-0.035em]"><h1>
             {isInvitationFlow ? "Create your employee account" : "Create your account"}
-          </CardTitle>
+          </h1></CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">
             {isInvitationFlow
               ? "Confirm that the locked email below matches the invitation. If it is wrong, ask your manager to revoke the invitation and create a new one."

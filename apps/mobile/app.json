@@ -5,10 +5,10 @@
     "scheme": "mobile",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/branding/tindio-icon-candidate-1024.png",
+    "icon": "./assets/branding/tindio-icon-v2-1024.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/branding/tindio-icon-candidate-1024.png"
+      "icon": "./assets/branding/tindio-icon-v2-1024.png"
     },
     "android": {
       "package": "com.tindio.pos",
@@ -24,26 +24,26 @@
         "android.permission.READ_MEDIA_VIDEO"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#F4EFE5",
-        "foregroundImage": "./assets/branding/tindio-mark-candidate-1024.png"
+        "backgroundColor": "#022620",
+        "foregroundImage": "./assets/branding/tindio-adaptive-v2-1024.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/branding/tindio-icon-candidate-1024.png"
+      "favicon": "./assets/branding/tindio-icon-v2-1024.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F4EFE5",
-          "image": "./assets/branding/tindio-mark-candidate-1024.png",
+          "backgroundColor": "#022620",
+          "image": "./assets/branding/tindio-splash-v2-1024.png",
           "imageWidth": 96,
           "dark": {
-            "backgroundColor": "#F4EFE5",
-            "image": "./assets/branding/tindio-mark-candidate-1024.png"
+            "backgroundColor": "#022620",
+            "image": "./assets/branding/tindio-splash-v2-1024.png"
           }
         }
       ],

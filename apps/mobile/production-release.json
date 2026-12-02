@@ -16,9 +16,9 @@
   },
   "branding": {
     "status": "CANDIDATE_REVIEW_REQUIRED",
-    "appIcon": "assets/branding/tindio-icon-candidate-1024.png",
-    "adaptiveForeground": "assets/branding/tindio-mark-candidate-1024.png",
-    "splash": "assets/branding/tindio-mark-candidate-1024.png"
+    "appIcon": "assets/branding/tindio-icon-v2-1024.png",
+    "adaptiveForeground": "assets/branding/tindio-adaptive-v2-1024.png",
+    "splash": "assets/branding/tindio-splash-v2-1024.png"
   },
   "storeListing": {
     "status": "CANDIDATE_REVIEW_REQUIRED",
@@ -31,5 +31,5 @@
     "supportEmail": null
   },
   "publicPolicyEvidencePath": "docs/mobile-program/evidence/PHASE_24_GOOGLE_PLAY_RELEASE_EVIDENCE.json",
-  "notes": "Production remains blocked until the candidate TINDIO branding and listing copy are approved, real release-candidate screenshots and a monitored support email are supplied, and the approved EAS project, public production origins, remote signing verification, and A47 public-policy evidence are complete."
+  "notes": "Signature X v2 source logo is owner approved. Production remains blocked pending final native artwork and listing review, real release-candidate screenshots, monitored support email, approved EAS project, public origins, remote signing verification and A47 public-policy evidence."
 }

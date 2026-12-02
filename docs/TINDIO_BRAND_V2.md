@@ -1,0 +1,4 @@
+# TINDIO Signature X v2
+Owner approved the reference logo on 2026-12-02. The new symbol is reconstructed with flat geometry, a transparent negative-space X, no texture, no gradient, and no shadow. Artwork colors: #00D37E, #022620, #FFFFFF. Functional UI colors retain the established accessible palette. The old candidate exports are retained for historical evidence only. 
+
+This change updates shared web/mobile tokens, web mark, auth presentation, PWA icons, native launch assets, mobile login, and release inventory. Production release gates, identity, payment behavior, offline synchronization, and permissions are not changed. Final wordmark comparison, real-device visual verification, screenshot replacement and certification remain required. Do not use bright green as small text on white. Do not replace merchant receipt identifiers with TINDIO branding. No trademark clearance is implied.

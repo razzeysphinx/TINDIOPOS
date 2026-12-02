@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -57,6 +58,7 @@ export default function SignInScreen() {
           keyboardShouldPersistTaps="handled"
           testID="sign-in-scroll"
         >
+          <Image accessible={false} source={require("../assets/branding/tindio-icon-v2-1024.png")} style={{ width: 72, height: 72, borderRadius: 12 }} />
           <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: "800" }}>
             TINDIO POS
           </Text>

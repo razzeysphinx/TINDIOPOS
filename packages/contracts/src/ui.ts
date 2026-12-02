@@ -1,31 +1,35 @@
 export const tindioDesignTokens = {
   metadata: {
-    version: 1,
+    version: 2,
     brandApproval: "candidate",
   },
   color: {
     brand: {
-      primary: "#007A67",
-      ink: "#14231F",
-      cream: "#F4EFE5",
+      primary: "#064E3B",
+      accent: "#10B981",
+      action: "#087A56",
+      logoGreen: "#00D37E",
+      logoForest: "#022620",
+      ink: "#0F172A",
+      cream: "#FAFAF7",
     },
     surface: {
-      app: "#F8F6F0",
+      app: "#FAFAF7",
       card: "#FFFFFF",
       elevated: "#FFFFFF",
       input: "#FFFFFF",
-      overlay: "rgba(20, 35, 31, 0.48)",
+      overlay: "rgba(15, 23, 42, 0.48)",
     },
     content: {
-      primary: "#14231F",
-      secondary: "#52645D",
+      primary: "#0F172A",
+      secondary: "#64748B",
       disabled: "#89938F",
       inverse: "#FFFFFF",
     },
     border: {
-      default: "#D9DED9",
+      default: "#DDE6E1",
       strong: "#AAB5B0",
-      focus: "#007A67",
+      focus: "#064E3B",
     },
     status: {
       success: { surface: "#E5F5EF", content: "#176B52", border: "#93CFB9" },

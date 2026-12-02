@@ -130,7 +130,7 @@ export default async function OnboardingPage({
         <div className="mt-10 grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
           <section className="pt-4">
             <p className="text-sm font-bold tracking-[0.14em] text-primary uppercase">
-              {existingContext ? "Additional organization" : "Phase 1 setup"}
+              {existingContext ? "Additional organization" : "Business setup"}
             </p>
             <h1 className="mt-4 text-4xl font-semibold tracking-[-0.045em] sm:text-5xl">
               {existingContext ? "Add an independent business." : "Build your business foundation."}
@@ -173,10 +173,10 @@ export default async function OnboardingPage({
 
 function OnboardingHeader() {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-4">
       <TindioMark />
       <form action={signOutAction}>
-        <Button size="sm" type="submit" variant="outline">
+        <Button className="min-h-12" size="sm" type="submit" variant="outline">
           <LogOut aria-hidden="true" />
           Sign out
         </Button>

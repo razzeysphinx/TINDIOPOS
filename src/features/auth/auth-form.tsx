@@ -66,6 +66,7 @@ function SignInForm({
         label="Email"
       >
         <Input
+          className="h-12"
           defaultValue={defaultEmail}
           id="email"
           name="email"
@@ -134,6 +135,7 @@ function SignUpForm({
         label="Full name"
       >
         <Input
+          className="h-12"
           id="fullName"
           name="fullName"
           autoComplete="name"
@@ -153,6 +155,7 @@ function SignUpForm({
         label="Email"
       >
         <Input
+          className="h-12"
           defaultValue={defaultEmail}
           id="email"
           name="email"
@@ -234,7 +237,7 @@ function PasswordInput({
       <input
         autoComplete={autoComplete}
         className={cn(
-          "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 pr-10 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+          "h-12 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 pr-12 text-base transition-colors motion-reduce:transition-none outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
           isValid && "border-emerald-600 focus-visible:border-emerald-600 focus-visible:ring-emerald-600/20",
         )}
         id={id}
@@ -248,7 +251,7 @@ function PasswordInput({
       <button
         aria-label={`${isVisible ? "Hide" : "Show"} ${fieldLabel}`}
         aria-pressed={isVisible}
-        className="absolute inset-y-0 right-0 z-10 grid w-10 place-items-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="absolute inset-y-0 right-0 z-10 grid w-12 place-items-center rounded-r-lg text-muted-foreground transition-colors motion-reduce:transition-none hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onClick={() => setIsVisible((current) => !current)}
         type="button"
       >
@@ -280,7 +283,7 @@ function Field({
       {error ? (
         <p aria-live="polite" className="text-sm text-destructive">{error}</p>
       ) : success ? (
-        <p aria-live="polite" className="text-sm text-emerald-600 dark:text-emerald-400">
+        <p aria-live="polite" className="text-sm text-[#176B52] dark:text-emerald-400">
           {success}
         </p>
       ) : hint ? (
@@ -298,7 +301,7 @@ function SubmitButton({
   isPending: boolean;
 }) {
   return (
-    <Button className="h-11 w-full" disabled={isPending} type="submit">
+    <Button className="h-12 w-full" aria-busy={isPending} disabled={isPending} type="submit">
       {isPending ? (
         <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
       ) : (

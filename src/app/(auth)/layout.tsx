@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </section>
       <aside className="relative hidden overflow-hidden border-l border-border bg-[#022620] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
         <Link href="/" aria-label="TINDIO home">
-          <TindioMark variant="inverse" />
+          <TindioMark variant="inverse" reveal />
         </Link>
         <div className="max-w-lg">
           <p className="text-sm font-bold tracking-[0.16em] uppercase opacity-75">

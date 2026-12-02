@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import {
 } from "../src/features/offline/cashier-readiness-policy";
 import { useSession } from "../src/features/session/session-provider";
 import { PublicPolicyLinks } from "../src/features/support/public-policy-links";
+import { TindioBrandReveal } from "../src/ui/tindio-brand-reveal";
 import { TindioProgressIndicator } from "../src/ui/tindio-progress-indicator";
 
 export default function SignInScreen() {
@@ -58,7 +58,7 @@ export default function SignInScreen() {
           keyboardShouldPersistTaps="handled"
           testID="sign-in-scroll"
         >
-          <Image accessible={false} source={require("../assets/branding/tindio-icon-v2-1024.png")} style={{ width: 72, height: 72, borderRadius: 12 }} />
+          <TindioBrandReveal />
           <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: "800" }}>
             TINDIO POS
           </Text>

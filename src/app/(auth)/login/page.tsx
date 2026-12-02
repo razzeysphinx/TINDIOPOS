@@ -30,7 +30,7 @@ export default async function LoginPage({
   return (
     <>
       <Link className="mb-8 inline-flex lg:hidden" href="/">
-        <TindioMark />
+        <TindioMark reveal />
       </Link>
       <Card className="border-border/80 shadow-sm">
         <CardHeader className="space-y-2">

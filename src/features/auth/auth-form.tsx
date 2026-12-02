@@ -300,7 +300,7 @@ function SubmitButton({
   return (
     <Button className="h-11 w-full" disabled={isPending} type="submit">
       {isPending ? (
-        <LoaderCircle className="animate-spin" aria-hidden="true" />
+        <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
       ) : (
         <ArrowRight aria-hidden="true" />
       )}

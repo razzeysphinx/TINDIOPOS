@@ -34,6 +34,9 @@ Spacing: 0, 4, 8, 12, 16, 24, 32, 40. Radius: 0, 8, 12, 16, pill. Web maps its o
 ## Components and interaction
 Reuse src/components/ui and apps/mobile/src/ui before adding primitives. One clear primary action per task region, explicit secondary actions, quiet tertiary actions, destructive confirmation where appropriate. Preserve keyboard access, focus visibility, labels, errors, loading, disabled, pressed, and recovery states. Keep 48 px/dp minimum target for cashier-critical touch controls per shared contract; audit compact web controls separately. Never hide a safety or authorization restriction behind a tooltip or color. Motion tokens: 0/120/200/320 ms; respect reduced motion and avoid blocking animations. Never simulate payment success.
 
+## Motion identity (Phase 09)
+The opt-in Signature X reveal is 320 ms, ease-out, using opacity 0.85–1 and scale 0.97–1. Web adds a 2 px settling offset. Apply to entry branding only, not persistent cashier headers or every navigation. Static is the default for reduced motion and print; native remains static until its motion preference is known. The native splash is static and must never be extended for branding. Loading indicators reflect real pending state, with readable labels; never display simulated progress or delay a valid action. See [motion identity](docs/branding/PHASE_09_MOTION_IDENTITY.md).
+
 ## Responsive behavior
 Phone: prioritize search, product choice, cart total and next valid action; avoid horizontal scrolling of primary workflow. Tablet: use existing adaptive panes and preserve reachable controls. Desktop: structured catalogue/cart and back-office navigation; dense tables need readable columns and keyboard navigation. Keep the existing platform-specific layout policy; do not hardcode new breakpoints without checking the relevant screen. Verify narrow phones, larger font scale, tablet portrait/landscape, desktop, and long labels. Use stable order and status affordances.
 

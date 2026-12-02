@@ -406,3 +406,31 @@
     width: 100%;
   }
 }
+
+/* Signature X: opt-in, decorative, non-blocking motion. Static is the default. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-tindio-reveal] > svg {
+    animation: tindio-signature-reveal var(--tindio-motion-deliberate) cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+
+  @keyframes tindio-signature-reveal {
+    from { opacity: 0.85; transform: translateY(2px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tindio-reveal] > svg {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media print {
+  [data-tindio-reveal] > svg {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

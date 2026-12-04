@@ -73,9 +73,7 @@ export async function neonProofSignUpAction(formData: FormData) {
   }
 
   proofRedirect({
-    event: data?.user?.emailVerified === false || !data?.token
-      ? "verification-required"
-      : "signed-up",
+    event: data?.token ? "signed-up" : "verification-required",
   });
 }
 

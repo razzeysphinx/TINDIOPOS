@@ -128,7 +128,7 @@ function query(container, sql) {
 async function typeHash() {
   const text = await readFile(
     new URL(
-      "../src/lib/supabase/database.types.ts",
+      "../src/lib/database/database.types.ts",
       import.meta.url,
     ),
   );
@@ -226,7 +226,7 @@ async function main() {
       "--untracked-files=all",
       "--",
       "archive/database/supabase-migrations",
-      "src/lib/supabase/database.types.ts",
+      "src/lib/database/database.types.ts",
     ],
     true,
   );

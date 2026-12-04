@@ -40,8 +40,8 @@ import {
   type SaleExchangeResult,
 } from "@tindio/contracts/sale-exchange";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export type RefundSaleActionResult = RefundSaleResult;
 
@@ -170,7 +170,7 @@ export async function refundSale({
     target_payment_method_id: data.paymentMethodId,
     target_idempotency_key: data.idempotencyKey,
     target_reason: data.reason,
-    target_reference_number: (data.referenceNumber || null) as never,
+    target_reference_number: data.referenceNumber || null,
     target_items: data.items.map((item) => ({
       sale_item_id: item.saleItemId,
       quantity: item.quantity,

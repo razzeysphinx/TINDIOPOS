@@ -36,7 +36,7 @@ test("bootstrap validates station input and forwards only credential scope", asy
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(response.headers.get("x-tindio-request-id"), "test-request-id");
-  assert.deepEqual(await response.json(), bootstrap);
+  assert.deepEqual(await response.json(), {...bootstrap,policy:{...bootstrap.policy,pinRequired:true}});
   assert.deepEqual(call, { name: "get_pos_station_bootstrap_v1", args: {
     target_organization_id: org, target_device_id: deviceId,
     target_secret: secret, target_app_version: "1.0.0",

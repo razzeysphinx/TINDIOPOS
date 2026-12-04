@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { onboardingSchema } from "@/features/onboarding/onboarding-schema";
 import type { OnboardingActionResult } from "@/features/onboarding/onboarding-types";
 import { postgresCodeMessage } from "@/lib/server/db-errors";
-import { createClient } from "@/lib/supabase/server";
+import { createAccountClient as createClient } from "@/lib/database/account-client";
 
 export async function createBusiness(input: unknown): Promise<OnboardingActionResult> {
   const parsed = onboardingSchema.safeParse(input);

@@ -113,8 +113,8 @@ export function NeonAuthProofSurface({
               Isolated Neon Web Auth lifecycle
             </CardTitle>
             <p className="text-sm leading-6 text-muted-foreground">
-              Supabase remains TINDIO&apos;s default. This surface exercises verification,
-              session refresh, and recovery only on the temporary Neon branch.
+              This isolated surface exercises Neon verification, session refresh,
+              and recovery on its configured test branch.
             </p>
           </div>
           <div className="rounded-xl bg-secondary p-3 text-primary">

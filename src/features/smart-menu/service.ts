@@ -3,7 +3,7 @@ import "server-only";
 import { saveSmartMenuConfigurationSchema } from "@/features/smart-menu/smart-menu-schema";
 import type { SmartMenuActionResult } from "@/features/smart-menu/smart-menu-types";
 import { PERMISSION_DENIED_MESSAGE, postgresCodeMessage } from "@/lib/server/db-errors";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 const SMART_MENU_DATABASE_MESSAGES: Record<string, string> = {
   "23514": "Check the Smart Menu selections and display settings.",

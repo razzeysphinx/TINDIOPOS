@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 export const CANONICAL_PRODUCTION_NEON_TARGET = Object.freeze({
   projectId: "divine-sound-41148108",
-  branchId: "br-snowy-heart-b5nf6q3n",
-  hostname: "ep-wandering-voice-b5w9m9db.c-7.us-east-2.aws.neon.tech",
+  branchId: "br-lucky-sunset-b553a678",
+  hostname: "ep-autumn-grass-b5cnwmz5.c-7.us-east-2.aws.neon.tech",
   databaseName: "tindio_r6_recovery",
 });
 

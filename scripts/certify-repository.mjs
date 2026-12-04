@@ -5,17 +5,12 @@ import {
 import path from "node:path";
 import process from "node:process";
 
-import {
-  verifyGeneratedTextContract,
-} from "./lib/certification-contract.mjs";
-
-import {
-  parseAndValidateLocalSupabaseStatus,
-} from "./lib/certification-safety.mjs";
+import { connectLocalDatabase } from "./database/local-postgres.mjs";
 
 import {
   runCommand,
 } from "./lib/run-command.mjs";
+import { runStaticPackageTests } from "./lib/static-package-tests.mjs";
 
 const ROOT = process.cwd();
 
@@ -23,15 +18,6 @@ const PACKAGE_PATH =
   path.join(
     ROOT,
     "package.json",
-  );
-
-const DATABASE_TYPES_PATH =
-  path.join(
-    ROOT,
-    "src",
-    "lib",
-    "supabase",
-    "database.types.ts",
   );
 
 /*
@@ -48,28 +34,25 @@ const MANUAL_INTEGRATION_TESTS =
   new Set([
     "test:tenant-load",
 
-    // Phase 04 hosted-provider verification.
-    //
-    // This is a real integration test, but it requires the live hosted
-    // Supabase Auth environment. It is run explicitly during Phase 04
-    // deployment/certification and must not make deterministic local/CI
-    // repository certification depend on external provider credentials.
-    "test:phase-04-supabase-jwks",
   ]);
 
 /*
- * These tests are fully automated, but require the canonical local database
- * to have completed its clean migration replay first.
+ * These tests require prepared integration targets. PostgreSQL checks use
+ * the canonical disposable local fixture; the browser check additionally
+ * requires an explicitly isolated Neon Auth/Data API branch and local TLS.
  *
  * They are NOT manual tests and must still run during `pnpm certify`.
  *
  * Keeping them out of the static package-test loop prevents browser/runtime
- * certification from executing against a stale local Supabase schema.
+ * certification from running without those isolated targets.
  */
 const LOCAL_DATABASE_INTEGRATION_TESTS =
   new Set([
     "test:phase-04-docker-source-connectivity",
     "test:phase-14-browser",
+    "test:db:function-lint",
+    "test:db:type-catalog",
+    "test:db:concurrency",
   ]);
 
 const REQUIRED_CONTROLLER_TESTS = new Set([
@@ -393,201 +376,6 @@ function assertTrackedMigrationsClean() {
   console.log("Historical migration integrity is enforced by test:db:canonical-install.");
 }
 
-function assertLocalSupabaseStatus(
-  output,
-) {
-  try {
-    return (
-      parseAndValidateLocalSupabaseStatus(
-        output,
-      )
-    );
-  } catch (error) {
-    fail(
-      error instanceof Error
-        ? error.message
-        : "Supabase status validation failed.",
-    );
-  }
-}
-
-function getLocalSupabaseStatus() {
-  return runCommand(
-    "pnpm",
-    [
-      "exec",
-      "supabase",
-      "status",
-      "--output",
-      "json",
-    ],
-    {
-      cwd: ROOT,
-      env: process.env,
-      capture: true,
-    },
-  );
-}
-
-function ensureLocalSupabase() {
-  let status =
-    getLocalSupabaseStatus();
-
-  if (
-    status.error
-    || status.status !== 0
-  ) {
-    console.log("");
-
-    console.log(
-      "Local Supabase is not running. Starting local stack...",
-    );
-
-    const start =
-      runCommand(
-        "pnpm",
-        [
-          "exec",
-          "supabase",
-          "start",
-        ],
-        {
-          cwd: ROOT,
-          env: process.env,
-          capture: true,
-        },
-      );
-
-    if (
-      start.error
-      || start.status !== 0
-    ) {
-      if (start.stdout) {
-        process.stdout.write(
-          start.stdout,
-        );
-      }
-
-      if (start.stderr) {
-        process.stderr.write(
-          start.stderr,
-        );
-      }
-
-      fail(
-        "Local Supabase could not be started.",
-      );
-    }
-
-    status =
-      getLocalSupabaseStatus();
-  }
-
-  if (
-    status.error
-    || status.status !== 0
-  ) {
-    fail(
-      "Local Supabase status could not be confirmed.",
-    );
-  }
-
-  assertLocalSupabaseStatus(
-    status.stdout ?? "",
-  );
-
-  console.log(
-    "Local Supabase status: CONFIRMED LOCAL",
-  );
-}
-
-async function verifyGeneratedTypesStable() {
-  console.log("");
-
-  console.log(
-    "=== Generate database types from local schema ===",
-  );
-
-  console.log(
-    "$ node scripts/generate-local-database-types.mjs",
-  );
-
-  let verification;
-
-  try {
-    verification =
-      await verifyGeneratedTextContract({
-        filePath:
-          DATABASE_TYPES_PATH,
-
-        label:
-          "Generated database.types.ts",
-
-        generate:
-          () =>
-            runCommand(
-              "node",
-              [
-                "scripts/generate-local-database-types.mjs",
-              ],
-              {
-                cwd:
-                  ROOT,
-
-                env:
-                  process.env,
-
-                capture:
-                  true,
-              },
-            ),
-      });
-  } catch (error) {
-    const commandResult =
-      error
-      && typeof error === "object"
-      && "commandResult" in error
-        ? error.commandResult
-        : null;
-
-    if (
-      commandResult
-      && commandResult.stdout
-    ) {
-      process.stdout.write(
-        commandResult.stdout,
-      );
-    }
-
-    if (
-      commandResult
-      && commandResult.stderr
-    ) {
-      process.stderr.write(
-        commandResult.stderr,
-      );
-    }
-
-    fail(
-      error instanceof Error
-        ? error.message
-        : "Generated database type verification failed.",
-    );
-  }
-
-  if (
-    verification.bytesChanged
-  ) {
-    console.log(
-      "Generated database type bytes changed only in an equivalent normalized representation; original bytes restored.",
-    );
-  }
-
-  console.log(
-    "Generated database type contract: STABLE",
-  );
-}
-
 async function runStaticCertification() {
   console.log("");
 
@@ -669,30 +457,11 @@ async function runStaticCertification() {
     }
   }
 
-  const packageTestFailures =
-    [];
-
-  for (
-    const [testName]
-    of automatedTests
-  ) {
-    const failure =
-      runCollectableStep({
-        name:
-          `Package test ${testName}`,
-        command: "pnpm",
-        args: [
-          "run",
-          testName,
-        ],
-      });
-
-    if (failure) {
-      packageTestFailures.push(
-        failure,
-      );
-    }
-  }
+  const packageTestFailures = runStaticPackageTests(
+    automatedTests,
+    runCollectableStep,
+    packageJson.scripts,
+  );
 
   if (
     packageTestFailures.length > 0
@@ -858,213 +627,19 @@ async function runStaticCertification() {
 }
 
 async function runDatabaseCertification() {
-  console.log("");
-
-  console.log(
-    "TINDIO LOCAL DATABASE CERTIFICATION",
-  );
-
-  console.log(
-    "===================================",
-  );
-
-  const packageJson =
-    await readPackage();
-
-  const {
-    localDatabaseIntegrationTests,
-  } =
-    validateTestCatalogue(
-      packageJson,
-    );
-
-  runStep({
-    name:
-      "Local database target safety preflight",
-    command: "node",
-    args: [
-      "scripts/certification-local-target-preflight.mjs",
-    ],
-  });
-
-  assertTrackedMigrationsClean();
-
-  ensureLocalSupabase();
-
-  runStep({
-    name: "Canonical install and historical archive contract",
-    command: "pnpm",
-    args: ["run", "test:db:canonical-install"],
-  });
-
-  runStep({
-    name:
-      "Canonical local schema installation",
-    command: "pnpm",
-    args: [
-      "run",
-      "db:install:local",
-    ],
-    env: {
-      ...process.env,
-      TINDIO_DATABASE_INSTALL: "YES",
-    },
-  });
-
-  runStep({
-    name:
-      "Complete local pgTAP suite",
-    command: "pnpm",
-    args: [
-      "exec",
-      "supabase",
-      "test",
-      "db",
-      "--local",
-    ],
-  });
-
-  runStep({
-    name:
-      "Database lint â€” blocking errors",
-    command: "pnpm",
-    args: [
-      "exec",
-      "supabase",
-      "db",
-      "lint",
-      "--local",
-      "--level",
-      "error",
-      "--fail-on",
-      "error",
-    ],
-  });
-
-  runStep({
-    name:
-      "Inventory reconciliation and concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/inventory-reconciliation-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical transfer concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/inventory-transfer-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical request transfer concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/inventory-request-transfer-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical adjustment concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/inventory-adjustment-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical inventory-count concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/inventory-count-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical purchase-order receipt concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/purchase-order-receipt-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical product-unit concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/product-unit-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical supplier-return concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/supplier-return-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name:
-      "Canonical composite-production concurrency evidence",
-    command: "node",
-    args: [
-      "scripts/composite-production-concurrency-certification.mjs",
-    ],
-  });
-
-  runStep({
-    name: "Canonical replenishment-settings concurrency evidence",
-    command: "node",
-    args: ["scripts/inventory-replenishment-settings-concurrency-certification.mjs"],
-  });
-
-  await verifyGeneratedTypesStable();
-
-  assertTrackedMigrationsClean();
-
-  runStep({
-    name:
-      "Post-database git whitespace validation",
-    command: "git",
-    args: [
-      "diff",
-      "--check",
-    ],
-  });
-
-  for (
-    const [testName]
-    of localDatabaseIntegrationTests
-  ) {
-    runStep({
-      name:
-        `Local database integration ${testName}`,
-
-      command:
-        "pnpm",
-
-      args: [
-        "run",
-        testName,
-      ],
-    });
-  }
-
-  console.log("");
-
-  console.log(
-    "DATABASE CERTIFICATION: PASS",
-  );
+  const client = await connectLocalDatabase();
+  await client.end();
+  runStep({ name: "Canonical install and historical archive contract", command: "pnpm", args: ["run", "test:db:canonical-install"] });
+  runStep({ name: "Canonical disposable PostgreSQL installation", command: "node", args: ["scripts/database/install-local.mjs"], env: { ...process.env, TINDIO_DATABASE_INSTALL: "YES" } });
+  runStep({ name: "Complete preserved PostgreSQL pgTAP suite", command: "node", args: ["scripts/database/test-local.mjs"] });
+  runStep({ name: "PostgreSQL catalog integrity", command: "node", args: ["scripts/database/check-local-catalog.mjs"] });
+  runStep({ name: "Function lint regression fixture", command: "node", args: ["--test", "scripts/database/function-lint-check.mjs"] });
+  runStep({ name: "Local PostgreSQL function lint", command: "node", args: ["scripts/database/lint-local.mjs"] });
+  runStep({ name: "Migrated local PostgreSQL concurrency batch", command: "node", args: ["scripts/database/run-concurrency.mjs"] });
+  runStep({ name: "PostgreSQL type catalog integration", command: "node", args: ["--test", "scripts/database/database-types-integration-check.mjs"] });
+  runStep({ name: "Generated database type stability", command: "node", args: ["scripts/database/verify-types.mjs"] });
+  runStep({ name: "Local HTTPS browser integration with isolated Neon services", command: "node", args: ["scripts/phase-14-playwright-run.mjs"] });
+  console.log("DATABASE AND PREPARED BROWSER CERTIFICATION: PASS");
 }
 
 console.log(

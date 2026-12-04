@@ -5,7 +5,7 @@ import {
   isNeonWebCutoverEnabled,
 } from "@/lib/auth/neon-web-proof";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
-import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
+import { createAccountDatabaseClient } from "@/lib/database/account-client";
 
 async function revokeIncompleteSession() {
   const auth = createNeonWebProofAuth();
@@ -56,10 +56,21 @@ export async function GET(request: NextRequest) {
       return failedLoginResponse(request);
     }
 
-    const database = createPosV2DatabaseClient(token);
-    const { data: profileId, error: profileError } = await database.rpc(
+    const database = createAccountDatabaseClient(token);
+    let { data: profileId, error: profileError } = await database.rpc(
       "current_profile_id",
     );
+    if (!profileError && !profileId && process.env.TINDIO_ACCOUNT_ONBOARDING_ENABLED === "true") {
+      const session = await auth.getSession();
+      const user = session.data?.user;
+      if (user?.email) {
+        const provisioned = await database.rpc("ensure_current_identity_profile", {
+          target_email: user.email, target_full_name: user.name ?? "",
+        });
+        profileId = provisioned.data;
+        profileError = provisioned.error;
+      }
+    }
     if (
       profileError
       || typeof profileId !== "string"
@@ -77,7 +88,7 @@ export async function GET(request: NextRequest) {
       .eq("status", "active")
       .limit(1)
       .maybeSingle();
-    if (employeeError || !employee) {
+    if (employeeError || (!employee && process.env.TINDIO_ACCOUNT_ONBOARDING_ENABLED !== "true")) {
       logCompletionFailure("employee", { code: employeeError?.code });
       await safelyRevokeIncompleteSession();
       return failedLoginResponse(request);
@@ -87,7 +98,8 @@ export async function GET(request: NextRequest) {
       request.nextUrl.searchParams.get("next"),
       "/workspace",
     );
-    return NextResponse.redirect(new URL(next, request.url));
+    const destination = !employee && !next.startsWith("/join?") ? "/account" : next;
+    return NextResponse.redirect(new URL(destination, request.url));
   } catch (error) {
     logCompletionFailure("unexpected", {
       errorName: error instanceof Error ? error.name : "UnknownError",

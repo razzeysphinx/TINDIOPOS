@@ -29,6 +29,8 @@ export type ReceiptRefund = {
   reason: string;
   paymentName: string | null;
   paymentReference: string | null;
+  loyaltyPointsRestored?: number;
+  loyaltyValueRestoredMinor?: number;
   items: Array<{
     id: string;
     name: string;
@@ -271,12 +273,14 @@ export function ReceiptDocument({
                 ))}
                 {refund.paymentName ? (
                   <p className="mt-1 text-xs text-muted-foreground">
+                    {refund.loyaltyPointsRestored ? `${formatMinorMoney(refund.totalMinor - (refund.loyaltyValueRestoredMinor ?? 0), currencyCode)} ` : null}
                     Returned by {refund.paymentName}
                     {refund.paymentReference ? ` · Ref. ${refund.paymentReference}` : ""}
                   </p>
                 ) : (
-                  <p className="mt-1 text-xs text-muted-foreground">Inventory-only return</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{refund.loyaltyPointsRestored ? "Loyalty points return" : "Inventory-only return"}</p>
                 )}
+                {refund.loyaltyPointsRestored ? <p className="mt-1 text-xs text-muted-foreground">Restored {refund.loyaltyPointsRestored} original loyalty points ({formatMinorMoney(refund.loyaltyValueRestoredMinor ?? 0, currencyCode)}).</p> : null}
               </div>
             ))}
           </div>

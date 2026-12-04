@@ -49,14 +49,12 @@ test("owned customer-display preserves context, validation order, and exact resp
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("customer-display command runtime verifies Supabase claims and mutates only through Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/customer-display-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
+test("customer-display command runtime verifies configured provider claims and mutates only through Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/customer-display-runtime.ts");
 
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   assert.match(runtime, /get_pos_bootstrap_core_v2/);
   assert.match(runtime, /CUSTOMER_DISPLAY_UPDATE_RPC/);
   for (const argument of [
@@ -64,7 +62,7 @@ test("customer-display command runtime verifies Supabase claims and mutates only
     "target_session_id",
     "target_state",
   ]) assert.match(runtime, new RegExp(`\\b${argument}\\b`));
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /service[_-]?role|DATABASE_URL/i);
 });
 

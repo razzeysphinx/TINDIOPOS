@@ -8,8 +8,8 @@ import {
 import { provisionSchema } from "@/features/customer-display/customer-display-schema";
 import type { CustomerDisplayActionResult } from "@/features/customer-display/customer-display-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { getPublicEnvironment } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/server";
+import { getPublicEnvironment } from "@/lib/public-env";
+import { createClient } from "@/lib/database/server";
 
 export async function provisionCustomerDisplay({
   context,

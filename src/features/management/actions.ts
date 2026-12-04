@@ -33,7 +33,7 @@ import {
   requireBusinessContext,
   requireUser,
 } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export async function createStoreAction(
   input: unknown,

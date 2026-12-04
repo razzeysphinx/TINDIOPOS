@@ -54,9 +54,9 @@ export function SharedPinControl({ status, locationName, sharedPolicyActive }: {
             maxLength={12} value={confirmation} disabled={isPending || !sharedPolicyActive}
             onChange={(event) => setConfirmation(event.target.value.replace(/\D/g, ""))} /></div>
       </div>
-      <p className="text-xs text-muted-foreground">Use 6 to 12 digits and meet the location policy minimum.</p>
+      <p className="text-xs text-muted-foreground">Use 4 to 12 digits and meet the explicitly configured location policy minimum.</p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={isPending || !sharedPolicyActive || pin.length < 6 || pin !== confirmation}
+        <Button disabled={isPending || !sharedPolicyActive || pin.length < 4 || pin !== confirmation}
           onClick={() => {
             setMessage("");
             startTransition(async () => {

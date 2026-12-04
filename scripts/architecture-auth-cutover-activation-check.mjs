@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveWebAuthProvider } from "../src/lib/auth/provider.ts";
-import { resolveBackendAuthProvider } from "../apps/backend/src/auth/provider.ts";
+import { isManagedNeonAuthUrl, resolveWebAuthProvider } from "../src/lib/auth/provider.ts";
+import { createBackendAuthTokenVerifier, resolveBackendAuthProvider } from "../apps/backend/src/auth/provider.ts";
 import {
   createNeonMobileAuth,
   neonMobileAuthEnabled,
@@ -26,30 +26,25 @@ const backendCutover = {
   NEON_AUTH_JWKS_URL: jwksUrl,
 };
 
-test("cutover activation preserves Supabase as the fail-closed default", () => {
-  assert.equal(resolveWebAuthProvider(undefined), "supabase");
-  assert.equal(resolveBackendAuthProvider(undefined), "supabase");
-  assert.throws(() => resolveWebAuthProvider("neon", {
-    ...webCutover,
-    cutoverMode: "disabled",
-  }));
-  assert.throws(() => resolveBackendAuthProvider("neon", {
-    ...backendCutover,
-    TINDIO_AUTH_CUTOVER_MODE: "disabled",
-  }));
+test("Neon-only activation rejects legacy and unknown providers", () => {
+  assert.equal(resolveWebAuthProvider(undefined), "neon");
+  assert.equal(resolveBackendAuthProvider(undefined), "neon");
+  for (const provider of ["supabase", "unexpected"]) {
+    assert.throws(() => resolveWebAuthProvider(provider));
+    assert.throws(() => resolveBackendAuthProvider(provider));
+  }
 });
 
-test("production Web and Backend require the explicit gate and managed Neon URLs", () => {
+test("production endpoint validators require managed Neon URLs", () => {
   assert.equal(resolveWebAuthProvider("neon", webCutover), "neon");
   assert.equal(resolveBackendAuthProvider("neon", backendCutover), "neon");
-  assert.throws(() => resolveWebAuthProvider("neon", {
-    ...webCutover,
-    neonAuthBaseUrl: "https://attacker.invalid/auth",
-  }));
-  assert.throws(() => resolveBackendAuthProvider("neon", {
+  assert.equal(isManagedNeonAuthUrl(baseUrl), true);
+  assert.equal(isManagedNeonAuthUrl("https://attacker.invalid/auth"), false);
+  assert.doesNotThrow(() => createBackendAuthTokenVerifier({ environment: backendCutover }));
+  assert.throws(() => createBackendAuthTokenVerifier({ environment: {
     ...backendCutover,
     NEON_AUTH_JWKS_URL: "https://attacker.invalid/jwks.json",
-  }));
+  } }));
 });
 
 test("production Mobile requires an explicit gate, managed endpoint, and HTTPS origin", () => {

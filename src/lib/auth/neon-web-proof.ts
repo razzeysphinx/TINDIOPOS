@@ -45,6 +45,7 @@ export function getNeonWebProofConfiguration(
     if (
       provider !== "neon"
       || !baseUrl
+      || !isManagedNeonAuthUrl(baseUrl)
       || !cookieSecret
       || cookieSecret.length < 32
       || !Number.isInteger(sessionDataTtl)
@@ -69,7 +70,7 @@ export function getNeonWebProofConfiguration(
 export function getNeonWebProofOrigin(
   environment: NodeJS.ProcessEnv = process.env,
 ) {
-  const isCutover = environment.TINDIO_AUTH_CUTOVER_MODE === "enabled";
+  const isCutover = (environment.TINDIO_AUTH_CUTOVER_MODE ?? "enabled") === "enabled";
   const rawOrigin = (isCutover
     ? environment.TINDIO_AUTH_ORIGIN
     : environment.TINDIO_AUTH_PROOF_ORIGIN)?.trim();
@@ -78,7 +79,9 @@ export function getNeonWebProofOrigin(
     if (!rawOrigin) throw new NeonWebProofConfigurationError();
     const origin = new URL(rawOrigin);
     const validOrigin = isCutover
-      ? origin.protocol === "https:"
+      ? origin.protocol === "https:" || (environment.NODE_ENV !== "production"
+        && !environment.VERCEL_ENV && origin.protocol === "http:"
+        && ["localhost", "127.0.0.1"].includes(origin.hostname))
       : origin.protocol === "http:"
         && ["localhost", "127.0.0.1"].includes(origin.hostname);
 
@@ -102,8 +105,8 @@ export function getNeonWebProofOrigin(
 export function isNeonWebCutoverEnabled(
   environment: NodeJS.ProcessEnv = process.env,
 ) {
-  return environment.TINDIO_AUTH_PROVIDER === "neon"
-    && environment.TINDIO_AUTH_CUTOVER_MODE === "enabled";
+  return (environment.TINDIO_AUTH_PROVIDER ?? "neon") === "neon"
+    && (environment.TINDIO_AUTH_CUTOVER_MODE ?? "enabled") === "enabled";
 }
 
 export function isNeonAccountClaimEnabled(

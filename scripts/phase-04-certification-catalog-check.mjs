@@ -56,11 +56,12 @@ test(
 );
 
 test(
-  "hosted Supabase JWKS verification is explicitly classified as manual integration",
+  "retired Supabase JWKS verification is absent from the current certification catalogue",
   () => {
-    assert.match(
+    assert.equal(Object.hasOwn(packageJson.scripts ?? {}, "test:phase-04-supabase-jwks"), false);
+    assert.doesNotMatch(
       certifier,
-      /MANUAL_INTEGRATION_TESTS[\s\S]*["']test:phase-04-supabase-jwks["']/,
+      /["']test:phase-04-supabase-jwks["']/,
     );
   },
 );

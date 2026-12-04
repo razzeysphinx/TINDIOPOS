@@ -1,4 +1,6 @@
 "use client";
+import {calculatePosTotals} from "@tindio/contracts/cart";
+import {ManualPriceDialog,ModifierPicker} from "./pos-item-editors";
 
 import {
   AlertTriangle,
@@ -24,7 +26,6 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { POS_FAVORITE_TILE_UPDATE_MESSAGE } from "@tindio/contracts/favorite-tile";
 import type { PosOpenShiftV2Failure } from "@tindio/contracts/shift-control";
 import {
@@ -41,11 +42,12 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatMinorMoney } from "@/features/catalog/catalog-money";
 import { validatePosCartStockAction } from "@/features/checkout/actions";
 import { NegativeStockWarning } from "@/features/checkout/negative-stock-warning";
+import {useAccountApprovedCheckoutRecovery} from "@/features/checkout/account-approved-recovery";
 import { PaymentScreen } from "@/features/checkout/payment-screen";
 import type { CheckoutPaymentSummary, NegativeStockItem, NegativeStockPolicy } from "@/features/checkout/checkout-types";
 import { usePosDevice, type PosDeviceState } from "@/features/devices/pos-device";
@@ -97,7 +99,6 @@ import {
   type PosTaxRate,
 } from "@/features/pos/pos-types";
 import { cn } from "@/lib/utils";
-import { customerDisplayChannel, getRealtimeClient } from "@/lib/supabase/realtime-client";
 import { TicketOperationsDialog, TicketSaveDialog } from "@/features/advanced-sales/ticket-workspace-dialogs";
 import { Popover } from "@base-ui/react/popover";
 
@@ -225,8 +226,6 @@ export function PosTerminal({
   const searchRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const stockRequestIdRef = useRef(0);
-  const displayChannelRef = useRef<RealtimeChannel | null>(null);
-  const displayStateRef = useRef<CustomerDisplayState | null>(null);
   const [activeShift, setActiveShift] = useState(initialActiveShift);
   const [selectedStoreSelectionId, setSelectedStoreId] = useState(initialActiveShift?.storeId ?? "");
   const [selectedRegisterSelectionId, setSelectedRegisterId] = useState(initialActiveShift?.registerId ?? "");
@@ -234,7 +233,6 @@ export function PosTerminal({
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<PosCatalogItem[]>([]);
   const [favoriteItems, setFavoriteItems] = useState<PosCatalogItem[]>([]);
-  const [, setRecentItems] = useState<PosCatalogItem[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -261,6 +259,7 @@ export function PosTerminal({
   const [manualPricePicker, setManualPricePicker] = useState<PosCatalogItem | null>(null);
   const [openTickets, setOpenTickets] = useState(initialOpenTickets);
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
+  const [pendingTicketReopen,setPendingTicketReopen]=useState<{ticket:PosOpenTicket;scope:string}|null>(null);
   const [isTicketEditorOpen, setIsTicketEditorOpen] = useState(false);
   const [isTicketWorkspaceOpen, setIsTicketWorkspaceOpen] = useState(false);
   const [isTicketPending, startTicketTransition] = useTransition();
@@ -281,8 +280,9 @@ export function PosTerminal({
 
   const selectedStore = stores.find((store) => store.id === selectedStoreId);
   const selectedRegister = registers.find((register) => register.id === selectedRegisterId);
-  const availablePaymentMethods = paymentMethods.filter(
-    (method) => method.storeId === selectedStoreId,
+  const availablePaymentMethods = useMemo(
+    () => paymentMethods.filter((method) => method.storeId === selectedStoreId),
+    [paymentMethods, selectedStoreId],
   );
   const hasOpenShift =
     activeShift?.storeId === selectedStoreId &&
@@ -352,9 +352,7 @@ export function PosTerminal({
     () => new Set(favoriteItems.map((item) => posItemKey(item))),
     [favoriteItems],
   );
-  // Recent items remain available in the local runtime state for now, but the
-  // sales surface intentionally has only All items and Favorites. Favorites is
-  // deliberately a filter dimension, separate from the selected category.
+  // Favorites is a filter dimension, separate from the selected category.
   const displayedItems = useMemo(() => {
     if (!favoritesOnly) return items;
 
@@ -375,13 +373,8 @@ export function PosTerminal({
         0,
       );
       const discount = discounts.find((item) => item.id === discountId);
-      const discountMinor = discount
-        ? Math.min(subtotalMinor, discount.discountType === "percentage" ? Math.round(subtotalMinor * (discount.percentageBps ?? 0) / 10_000) : (discount.amountMinor ?? 0))
-        : 0;
       const tax = taxRates.find((item) => item.id === taxRateId);
-      const taxableMinor = subtotalMinor - discountMinor;
-      const taxMinor = tax ? (tax.isInclusive ? Math.round(taxableMinor * tax.rateBps / (10_000 + tax.rateBps)) : Math.round(taxableMinor * tax.rateBps / 10_000)) : 0;
-      return { itemCount: cart.reduce((total, line) => total + line.quantity, 0), subtotalMinor, discountMinor, taxMinor, taxInclusive: tax?.isInclusive ?? false, totalMinor: taxableMinor + (tax?.isInclusive ? 0 : taxMinor) };
+      return {itemCount:cart.reduce((sum,line)=>sum+line.quantity,0),...calculatePosTotals(subtotalMinor,discount,tax)};
     }, [cart, discountId, discounts, taxRateId, taxRates]);
   const selectedDiscount = discounts.find((item) => item.id === discountId) ?? null;
   const selectedTaxRate = taxRates.find((item) => item.id === taxRateId) ?? null;
@@ -434,34 +427,6 @@ export function PosTerminal({
   ]);
 
   useEffect(() => {
-    displayStateRef.current = customerDisplayState;
-  }, [customerDisplayState]);
-
-  useEffect(() => {
-    if (!isOperational || !activeCustomerDisplaySession) {
-      displayChannelRef.current = null;
-      return;
-    }
-
-    const supabase = getRealtimeClient();
-    const channel = customerDisplayChannel(activeCustomerDisplaySession.realtimeTopic)
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          displayChannelRef.current = channel;
-          const currentState = displayStateRef.current;
-          if (currentState) {
-            void channel.send({ type: "broadcast", event: "display-state", payload: currentState });
-          }
-        }
-      });
-
-    return () => {
-      if (displayChannelRef.current === channel) displayChannelRef.current = null;
-      void supabase.removeChannel(channel);
-    };
-  }, [activeCustomerDisplaySession, isOperational]);
-
-  useEffect(() => {
     if (!isOperational || !activeCustomerDisplaySession) return;
 
     const timeout = window.setTimeout(() => {
@@ -480,13 +445,6 @@ export function PosTerminal({
         () => undefined,
       );
 
-      if (displayChannelRef.current) {
-        void displayChannelRef.current.send({
-          type: "broadcast",
-          event: "display-state",
-          payload: customerDisplayState,
-        });
-      }
     }, CUSTOMER_DISPLAY_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timeout);
@@ -673,21 +631,6 @@ export function PosTerminal({
     ).then((payload) => {
       if (current) {
         setFavoriteItems(payload.items);
-      }
-    }).catch(() => undefined);
-
-    void fetchPosV2Catalog(
-      organizationId,
-      {
-        store: selectedStoreId,
-        mode: "recent",
-        query: "",
-        offset: 0,
-        limit: PAGE_SIZE,
-      },
-    ).then((payload) => {
-      if (current) {
-        setRecentItems(payload.items);
       }
     }).catch(() => undefined);
 
@@ -967,6 +910,12 @@ export function PosTerminal({
     });
   };
 
+  const ticketReopenScope=organizationId+':'+offlineScope+':'+selectedStoreId+':'+selectedRegisterId;
+  const reopenTicket=(ticket:PosOpenTicket)=>{
+    if(isPaymentScreenOpen||isTicketPending||!canUseOpenTickets)return;
+    setCart(ticket.cart);setSelectedCustomer(ticket.customer);setDiningOptionId(ticket.diningOptionId);setActiveTicketId(ticket.id);setDiscountId(null);setTaxRateId(taxRates.find(tax=>tax.isDefault)?.id??null);setCheckoutKey(createCheckoutKey());setCompletedDisplaySale(null);setNotice(ticket.label+' loaded. Review tax and discount before payment.');setPendingTicketReopen(null);
+  };
+  const requestTicketReopen=(ticket:PosOpenTicket)=>{if(isPaymentScreenOpen||isTicketPending)return;if(cart.length){setPendingTicketReopen({ticket,scope:ticketReopenScope});return;}reopenTicket(ticket);};
   const submitTicket = (values: { label: string; note: string; diningOptionId: string | null; assignedEmployeeId: string | null }) => {
     if (!canUseOpenTickets) {
       setNotice("Open tickets are disabled for this business.");
@@ -1029,7 +978,6 @@ export function PosTerminal({
     setCart([]);
     setItems([]);
     setFavoriteItems([]);
-    setRecentItems([]);
     setHasMore(false);
     setSearch("");
     setSelectedCategoryId(null);
@@ -1106,12 +1054,7 @@ export function PosTerminal({
                 <Button
                   disabled={isPaymentScreenOpen}
                   onClick={() => {
-                    setCart(ticket.cart);
-                    setSelectedCustomer(ticket.customer);
-                    setDiningOptionId(ticket.diningOptionId);
-                    setActiveTicketId(ticket.id);
-                    setCheckoutKey(createCheckoutKey());
-                    setNotice(ticket.label + " loaded.");
+                    requestTicketReopen(ticket);
                   }}
                   size="sm"
                   type="button"
@@ -1191,6 +1134,9 @@ export function PosTerminal({
       unavailableMessage={chargeGuidance}
     />
   );
+
+  const approvedRecovery=useAccountApprovedCheckoutRecovery({organizationId,accountScope:offlineScope,device:deviceCredential});
+  if(approvedRecovery.screen)return approvedRecovery.screen;
 
   if (deviceManagementEnabled && posDevice.state !== "ready") {
     return <PosDeviceConfigurationState canAccessBackOffice={canAccessBackOffice} employeeName={employeeName} organizationName={organizationName} state={posDevice} />;
@@ -1577,17 +1523,6 @@ export function PosTerminal({
             setNotice(null);
           }}
           onNewSale={() => {
-            setRecentItems((current) => {
-              const saleItems = cart.filter(
-                (line, index, allLines) =>
-                  allLines.findIndex((candidate) => posItemKey(candidate) === posItemKey(line)) === index,
-              );
-              const combined = [...saleItems, ...current];
-              return combined.filter(
-                (line, index) =>
-                  combined.findIndex((candidate) => posItemKey(candidate) === posItemKey(line)) === index,
-              ).slice(0, 12);
-            });
             setCart([]);
             setSelectedCustomer(null);
             setActiveTicketId(null);
@@ -1647,6 +1582,7 @@ export function PosTerminal({
           }}
         />
       ) : null}
+      {pendingTicketReopen?<Dialog.Root open onOpenChange={open=>{if(!open)setPendingTicketReopen(null);}}><DialogContent closeLabel="Keep current cart"><DialogTitle>Replace current cart?</DialogTitle><p>Your current cart will be replaced by {pendingTicketReopen.ticket.label}. Keep it and hold your changes first if needed.</p><Button variant="outline" onClick={()=>setPendingTicketReopen(null)}>Keep current cart</Button><Button disabled={isPaymentScreenOpen||isTicketPending||pendingTicketReopen.scope!==ticketReopenScope} onClick={()=>{if(pendingTicketReopen.scope===ticketReopenScope)reopenTicket(pendingTicketReopen.ticket);}}>Reopen ticket</Button></DialogContent></Dialog.Root>:null}
       {isTicketEditorOpen ? <TicketSaveDialog assignees={ticketAssignees} canAssign={canAssignTickets} diningOptions={diningOptions} onClose={() => setIsTicketEditorOpen(false)} onSave={submitTicket} templates={ticketTemplates} ticket={openTickets.find((ticket) => ticket.id === activeTicketId) ?? null} /> : null}
       {isTicketWorkspaceOpen ? <TicketOperationsDialog device={deviceCredential} onClose={() => setIsTicketWorkspaceOpen(false)} onComplete={(message) => { setNotice(message); setIsTicketWorkspaceOpen(false); onRefreshLive?.({ storeId: selectedStoreId, registerId: selectedRegisterId || null }); }} organizationId={organizationId} tickets={openTickets} /> : null}
     </>
@@ -2270,65 +2206,6 @@ function ProductButton({
       ) : null}
     </div>
   );
-}
-
-function ManualPriceDialog({
-  currencyCode,
-  item,
-  onCancel,
-  onConfirm,
-}: {
-  currencyCode: string;
-  item: PosCatalogItem;
-  onCancel: () => void;
-  onConfirm: (manualPriceMinor: number) => void;
-}) {
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const confirm = () => {
-    if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value.trim())) {
-      setError("Enter a positive price with up to 2 decimals.");
-      return;
-    }
-    const [whole, fraction = ""] = value.trim().split(".");
-    const manualPriceMinor = Number(whole) * 100 + Number(`${fraction}00`.slice(0, 2));
-    if (manualPriceMinor <= 0) {
-      setError("Enter a price greater than zero.");
-      return;
-    }
-    onConfirm(manualPriceMinor);
-  };
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4">
-      <section aria-modal="true" className="max-h-[calc(100svh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border bg-background p-4 shadow-xl sm:p-5" role="dialog">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Variable price</p>
-        <h2 className="mt-1 text-lg font-semibold">Set price for {item.productName}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">This price is validated and captured on the receipt when the sale is completed.</p>
-        <label className="mt-5 grid gap-2 text-sm font-medium">
-          Selling price ({currencyCode})
-          <Input autoFocus inputMode="decimal" onChange={(event) => setValue(event.target.value)} placeholder="0.00" value={value} />
-        </label>
-        {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button onClick={onCancel} type="button" variant="outline">Cancel</Button>
-          <Button onClick={confirm} type="button">Continue</Button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function ModifierPicker({ currencyCode, groups, item, onCancel, onConfirm }: { currencyCode: string; groups: ModifierGroup[]; item: PosCatalogItem; onCancel: () => void; onConfirm: (modifiers: Array<{ id: string; name: string; priceMinor: number }>) => void }) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const selectedOptions = groups.flatMap((group) => group.options).filter((option) => selected.includes(option.id));
-  const valid = groups.every((group) => { const count = group.options.filter((option) => selected.includes(option.id)).length; return count >= group.minSelections && count <= group.maxSelections; });
-  const toggle = (group: ModifierGroup, optionId: string) => setSelected((current) => {
-    const groupSelected = group.options.filter((option) => current.includes(option.id));
-    if (current.includes(optionId)) return current.filter((id) => id !== optionId);
-    if (groupSelected.length >= group.maxSelections) return [...current.filter((id) => !group.options.some((option) => option.id === id)), optionId];
-    return [...current, optionId];
-  });
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"><section aria-modal="true" className="max-h-[calc(100svh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border bg-background p-4 shadow-xl sm:p-5" role="dialog"><h2 className="break-words text-lg font-semibold">Customize {item.productName}</h2><p className="mt-1 text-sm text-muted-foreground">Choose options before adding this item.</p><div className="mt-5 grid gap-5">{groups.map((group) => <fieldset key={group.id}><legend className="break-words font-medium">{group.name} <span className="text-xs font-normal text-muted-foreground">({group.minSelections === group.maxSelections ? `choose ${group.minSelections}` : `${group.minSelections}–${group.maxSelections}`})</span></legend><div className="mt-2 grid gap-2">{group.options.map((option) => <label className="flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm" key={option.id}><span className="min-w-0 break-words"><input checked={selected.includes(option.id)} className="mr-2 accent-primary" onChange={() => toggle(group, option.id)} type="checkbox"/>{option.name}</span><span className="shrink-0">{option.priceMinor ? `+${formatMinorMoney(option.priceMinor, currencyCode)}` : "Included"}</span></label>)}</div></fieldset>)}</div><div className="mt-6 flex flex-wrap justify-end gap-2"><Button onClick={onCancel} type="button" variant="outline">Cancel</Button><Button disabled={!valid} onClick={() => onConfirm(selectedOptions)} type="button">Add to cart</Button></div></section></div>;
 }
 
 function CartPanel({

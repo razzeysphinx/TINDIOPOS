@@ -8,7 +8,7 @@ import type {
   RecoveryDrillType,
 } from "@/features/organization-recovery/types";
 import { requireUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 function recoveryErrorMessage(error: { code?: string; message?: string } | null) {
   if (error?.code === "42501") {

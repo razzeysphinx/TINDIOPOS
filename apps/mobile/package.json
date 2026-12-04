@@ -5,7 +5,6 @@
   "dependencies": {
     "@tindio/contracts": "workspace:*",
     "@expo/ui": "~57.0.22",
-    "@supabase/supabase-js": "2.112.3",
     "expo": "~57.0.27",
     "expo-application": "~57.0.3",
     "expo-build-properties": "~57.0.22",
@@ -24,7 +23,6 @@
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
     "expo-system-ui": "~57.0.4",
-    "expo-web-browser": "~57.0.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -47,6 +45,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
     "test:station": "node --experimental-strip-types --test test/station-*.test.mjs"
   },
   "private": true

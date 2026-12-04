@@ -17,11 +17,12 @@ import {
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
-const supportedOperations = ["sales.refund", "cash.pay_out", "inventory.adjust"] as const;
+const supportedOperations = ["sales.refund", "cash.pay_out", "inventory.adjust", "discounts.apply"] as const;
 
 const operationLabels: Record<(typeof supportedOperations)[number], string> = {
+  "discounts.apply":"Sale discount",
   "sales.refund": "Refund",
   "cash.pay_out": "Cash pay-out",
   "inventory.adjust": "Inventory adjustment",
@@ -117,8 +118,11 @@ export default async function SecurityPage({
                   const receiptNumber = payload !== null && !Array.isArray(payload) && typeof payload === "object" && typeof payload.receipt_number === "number"
                     ? payload.receipt_number
                     : null;
+                  const quote=payload&&typeof payload==='object'&&!Array.isArray(payload)&&payload.quote&&typeof payload.quote==='object'&&!Array.isArray(payload.quote)?payload.quote:null;
+                  const saleTotal=quote&&typeof quote.totalMinor==='number'&&Number.isSafeInteger(quote.totalMinor)?quote.totalMinor:null;
+                  const checkoutKey=payload&&typeof payload==='object'&&!Array.isArray(payload)&&typeof payload.checkoutKey==='string'?payload.checkoutKey:null;
                   const mayDecide = canAuthorize && request.status === "PENDING" && request.requested_by_employee_id !== context.employee.id;
-                  return <tr key={request.id}><td className="px-3 py-3 font-medium">{operationLabels[request.operation_code as keyof typeof operationLabels] ?? request.operation_code}{receiptNumber ? <span className="mt-1 block font-mono text-xs text-primary">Receipt #{receiptNumber}</span> : null}{request.requested_amount_minor !== null ? <span className="mt-1 block text-xs text-muted-foreground">{formatMinorMoney(request.requested_amount_minor, context.organization.currency_code)}</span> : null}</td><td className="px-3 py-3">{employeeNumbers.get(request.requested_by_employee_id) ?? "Employee"}</td><td className="px-3 py-3"><Badge variant={request.status === "APPROVED" || request.status === "CONSUMED" ? "secondary" : "outline"}>{request.status}</Badge></td><td className="max-w-xs truncate px-3 py-3 text-muted-foreground" title={request.reason}>{request.reason}</td><td className="px-3 py-3 text-muted-foreground">{formatDate(request.requested_at)}</td>{canAuthorize ? <td className="px-3 py-3 text-right">{mayDecide ? <ApprovalRequestActions approvalRequestId={request.id} /> : null}</td> : null}</tr>;
+                  return <tr key={request.id}><td className="px-3 py-3 font-medium">{operationLabels[request.operation_code as keyof typeof operationLabels] ?? request.operation_code}{receiptNumber ? <span className="mt-1 block font-mono text-xs text-primary">Receipt #{receiptNumber}</span> : null}{request.requested_amount_minor !== null ? <span className="mt-1 block text-xs text-muted-foreground">{formatMinorMoney(request.requested_amount_minor, context.organization.currency_code)}</span> : null}{saleTotal!==null?<span className="mt-1 block text-xs">Final sale {formatMinorMoney(saleTotal,context.organization.currency_code)}</span>:null}{checkoutKey?<span className="mt-1 block max-w-xs break-all font-mono text-xs">Sale key: {checkoutKey}</span>:null}</td><td className="px-3 py-3">{employeeNumbers.get(request.requested_by_employee_id) ?? "Employee"}</td><td className="px-3 py-3"><Badge variant={request.status === "APPROVED" || request.status === "CONSUMED" ? "secondary" : "outline"}>{request.status}</Badge></td><td className="max-w-xs truncate px-3 py-3 text-muted-foreground" title={request.reason}>{request.reason}</td><td className="px-3 py-3 text-muted-foreground">{formatDate(request.requested_at)}</td>{canAuthorize ? <td className="px-3 py-3 text-right">{mayDecide ? <ApprovalRequestActions approvalRequestId={request.id} /> : null}</td> : null}</tr>;
                 })}
               </tbody>
             </table>

@@ -14,10 +14,10 @@ import {
 import {
   createPosV2DatabaseClient,
   retryPosV2IdentityUnmapped,
-} from "@/lib/supabase/pos-v2-database-client";
+} from "@/lib/database/client";
 import {
   createClient,
-} from "@/lib/supabase/server";
+} from "@/lib/database/server";
 import {
   getAccessTokenClaims,
 } from "@/lib/auth/access-token-claims";

@@ -1,4 +1,15 @@
 import { z } from "zod";
+import { isPosQuantity } from "@tindio/contracts/cart";
+
+export function remainingRefundQuantity(sold: number, refunded: number): number {
+  return Math.max(0, Math.round((sold - refunded) * 1000) / 1000);
+}
+
+export function isRefundQuantity(quantity: number, sold: number, refunded: number): boolean {
+  const remaining = remainingRefundQuantity(sold, refunded);
+  return isPosQuantity(quantity) && quantity <= remaining
+    && (Number.isInteger(sold) ? Number.isInteger(quantity) : quantity === remaining);
+}
 
 export const POS_REFUND_PATH_PATTERN =
   "/api/pos/v2/receipts/:receiptId/refund" as const;
@@ -30,7 +41,7 @@ export const POS_REFUND_DATABASE_MESSAGE =
 
 const refundItemSchema = z.object({
   saleItemId: z.uuid(),
-  quantity: z.number().int().min(1).max(10_000),
+  quantity: z.number().refine(isPosQuantity, "Enter a quantity from 0.001 to 10000 with at most three decimal places."),
   returnToStock: z.boolean().optional().default(true),
 });
 
@@ -38,7 +49,7 @@ export const posRefundReceiptIdSchema = z.uuid();
 
 export const refundSaleSchema = z.object({
   saleId: z.uuid(),
-  paymentMethodId: z.uuid(),
+  paymentMethodId: z.uuid().nullable(),
   idempotencyKey: z.uuid(),
   reason: z.string().trim().min(2).max(500),
   referenceNumber: z.string().trim().max(120),

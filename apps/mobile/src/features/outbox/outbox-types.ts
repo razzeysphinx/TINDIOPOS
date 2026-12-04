@@ -1,4 +1,5 @@
 import type { CheckoutSaleValues } from "@tindio/contracts";
+import type { StationOutageEvent } from "@tindio/contracts/station-outage";
 
 export type OutboxOperationType = "SALE_COMPLETED";
 export type OutboxState = "LOCAL_PENDING" | "SYNCING" | "SYNCED" | "CONFLICT" | "FAILED";
@@ -60,6 +61,7 @@ export type SaleCompletedOutboxPayload = {
     shiftId: string;
     deviceId: string;
     deviceSequence: number;
+    outage?: Pick<StationOutageEvent, "version" | "mode" | "permitId" | "processNonce" | "elapsedMs">;
     operatorManifest?: {
       manifestId: string;
       verifierId: string;
@@ -118,7 +120,7 @@ export type NewDurableOutboxEvent = Pick<
 > & { payload: SaleCompletedOutboxPayloadBeforeSequence };
 
 export function isStationOfflineOperatorEvent(event: DurableOutboxEvent): boolean {
-  return event.payload.offline.operatorManifest !== undefined;
+  return event.payload.offline.operatorManifest !== undefined || event.payload.offline.outage !== undefined;
 }
 
 export type OutboxSummary = {

@@ -7,11 +7,11 @@ test("open-ticket save runtime sends context and credential-bound RPC only to Ne
   const observed = [];
   const runtime = createOwnedOpenTicketSaveDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed.push(request);
       return request.url.includes("/save_open_ticket_v2")
         ? Response.json([{ ticket_id: "77777777-7777-4777-8777-777777777777" }])

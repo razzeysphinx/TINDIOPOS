@@ -39,7 +39,7 @@ const [
   source("../src/app/(back-office)/back-office/inventory/page.tsx"),
   source("../src/features/inventory/inventory-core-data.ts"),
   source("../src/features/inventory/inventory-integrity-workflows.tsx"),
-  source("../supabase/tests/database/canonical_inventory_transfer_foundation.test.sql"),
+  source("../database/tests/canonical_inventory_transfer_foundation.test.sql"),
   source("../src/features/inventory/inventory-transfer-reader-contract.ts"),
   source("../packages/contracts/src/transfers.ts"),
 ]);

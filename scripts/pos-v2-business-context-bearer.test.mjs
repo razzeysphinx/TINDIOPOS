@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-const contextClient = fs.readFileSync("src/lib/supabase/context-client.ts", "utf8");
-const posClient = fs.readFileSync("src/lib/supabase/pos-v2-database-client.ts", "utf8");
+const contextClient = fs.readFileSync("src/lib/database/context-client.ts", "utf8");
+const posClient = fs.readFileSync("src/lib/database/client.ts", "utf8");
 
 test("downstream POS RPCs use the request bearer identity", () => {
   assert.match(contextClient, /\^Bearer \(\[\^\\s\]\+\)\$\/i/);

@@ -8,7 +8,7 @@ import {
   writeLocalMetadata,
 } from "../../db/database";
 import { secureStorage } from "../../lib/secure-storage";
-import { SUPABASE_MOBILE_AUTH_STORAGE_KEY } from "../../lib/supabase";
+import { SUPABASE_MOBILE_AUTH_STORAGE_KEY } from "../session/auth-storage-keys";
 import { loadMobileDeviceIdentity } from "../device/device-store";
 import { readOfflineAuthorizationGrant } from "../offline/offline-authorization";
 import { mobileAuth } from "../session/auth-provider";

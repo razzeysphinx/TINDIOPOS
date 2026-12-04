@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPosQuantity } from "@tindio/contracts/cart";
 
 export const POS_OPEN_TICKET_MOVE_LINES_PATH =
   "/api/pos/v2/tickets/move-lines" as const;
@@ -34,7 +35,7 @@ export const ticketReallocationLinesSchema = z.array(
   z.object({
     ticketLineId: z.uuid(),
     quantity: z.number().min(0.001).max(10_000).refine(
-      (value) => Number.isInteger(value * 1_000),
+      isPosQuantity,
     ),
   }),
 ).min(1).max(100);

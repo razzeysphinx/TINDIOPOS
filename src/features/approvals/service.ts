@@ -10,8 +10,8 @@ import {
 } from "@/features/approvals/approval-schema";
 import type { ApprovalActionResult, ApprovalPreparationResult, ApprovalStatusResult } from "@/features/approvals/approval-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
-import type { Json } from "@/lib/supabase/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
+import type { Json } from "@/lib/database/database.types";
 
 export function approvalDatabaseMessage(
   code: string | undefined,

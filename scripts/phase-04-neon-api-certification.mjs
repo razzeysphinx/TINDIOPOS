@@ -6,9 +6,7 @@ import {
 } from "node:child_process";
 import process from "node:process";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
+import { createNeonCertificationAuth } from "./lib/neon-certification-auth.mjs";
 
 function fail(message) {
   console.error(message);
@@ -17,14 +15,6 @@ function fail(message) {
 
 const appUrl =
   "http://127.0.0.1:3100";
-
-const supabaseUrl =
-  process.env
-    .NEXT_PUBLIC_SUPABASE_URL;
-
-const publishableKey =
-  process.env
-    .NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 const neonDataApiUrl =
   process.env
@@ -49,36 +39,22 @@ if (
 }
 
 if (
-  !supabaseUrl
-  || !publishableKey
-  || !neonDataApiUrl
+  !neonDataApiUrl
   || !email
   || !password
 ) {
   fail(
-    "Phase 04 API certification requires Supabase Auth, Neon Data API, and disposable preproduction test-account environment variables.",
+    "Phase 04 API certification requires Neon Auth, Neon Data API, and disposable preproduction test-account environment variables.",
   );
 }
 
-const auth =
-  createClient(
-    supabaseUrl,
-    publishableKey,
-    {
-      auth: {
-        persistSession:
-          false,
-        autoRefreshToken:
-          false,
-      },
-    },
-  );
+const auth = createNeonCertificationAuth();
 
 const {
   data,
   error,
 } =
-  await auth.auth
+  await auth
     .signInWithPassword({
       email,
       password,
@@ -89,7 +65,7 @@ if (
   || !data.session
 ) {
   fail(
-    `Phase 04 test sign-in failed: ${error?.message ?? "missing session"}`,
+    "Phase 04 Neon test sign-in failed.",
   );
 }
 

@@ -7,3 +7,14 @@ apps/mobile/android/
 apps/mobile/modules/*/android/build/
 archive/
 .audit/
+work/
+.agents/
+.codex/
+docs/recovery/evidence/
+apps/mobile/dist/
+**/.env*
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.jks
+**/*.keystore

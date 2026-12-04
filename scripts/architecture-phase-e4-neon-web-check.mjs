@@ -1,30 +1,40 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import test from "node:test";
 
-import { resolveWebAuthProvider } from "../src/lib/auth/provider.ts";
+import { isManagedNeonAuthUrl, resolveWebAuthProvider } from "../src/lib/auth/provider.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("E4 keeps Supabase as the Web default and gates Neon to local proof", () => {
-  assert.equal(resolveWebAuthProvider(undefined), "supabase");
-  assert.throws(() => resolveWebAuthProvider("neon"));
-  assert.equal(resolveWebAuthProvider("neon", {
-    mode: "local",
-    nodeEnvironment: "development",
-    deploymentEnvironment: undefined,
-    neonAuthBaseUrl: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
-  }), "neon");
+test("E4 selects only Neon and validates managed endpoint syntax", () => {
+  assert.equal(resolveWebAuthProvider(undefined), "neon");
+  assert.equal(resolveWebAuthProvider("neon"), "neon");
+  assert.throws(() => resolveWebAuthProvider("supabase"));
+  assert.equal(isManagedNeonAuthUrl("https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth"), true);
+  for (const rejected of [undefined, "https://attacker.invalid/auth", "http://fixture.neonauth.neon.tech/auth", "https://fixture.neonauth.neon.tech/auth?token=fixture"]) {
+    assert.equal(isManagedNeonAuthUrl(rejected), false);
+  }
+});
 
-  for (const rejected of [
-    { mode: "off", nodeEnvironment: "development", deploymentEnvironment: undefined },
-    { mode: "local", nodeEnvironment: "production", deploymentEnvironment: undefined },
-    { mode: "local", nodeEnvironment: "development", deploymentEnvironment: "preview" },
-  ]) {
-    assert.throws(() => resolveWebAuthProvider("neon", {
-      ...rejected,
-      neonAuthBaseUrl: "https://ep-synthetic.neonauth.us-east-2.aws.neon.tech/neondb/auth",
-    }));
+test("E4 Web proof configuration validates its endpoint before exposing it to callers", async () => {
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith("/neon-web-proof.ts")) {
+      if (specifier === "server-only") return { shortCircuit: true, url: "data:text/javascript,export{}" };
+      if (specifier === "@neondatabase/auth/next/server") return { shortCircuit: true, url: "data:text/javascript,export function createNeonAuth(){throw Error('SDK must not run in configuration test')}" };
+      if (specifier === "@/lib/auth/provider") return { shortCircuit: true, url: new URL("../src/lib/auth/provider.ts", import.meta.url).href };
+    }
+    return next(specifier, context);
+  } });
+  try {
+    const { getNeonWebProofConfiguration, NeonWebProofConfigurationError } = await import("../src/lib/auth/neon-web-proof.ts");
+    const environment = { TINDIO_AUTH_PROVIDER: "neon", NEON_AUTH_COOKIE_SECRET: "synthetic-configuration-secret-32-characters", NEON_AUTH_BASE_URL: "https://fixture.neonauth.neon.tech/neondb/auth" };
+    assert.equal(getNeonWebProofConfiguration(environment).baseUrl, environment.NEON_AUTH_BASE_URL);
+    for (const baseUrl of ["https://attacker.invalid/auth", "http://fixture.neonauth.neon.tech/auth", "https://fixture.neonauth.neon.tech/auth?token=fixture"]) {
+      assert.throws(() => getNeonWebProofConfiguration({ ...environment, NEON_AUTH_BASE_URL: baseUrl }), NeonWebProofConfigurationError);
+    }
+  } finally {
+    hook.deregister();
   }
 });
 

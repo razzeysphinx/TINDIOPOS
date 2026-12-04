@@ -73,6 +73,12 @@ const byId =
     ),
   );
 
+const runId = process.env.TINDIO_E2E_RUN_ID;
+if (!runId || records.length !== expectedIds.length || byId.size !== expectedIds.length
+  || records.some((record) => record.runId !== runId || !expectedIds.includes(record.id))) {
+  fail("Phase 14 evidence must contain exactly twenty unique results from the current run.");
+}
+
 for (
   const id
   of expectedIds
@@ -103,6 +109,12 @@ manual =
     /^FINAL_MANUAL_STATUS:\s*\w+$/m,
     "FINAL_MANUAL_STATUS: PASS",
   );
+
+if (/^BROWSER_EVIDENCE_RUN_ID:.*$/m.test(manual)) {
+  manual = manual.replace(/^BROWSER_EVIDENCE_RUN_ID:.*$/m, `BROWSER_EVIDENCE_RUN_ID: ${runId}`);
+} else {
+  manual = manual.replace(/^FINAL_MANUAL_STATUS: PASS$/m, `FINAL_MANUAL_STATUS: PASS\nBROWSER_EVIDENCE_RUN_ID: ${runId}`);
+}
 
 for (
   const id

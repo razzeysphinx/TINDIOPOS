@@ -53,7 +53,7 @@ export const CHECKOUT_COMPATIBILITY_CONTRACT = {
   deviceCustody: "wrapped-device-forwarded-as-rpc-headers;shift-open-enforces-device",
   idempotency: "organization-key-plus-actor-and-canonical-payload",
   itemBounds: { minimum: 1, maximum: 100, quantityScale: 3 },
-  paymentBounds: { minimum: 1, maximum: 10, moneyScale: 2 },
+  paymentBounds: { minimum: 0, minimumWithoutLoyalty: 1, maximum: 10, moneyScale: 2 },
   paymentSemantics: [
     "one-of-applied-or-tendered",
     "enabled-store-method",
@@ -160,48 +160,7 @@ export function validateCheckout(
   };
 }
 
-function moneyInputToMinor(value: string) {
-  const [whole, fraction = ""] = value.trim().split(".");
-  return Number(whole) * 100 + Number(`${fraction}00`.slice(0, 2));
-}
-
-export function toCheckoutRpcArguments(
-  organizationId: string,
-  input: CheckoutSaleValues,
-) {
-  return {
-    target_organization_id: organizationId,
-    target_store_id: input.storeId,
-    target_register_id: input.registerId,
-    target_idempotency_key: input.idempotencyKey,
-    target_customer_id: input.customerId ?? null,
-    target_loyalty_redemption_points: input.loyaltyRedemptionPoints,
-    target_discount_id: input.discountId ?? null,
-    target_tax_rate_id: input.taxRateId ?? null,
-    target_dining_option_id: input.diningOptionId ?? null,
-    target_open_ticket_id: input.openTicketId ?? null,
-    target_items: input.items.map((item) => {
-      const note = item.itemNote?.trim();
-      return {
-        product_id: item.productId,
-        variant_id: item.variantId,
-        quantity: item.quantity,
-        unit_price_minor: item.unitPriceMinor ?? null,
-        modifier_option_ids: item.modifierOptionIds,
-        ...(note ? { item_note: note } : {}),
-      };
-    }),
-    target_payments: input.payments.map((payment) => ({
-      payment_method_id: payment.paymentMethodId,
-      ...(payment.amount ? { amount_minor: moneyInputToMinor(payment.amount) } : {}),
-      ...(payment.tenderedAmount
-        ? { amount_tendered_minor: moneyInputToMinor(payment.tenderedAmount) }
-        : {}),
-      ...(payment.referenceNumber ? { reference_number: payment.referenceNumber } : {}),
-      ...(payment.note ? { note: payment.note } : {}),
-    })),
-  };
-}
+export {toAccountCheckoutRpcArguments as toCheckoutRpcArguments} from "@tindio/contracts/checkout";
 
 type CheckoutRpcError = {
   code?: string | null;

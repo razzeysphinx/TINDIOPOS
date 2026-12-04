@@ -17,7 +17,7 @@ const [posPage, posHistory, posSearch, refundForm, refundAction, approvalDialog,
   source("src/features/approvals/actions.ts"),
   source("src/app/(back-office)/back-office/security/page.tsx"),
   source("archive/database/supabase-migrations/20260903093000_final_pos_receipts_workspace.sql"),
-  source("supabase/tests/database/phase_5_receipts_refunds.test.sql"),
+  source("database/tests/phase_5_receipts_refunds.test.sql"),
 ]);
 
 assert.match(posPage, /<PosReceiptHistory/, "POS receipts use one master/detail workspace");

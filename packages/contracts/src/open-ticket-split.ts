@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPosQuantity } from "@tindio/contracts/cart";
 
 export const POS_OPEN_TICKET_SPLIT_PATH = "/api/pos/v2/tickets/split" as const;
 export const POS_OPEN_TICKET_SPLIT_RPC = "split_open_ticket" as const;
@@ -33,7 +34,7 @@ export const splitTicketReallocationLinesSchema = z.array(
   z.object({
     ticketLineId: z.uuid(),
     quantity: z.number().min(0.001).max(10_000).refine(
-      (value) => Number.isInteger(value * 1_000),
+      isPosQuantity,
     ),
   }),
 ).min(1).max(100);

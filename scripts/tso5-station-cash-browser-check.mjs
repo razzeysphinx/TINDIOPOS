@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { chromium } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium, expect } from "@playwright/test";
 
 const origin = process.env.TINDIO_TSO5_CHECK_ORIGIN ?? "http://localhost:3105";
 const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -32,6 +34,8 @@ const browser = await chromium.launch({ headless: process.env.TSO5_HEADFUL !== "
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const securityErrors = [];
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
     if (/content security policy|refused to (load|execute|apply)/i.test(message.text())) {
       securityErrors.push(message.text());
@@ -41,6 +45,10 @@ try {
   let checkoutKey = null;
   let checkoutCalls = 0;
   let outcomeCalls = 0;
+  let receiptCalls = 0;
+  let receiptMode = "WRONG_SALE";
+  let releaseReceipt;
+  let catalogCurrency = "PHP";
   let revoked = false;
   await page.route("**/api/pos/v2/station/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -71,7 +79,7 @@ try {
           displayName: body.employeeId === secondEmployeeId ? "Second Operator" : "Test Operator" } };
     } else if (path.endsWith("/catalog/cash")) data = { ok: true,
       organizationId, storeId, registerId, operatorSessionId: currentSessionId,
-      currencyCode: "PHP", items: [{ productId, variantId: null,
+      currencyCode: catalogCurrency, items: [{ productId, variantId: null,
         name: "Test Bread", sku: null, unit: "each", priceMinor: 125 }],
       cashPaymentMethods: [{ id: paymentId, name: "Cash" }] };
     else if (path.endsWith("/shifts/status")) data = { ok: true,
@@ -80,6 +88,20 @@ try {
       shift: { id: "00000000-0000-4000-8000-000000000030",
         custodianEmployeeId: employeeId, openingCashMinor: 0,
         openedAt: new Date().toISOString() } };
+    else if (path.endsWith("/receipts/detail")) {
+      receiptCalls += 1;
+      assert.equal(body.receiptId, receiptId);
+      if (receiptMode === "HELD") await new Promise((resolve) => { releaseReceipt = resolve; });
+      data = { receipt: { id: receiptId, number: 42 },
+        sale: { id: receiptMode === "WRONG_SALE" ? productId : saleId,
+          storeId, registerId, currencyCode: receiptMode === "WRONG_CURRENCY" ? "USD" : "PHP",
+          cashierName: "Test Operator", totalMinor: 125,
+          operator: { kind: "INDIVIDUAL_OPERATOR", integrity: "VERIFIED",
+            operatorSessionId: firstSessionId, employeeId, label: "Test Operator" } },
+        items: [{ id: productId, name: "Receipt bread", quantity: 1, lineTotalMinor: 125 }],
+        payments: [{ id: paymentId, name: "Cash", amountMinor: 125, tenderedMinor: 200, changeMinor: 75 }] };
+      if (receiptMode === "UNAVAILABLE") { data = { ok: false, reason: "SERVICE_UNAVAILABLE" }; status = 503; }
+    }
     else if (path.endsWith("/checkout/cash/outcome")) {
       outcomeCalls += 1;
       assert.equal(body.idempotencyKey, checkoutKey);
@@ -178,7 +200,7 @@ try {
   await page.getByText("Clear or complete the current cart", { exact: false }).waitFor();
   await page.getByLabel("Cash received").fill("2.00");
   await page.getByRole("button", { name: "Complete cash sale" }).click();
-  await page.getByText("Checkout was sent, but its result is unconfirmed.", { exact: false }).waitFor();
+  await page.getByText("The payment result is unconfirmed.", { exact: false }).waitFor();
   const reviewLink = await page.getByRole("link", { name: "Open manager review in Back Office" })
     .getAttribute("href");
   assert.equal(new URL(reviewLink, origin).searchParams.get("key"), checkoutKey);
@@ -186,7 +208,7 @@ try {
   assert.equal(checkoutCalls, 1);
   const storedBeforeReload = await page.evaluate(async () => {
     const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("tindio-station-sales", 1);
+      const request = indexedDB.open("tindio-station-sales");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -201,6 +223,8 @@ try {
   });
   assert.equal(storedBeforeReload.state, "PENDING");
   assert.equal(storedBeforeReload.checkout.idempotencyKey, checkoutKey);
+  assert.equal(storedBeforeReload.currencyCode, "PHP");
+  catalogCurrency = "USD";
 
   await page.reload();
   await page.getByRole("button", { name: "Verify station" }).click();
@@ -209,6 +233,34 @@ try {
   await page.getByText("Receipt #42").waitFor();
   assert.equal(outcomeCalls, 1);
   assert.equal(checkoutCalls, 1);
+  await page.getByText("Total PHP 1.25 · Change PHP 0.75", { exact: true }).waitFor();
+  const detailButton = page.getByRole("button", { name: "View receipt detail" });
+  for (const mode of ["WRONG_SALE", "WRONG_CURRENCY", "UNAVAILABLE"]) {
+    receiptMode = mode;
+    await Promise.all([page.waitForResponse((response) => response.url().endsWith("/receipts/detail")), detailButton.click()]);
+    await expect(detailButton).toBeEnabled();
+    await page.getByText("Receipt detail could not be verified.", { exact: false }).waitFor();
+    assert.equal(await page.getByText("Receipt bread", { exact: false }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Acknowledge completed sale" }).count(), 1);
+  }
+  receiptMode = "HELD";
+  await Promise.all([page.waitForRequest((request) => request.url().endsWith("/receipts/detail")), detailButton.click()]);
+  await expect(detailButton).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Acknowledge completed sale" })).toBeDisabled();
+  await expect.poll(() => typeof releaseReceipt).toBe("function");
+  releaseReceipt();
+  await page.getByText("Receipt bread", { exact: false }).waitFor();
+  await page.getByText("Cash: PHP 1.25 · Received PHP 2.00 · Change PHP 0.75", { exact: true }).waitFor();
+  assert.equal(receiptCalls, 4);
+  assert.equal(checkoutCalls, 1);
+  const artifactDirectory = process.env.TINDIO_TSO5_ARTIFACT_DIR;
+  if (artifactDirectory) await mkdir(artifactDirectory, { recursive: true });
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (artifactDirectory) await page.screenshot({ path: join(artifactDirectory, `TINDIO_WEB_RECEIPT_${width}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Acknowledge completed sale" }).click();
   await page.getByText("Sale acknowledged. Ready for another sale.").waitFor();
   assert.equal(await page.getByText("Pending sale", { exact: false }).count(), 0);
@@ -225,7 +277,7 @@ try {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Cash received").fill("2.00");
   await page.getByRole("button", { name: "Complete cash sale" }).click();
-  await page.getByText("Checkout was sent, but its result is unconfirmed.",
+  await page.getByText("The payment result is unconfirmed.",
     { exact: false }).waitFor();
   await page.reload();
   await page.getByRole("button", { name: "Verify station" }).click();
@@ -234,8 +286,11 @@ try {
   await page.getByText("Manager reconciliation confirmed").waitFor();
   await page.getByRole("button", { name: "Acknowledge reconciled key" }).click();
   await page.getByText("Reconciled key acknowledged. Ready for another sale.").waitFor();
+  await page.getByRole("button", { name: "Discard saved cart", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm discard cart", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Discard saved cart", exact: true })).toHaveCount(0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  await page.getByRole("button", { name: "Lock and switch operator" }).click();
+  await page.getByRole("button", { name: "Switch operator" }).click();
   await page.getByLabel("Employee").selectOption(secondEmployeeId);
   await page.getByLabel("Operator PIN").pressSequentially("123456");
   await page.getByRole("button", { name: "Unlock station" }).click();
@@ -266,7 +321,11 @@ try {
   await page.getByText("Station storage is unavailable.", { exact: false }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Verify station" }).count(), 0);
   assert.deepEqual(securityErrors, []);
-  console.log(JSON.stringify({ checkoutCalls, outcomeCalls,
+  assert.deepEqual(pageErrors, []);
+  console.log(JSON.stringify({ checkoutCalls, outcomeCalls, receiptCalls,
+    receiptDetailVerified: true, mismatchedReceiptHidden: true,
+    storedCurrencyPreserved: true, receiptLoadingBlocksAcknowledgement: true,
+    pageErrors, securityErrors,
     recoveredAfterReload: true, directCheckout: true, checkoutLocked: true,
     cancelledKeyAcknowledged: true, employeeSwitched: true,
     revocationLocked: true, keyLossFailedClosed: true,

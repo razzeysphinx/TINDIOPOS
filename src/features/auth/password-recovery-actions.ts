@@ -34,11 +34,18 @@ export async function requestPasswordRecoveryAction(
     return { ok: false, message: "Enter a valid email address." };
   }
 
-  const auth = createNeonAccountClaimAuth();
-  await auth.requestPasswordReset({
-    email: email.data,
-    redirectTo: `${getNeonAccountClaimOrigin()}/reset-password`,
-  });
+  try {
+    const auth = createNeonAccountClaimAuth();
+    const { error } = await auth.requestPasswordReset({
+      email: email.data,
+      redirectTo: `${getNeonAccountClaimOrigin()}/reset-password`,
+    });
+    if (error) {
+      return { ok: false, message: "Password recovery is temporarily unavailable. Try again." };
+    }
+  } catch {
+    return { ok: false, message: "Password recovery is temporarily unavailable. Try again." };
+  }
 
   return {
     ok: true,

@@ -15,7 +15,7 @@ import {
   openShiftFailure,
 } from "@/features/shifts/mobile-shift-close-compatibility";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 import type { PosCloseShiftV2Response, PosOpenShiftV2Response } from "@/contracts/pos";
 
 export type ShiftActionResult = PosCloseShiftV2Response;

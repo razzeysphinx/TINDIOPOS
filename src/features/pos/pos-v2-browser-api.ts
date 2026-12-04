@@ -42,9 +42,6 @@ import {
   type OpenTicketSaveResult,
   type SaveOpenTicketValues,
 } from "@tindio/contracts/open-ticket-save";
-import {
-  getRealtimeClient,
-} from "@/lib/supabase/realtime-client";
 
 const ORGANIZATION_HEADER =
   "x-tindio-organization-id";
@@ -54,16 +51,6 @@ const STORE_HEADER =
 
 const REGISTER_HEADER =
   "x-tindio-register-id";
-
-let browserClient:
-  ReturnType<typeof getRealtimeClient>
-  | null = null;
-
-function getBrowserClient() {
-  browserClient ??= getRealtimeClient();
-
-  return browserClient;
-}
 
 export class PosV2ApiError
   extends Error {
@@ -79,13 +66,8 @@ export class PosV2ApiError
 }
 
 async function accessToken(
-  refresh = false,
+  _refresh = false,
 ) {
-  const neonCutover =
-    process.env.NEXT_PUBLIC_TINDIO_AUTH_PROVIDER === "neon"
-    && process.env.NEXT_PUBLIC_TINDIO_AUTH_CUTOVER_MODE === "enabled";
-
-  if (neonCutover) {
     const response = await fetch("/api/auth/token", {
       cache: "no-store",
       credentials: "same-origin",
@@ -99,28 +81,7 @@ async function accessToken(
     }
 
     return payload.accessToken;
-  }
 
-  const client =
-    getBrowserClient();
-  const result =
-    refresh
-      ? await client.auth.refreshSession()
-      : await client.auth.getSession();
-
-  if (
-    result.error
-    || !result.data.session
-  ) {
-    throw new PosV2ApiError(
-      "Sign in is required.",
-      401,
-      "AUTH_REQUIRED",
-      null,
-    );
-  }
-
-  return result.data.session.access_token;
 }
 
 async function parseFailure(

@@ -35,18 +35,16 @@ test("owned transfer receipt preserves context-first custody and exact response 
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("transfer-receipt runtime verifies Supabase claims and sends context and mutation RPCs only to Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/transfer-receipt-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+test("transfer-receipt runtime verifies configured provider claims and sends context and mutation RPCs only to Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/transfer-receipt-runtime.ts");
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   for (const value of [
     "get_pos_bootstrap_core_v2", "POS_TRANSFER_RECEIPT_RPC",
     "toTransferReceiptRpcArguments",
   ]) assert.ok(runtime.includes(value), `missing transfer-receipt runtime operation ${value}`);
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /createPosReadRuntime|service[_-]?role|DATABASE_URL/i);
 });
 

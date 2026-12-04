@@ -80,7 +80,7 @@ try {
 
   await page.getByLabel("Synthetic name").fill("TINDIO Phase E4 Synthetic User");
   await page.getByLabel("Synthetic email").first().fill(email);
-  await page.getByLabel("Password").first().fill(password);
+  await page.getByLabel("Password", { exact: true }).first().fill(password);
   await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create proof account" }).click();
   await page.waitForURL(/event=signed-up/);
@@ -107,7 +107,7 @@ try {
   assert.equal(await page.getByTestId("proof-session-status").count(), 0, "revoked cookie replay must not restore the session");
 
   const signInEmail = page.getByLabel("Synthetic email").last();
-  const signInPassword = page.getByLabel("Password").last();
+  const signInPassword = page.getByLabel("Password", { exact: true }).last();
   await signInEmail.fill(email);
   await signInPassword.fill(`${password}-invalid`);
   await page.getByRole("button", { name: "Sign in for proof" }).click();
@@ -115,7 +115,7 @@ try {
   await page.getByRole("alert").filter({ hasText: "Email or password is incorrect." }).waitFor();
 
   await page.getByLabel("Synthetic email").last().fill(email);
-  await page.getByLabel("Password").last().fill(password);
+  await page.getByLabel("Password", { exact: true }).last().fill(password);
   await page.getByRole("button", { name: "Sign in for proof" }).click();
   await page.waitForURL(/event=signed-in/);
   await page.getByTestId("proof-session-status").waitFor();

@@ -276,7 +276,7 @@ test(
 
     assert.match(
       runtime,
-      /createClient/,
+      /openLocalConcurrency/,
     );
 
     assert.match(
@@ -284,30 +284,11 @@ test(
       /reconcileInventoryState/,
     );
 
-    assert.match(
-      runtime,
-      /SERVICE_ROLE_KEY/,
-    );
-
-    assert.match(
-      runtime,
-      /ANON_KEY/,
-    );
-
-    assert.match(
-      runtime,
-      /parseAndValidateLocalSupabaseStatus/,
-    );
-
-    assert.match(
-      runtime,
-      /default_transaction_read_only=on/,
-    );
-
-    assert.match(
-      runtime,
-      /supabase_db_tindio_pos/i,
-    );
+    const harness = await source("./database/concurrency-local.mjs");
+    assert.match(harness, /connectLocalDatabase/);
+    assert.match(harness, /set local role authenticated/);
+    assert.match(harness, /begin read only/);
+    assert.doesNotMatch(runtime, /@supabase|SERVICE_ROLE_KEY|ANON_KEY|supabase_db_/);
 
     assert.match(
       runtime,
@@ -331,12 +312,12 @@ test(
 
     const pgTapIndex =
       certification.indexOf(
-        "Complete local pgTAP suite",
+        "Complete preserved PostgreSQL pgTAP suite",
       );
 
     const concurrencyIndex =
       certification.indexOf(
-        "Inventory reconciliation and concurrency evidence",
+        "Migrated local PostgreSQL concurrency batch",
       );
 
     assert.ok(
@@ -349,9 +330,8 @@ test(
         > pgTapIndex,
     );
 
-    assert.match(
-      certification,
-      /inventory-reconciliation-concurrency-certification\.mjs/,
-    );
+    assert.match(certification, /scripts\/database\/run-concurrency\.mjs/);
+    const batch = await source("./database/run-concurrency.mjs");
+    assert.match(batch, /inventory-reconciliation-concurrency-certification\.mjs/);
   },
 );

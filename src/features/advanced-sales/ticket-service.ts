@@ -15,8 +15,8 @@ import {
   type TicketReallocationLines,
 } from "@/features/advanced-sales/ticket-schema";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 import {
   POS_OPEN_TICKET_CANCEL_CONSTRAINT_DATABASE_CODE,
   POS_OPEN_TICKET_CANCEL_DATABASE_MESSAGE,

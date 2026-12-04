@@ -23,6 +23,7 @@ export async function prepareStationOfflineAccess(
   if (!binding || current.operator.kind !== "INDIVIDUAL_OPERATOR") {
     throw new StationApiError("OFFLINE_UNLOCK_UNAVAILABLE");
   }
+  const previous = await readPreparedStationOfflineManifest(identity.credential.deviceId);
   const capabilities = await getOfflineVerifierCapabilities();
   if (!capabilities.offlineUnlockAvailable) {
     throw new StationApiError("OFFLINE_UNLOCK_UNAVAILABLE");
@@ -55,7 +56,6 @@ export async function prepareStationOfflineAccess(
     throw new StationApiError("SERVICE_UNAVAILABLE");
   }
 
-  const previous = await readPreparedStationOfflineManifest(identity.credential.deviceId);
   try {
     await writePreparedStationOfflineManifest(identity.credential.deviceId, {
       version: 1,

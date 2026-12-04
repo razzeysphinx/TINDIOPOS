@@ -4,9 +4,7 @@ import {
 } from "node:crypto";
 import process from "node:process";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
+import { createNeonCertificationAuth } from "./lib/neon-certification-auth.mjs";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -21,21 +19,10 @@ function required(name) {
   return value;
 }
 
-function timedSupabaseFetch(input, init = {}) {
-  return fetch(input, {
-    ...init,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-}
-
 const deployment =
   new URL(
     required("TINDIO_PHASE_04_DEPLOYMENT_URL"),
   );
-const supabaseUrl =
-  required("NEXT_PUBLIC_SUPABASE_URL");
-const publishableKey =
-  required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 const neonDataApiUrl =
   required("NEON_DATA_API_URL");
 const email =
@@ -131,25 +118,12 @@ function requestFailure(error) {
     : "TRANSPORT_ERROR";
 }
 
-const auth =
-  createClient(
-    supabaseUrl,
-    publishableKey,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-      global: {
-        fetch: timedSupabaseFetch,
-      },
-    },
-  );
+const auth = createNeonCertificationAuth();
 
 const {
   data,
   error,
-} = await auth.auth.signInWithPassword({
+} = await auth.signInWithPassword({
   email,
   password,
 });
@@ -157,9 +131,9 @@ const {
 assert.equal(
   error,
   null,
-  `Supabase sign-in failed: ${error?.message ?? "unknown"}`,
+  `Neon sign-in failed.`,
 );
-assert.ok(data.session, "Supabase Auth returned no session.");
+assert.ok(data.session, "Neon Auth returned no session.");
 
 const token =
   data.session.access_token;
@@ -765,5 +739,5 @@ try {
   console.log(cutoverBypass ? "TINDIO cutover bypass: ACTIVE" : "TINDIO cutover bypass: NOT REQUIRED");
   console.log("PHASE 04F V2 FINAL DEPLOYED API CERTIFICATION: PASS");
 } finally {
-  await auth.auth.signOut().catch(() => null);
+  await auth.signOut().catch(() => null);
 }

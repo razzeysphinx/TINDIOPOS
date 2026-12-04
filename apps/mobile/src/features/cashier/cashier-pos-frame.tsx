@@ -4,7 +4,19 @@ import { TindioButton } from "../../ui/tindio-button";
 import { tindioTheme } from "../../ui/theme";
 import { useTindioResponsiveLayout } from "../../ui/tindio-responsive";
 
+export function CashierCartSummary({quantity,total,cartOpen,disabled=false,canCharge,onViewCart,onCharge}:{quantity:number;total:string;cartOpen:boolean;disabled?:boolean;canCharge:boolean;onViewCart:()=>void;onCharge:()=>void}){
+  const {isLargeText}=useTindioResponsiveLayout();
+  return <View style={{padding:12,gap:8,borderTopWidth:1,borderTopColor:tindioTheme.color.border.default,backgroundColor:tindioTheme.color.surface.card}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={styles.ticketTitle}>{formatItemCount(quantity)}</Text><Text style={styles.ticketTitle}>{total}</Text></View>
+    <View style={{flexDirection:isLargeText?'column':'row',gap:8}}>
+      <TindioButton style={{flex:1}} disabled={disabled} variant="secondary" onPress={onViewCart}>{cartOpen?'Back to products':'View cart'}</TindioButton>
+      <TindioButton style={{flex:1}} disabled={disabled||!canCharge} onPress={onCharge}>Charge</TindioButton>
+    </View>
+  </View>;
+}
+
 type CashierRegisterHeaderProps = {
+  onReceipts?:()=>void;receiptsDisabled?:boolean;
   employeeName: string;
   itemCount?: number;
   mode: "online" | "offline";
@@ -19,7 +31,7 @@ export function CashierRegisterHeader({
   mode,
   organizationName,
   shiftOpen,
-  onMenu,
+  onMenu,onReceipts,receiptsDisabled=false,
 }: CashierRegisterHeaderProps) {
   const { viewportClass } = useTindioResponsiveLayout();
   const phone = viewportClass === "compact-phone" || viewportClass === "standard-phone";
@@ -43,6 +55,7 @@ export function CashierRegisterHeader({
         </View>
       ) : <View style={styles.headerSpacer} />}
 
+      {onReceipts&&shiftOpen?<TindioButton variant="ghost" disabled={receiptsDisabled} onPress={onReceipts}>Receipts</TindioButton>:null}
       <View style={[styles.identity, phone ? styles.identityPhone : null]}>
         {!phone ? (
           <View accessibilityElementsHidden style={styles.brandMark}>

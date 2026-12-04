@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 import { sharedPinRevokeResponseSchema, sharedPinRotateResponseSchema } from "@/features/pos/shared-pin-schema";
 
 export const dynamic = "force-dynamic";
 
 const inputSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("rotate"), storeId: z.uuid(),
-    pin: z.string().regex(/^[0-9]{6,12}$/), expectedVersion: z.number().int().nonnegative() }),
+    pin: z.string().regex(/^[0-9]{4,12}$/), expectedVersion: z.number().int().nonnegative() }),
   z.object({ action: z.literal("revoke"), storeId: z.uuid(),
     expectedVersion: z.number().int().positive() }),
 ]);

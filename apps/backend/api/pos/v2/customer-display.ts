@@ -10,8 +10,7 @@ export async function PUT(request: Request): Promise<Response> {
     createRequestId: randomUUID,
     createOwnedDependencies: () => createOwnedCustomerDisplayDependencies({
       environment: {
-        SUPABASE_URL: process.env.SUPABASE_URL,
-        SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
+        ...process.env,
         NEON_DATA_API_URL: process.env.NEON_DATA_API_URL,
       },
     }),

@@ -6,5 +6,7 @@
   "productionSecretsRequired": false,
   "productionDeploymentIncluded": false,
   "baselineCertificationReplaced": false,
+  "baselineScope": "POSTGRESQL_BASELINE_AND_STATIC_CHECKS",
+  "fullDatabaseCertificationStatus": "BLOCKED",
   "branch": "TINDIO-PREPRODUCTION"
 }

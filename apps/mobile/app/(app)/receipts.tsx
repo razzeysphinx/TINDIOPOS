@@ -1,114 +1,64 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-
-import type { PosReceiptSummary } from "@tindio/contracts";
-import { saveReceiptSummaries, searchCachedReceiptSummaries } from "../../src/db/receipt-cache";
-import { searchLocalReceipts, type LocalReceipt } from "../../src/db/local-receipts";
-import { useBusinessContext } from "../../src/features/business/use-business-context";
-import { formatMoney } from "../../src/features/cashier/cashier-format";
-import { fetchPosV2Receipts } from "../../src/lib/tindio-api";
-import { TindioButton } from "../../src/ui/tindio-button";
-import { TindioCard } from "../../src/ui/tindio-card";
-import { TindioFeedback } from "../../src/ui/tindio-feedback";
-import { TindioInput } from "../../src/ui/tindio-input";
-import { TindioScreen } from "../../src/ui/tindio-screen";
-import { TindioStatusBadge } from "../../src/ui/tindio-status-badge";
-import { TindioListItem, TindioWorkspaceHeader, TindioWorkspaceSection } from "../../src/ui/tindio-workspace";
-
-export default function Receipts() {
-  const { data, mode } = useBusinessContext();
-  const [query, setQuery] = useState("");
-  const queryRef = useRef("");
-  const [rows, setRows] = useState<PosReceiptSummary[]>([]);
-  const [localRows, setLocalRows] = useState<LocalReceipt[]>([]);
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async (searchQuery: string) => {
-    if (!data || !data.core.permissions.includes("receipts.view")) return;
-    const { core } = data;
-    setLoading(true);
-    try {
-      const localPromise = searchLocalReceipts(core.organization.id, core.storeIds, searchQuery);
-      if (mode === "online") {
-        const serverPromise = fetchPosV2Receipts(core.organization.id, { query: searchQuery }).then(
-          (result) => ({ ok: true as const, result }),
-          (error: unknown) => ({ ok: false as const, error }),
-        );
-        const local = await localPromise;
-        setLocalRows(local);
-        const server = await serverPromise;
-        if (!server.ok) throw server.error;
-        setRows(server.result.receipts);
-        await saveReceiptSummaries(core.organization.id, server.result);
-        setMessage("Official receipt history is up to date.");
-        return;
-      }
-      setLocalRows(await localPromise);
-      setRows(await searchCachedReceiptSummaries(core.organization.id, core.storeIds, searchQuery));
-      setMessage("Showing receipt information saved on this device.");
-    } catch {
-      setMessage("Receipt history is unavailable. Saved device records remain available below.");
-    } finally {
-      setLoading(false);
-    }
-  }, [data, mode]);
-
-  useFocusEffect(useCallback(() => {
-    void load(queryRef.current);
-  }, [load]));
-
-  if (!data) return <TindioScreen><TindioFeedback description="Select an authorized business before viewing receipts." kind="restriction" title="Receipt workspace unavailable" /></TindioScreen>;
-  if (!data.core.permissions.includes("receipts.view")) return <TindioScreen><TindioFeedback description="Your current role does not include receipt access." kind="restriction" title="Receipt access is not permitted" /></TindioScreen>;
-
-  return (
-    <TindioScreen contentContainerStyle={{ paddingBottom: 48 }} scroll testID="receipts-scroll">
-      <TindioWorkspaceHeader
-        description="Search official receipts and durable sale records saved on this device."
-        eyebrow="RECEIPTS"
-        title="Receipt history"
-        trailing={<TindioStatusBadge label={mode === "online" ? "Official history available" : "Saved device records"} tone={mode === "online" ? "success" : "warning"} />}
-      />
-
-      {mode !== "online" ? <TindioFeedback description="Official detail, delivery, and refunds require connectivity. Durable device records remain available." kind="restriction" title="Offline receipt access" /> : null}
-
-      <TindioCard>
-        <TindioInput
-          accessibilityLabel="Receipt search"
-          label="Search"
-          onChangeText={(value) => { queryRef.current = value; setQuery(value); }}
-          placeholder="Receipt number, cashier, store"
-          value={query}
-        />
-        <TindioButton busy={loading} onPress={() => void load(query)} testID="search-receipts">Search receipts</TindioButton>
-      </TindioCard>
-
-      <TindioWorkspaceSection description="These immutable records remain visible before and after synchronization." title="Saved on this device">
-        {localRows.length ? localRows.map((row) => (
-          <TindioListItem
-            detail={row.snapshot.version === 2 ? row.snapshot.storeName : "Saved device sale"}
-            key={row.eventId}
-            meta={formatMoney(row.snapshot.totalMinor, row.snapshot.currencyCode)}
-            onPress={() => router.push(`/local-receipt/${row.eventId}` as never)}
-            title={row.officialReceiptNumber === null ? `Provisional ${row.localReference}` : `Receipt #${row.officialReceiptNumber}`}
-          />
-        )) : <TindioFeedback description="No matching durable sale records are saved on this device." kind="empty" title="No saved records" />}
-      </TindioWorkspaceSection>
-
-      <TindioWorkspaceSection description="Official receipt detail is available while connected." title="Official receipts">
-        {rows.length ? rows.map((row) => (
-          <TindioListItem
-            detail={`${row.store_name} / ${row.cashier_name}${row.refund_count ? ` / ${row.refund_count} refund${row.refund_count === 1 ? "" : "s"}` : ""}`}
-            disabled={mode !== "online"}
-            key={row.receipt_id}
-            meta={formatMoney(row.total_minor, row.currency_code)}
-            onPress={() => router.push(`/receipt/${row.receipt_id}` as never)}
-            title={`Receipt #${row.receipt_number}`}
-          />
-        )) : <TindioFeedback description="No official receipts match this search." kind="empty" title="No official receipts" />}
-      </TindioWorkspaceSection>
-
-      {message ? <TindioFeedback description={message} kind="review" title="Receipt update" /> : null}
-    </TindioScreen>
-  );
+import {router,useFocusEffect} from 'expo-router';
+import {useCallback,useLayoutEffect,useRef,useState} from 'react';
+import type {PosReceiptSummary} from '@tindio/contracts';
+import {saveReceiptSummaries,searchCachedReceiptSummaries} from '../../src/db/receipt-cache';
+import {searchLocalReceipts,type LocalReceipt} from '../../src/db/local-receipts';
+import {useBusinessContext} from '../../src/features/business/use-business-context';
+import {formatMoney} from '../../src/features/cashier/cashier-format';
+import {fetchPosV2Receipts} from '../../src/lib/tindio-api';
+import {TindioButton} from '../../src/ui/tindio-button';import {TindioCard} from '../../src/ui/tindio-card';import {TindioFeedback} from '../../src/ui/tindio-feedback';import {TindioInput} from '../../src/ui/tindio-input';import {TindioScreen} from '../../src/ui/tindio-screen';import {TindioListItem,TindioWorkspaceHeader,TindioWorkspaceSection} from '../../src/ui/tindio-workspace';
+type Page={scope:string;source:'official'|'device';query:string;official:PosReceiptSummary[];local:LocalReceipt[];hasMore:boolean;cursors:number[]};
+export default function Receipts(){
+ const {data,mode}=useBusinessContext(),core=data?.core;
+ const [query,setQuery]=useState(''),[chosenSource,setSource]=useState<'official'|'device'>('official'),[page,setPage]=useState<Page|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(false);
+ const queryRef=useRef(''),sequence=useRef(0),scopeRef=useRef('');const invalidate=useCallback(()=>{sequence.current++;},[]);
+ const canView=!!core?.permissions.includes('receipts.view');
+ const source=mode==='online'?chosenSource:'device';
+ const scope=(core?.organization.id??'')+':'+(core?.employee.id??'')+':'+mode+':'+(core?.storeIds??[]).join(',')+':'+canView;
+ useLayoutEffect(()=>{scopeRef.current=scope;},[scope]);
+ const load=useCallback(async(searchQuery:string,cursors:number[]=[])=>{
+  if(!core||!canView)return;const attempt=++sequence.current;const current=()=>sequence.current===attempt&&scopeRef.current===scope;
+  setLoading(true);setMessage('');
+  try{
+   if(source==='official'){
+    const result=await fetchPosV2Receipts(core.organization.id,{query:searchQuery,before:cursors.at(-1)});
+    if(!current())return;
+    if(!Array.isArray(result.receipts)||!result.receipts.every(row=>core.storeIds.includes(row.store_id)))throw Error('Receipt access changed. Refresh your business access.');
+    setPage({scope,source,query:searchQuery,official:result.receipts,local:[],hasMore:result.hasMore,cursors});
+    try{await saveReceiptSummaries(core.organization.id,result);}catch{if(current())setMessage('History loaded, but it could not be saved for offline viewing.');}
+   }else{
+    const [local,official]=await Promise.all([searchLocalReceipts(core.organization.id,core.storeIds,searchQuery),searchCachedReceiptSummaries(core.organization.id,core.storeIds,searchQuery)]);
+    if(current())setPage({scope,source,query:searchQuery,official,local,hasMore:false,cursors:[]});
+   }
+  }catch{if(current())setMessage('Receipt history could not be loaded. Refresh or try another search. Saved device records remain available.');}
+  finally{if(current())setLoading(false);}
+ },[core,canView,scope,source]);
+ useFocusEffect(useCallback(()=>{void load(queryRef.current);return invalidate;},[load,invalidate]));
+ if(!core||!canView)return <TindioScreen><TindioFeedback title="Receipt access unavailable" description="Select an authorized business and employee with receipt access." kind="restriction"/></TindioScreen>;
+ const current=page?.scope===scope&&page.source===source?page:null;
+ const receipts=current?.official??[],local=current?.local??[];
+ return <TindioScreen scroll testID="receipts-scroll">
+  <TindioWorkspaceHeader eyebrow="RECEIPTS" title="Receipt history" description="Find recent sales or review records saved on this device." trailing={<TindioButton variant="ghost" onPress={()=>{if(router.canGoBack())router.back();else router.replace("/(app)/pos");}}>Back</TindioButton>}/>
+  <TindioCard><TindioInput accessibilityLabel="Receipt search" label="Find receipt" placeholder="Receipt number, cashier or store" value={query} onChangeText={value=>{queryRef.current=value;setQuery(value);}} onSubmitEditing={()=>void load(query)} returnKeyType="search"/>
+   <TindioButton busy={loading} onPress={()=>void load(query)}>Search receipts</TindioButton>
+  </TindioCard>
+  <TindioButton variant={source==='official'?'primary':'secondary'} disabled={mode!=='online'} accessibilityState={{selected:source==='official'}} onPress={()=>setSource('official')}>Official receipts</TindioButton>
+  <TindioButton variant={source==='device'?'primary':'secondary'} accessibilityState={{selected:source==='device'}} onPress={()=>setSource('device')}>On this device</TindioButton>
+  {source==='device'?<><TindioFeedback title="Saved device records" description="Provisional records keep their own reference until synchronization. Official detail, delivery and refunds require a connection." kind="review"/>
+   {local.map(row=><TindioListItem key={row.eventId} title={row.officialReceiptNumber===null?'Provisional '+row.localReference:'Receipt #'+row.officialReceiptNumber} detail={row.snapshot.version===2?row.snapshot.storeName:'Saved device sale'} meta={formatMoney(row.snapshot.totalMinor,row.snapshot.currencyCode)} onPress={()=>router.push(('/local-receipt/'+row.eventId) as never)}/>)}
+   {!loading&&!local.length?<TindioFeedback title="No saved sales" description="No matching durable sale records are saved on this device." kind="empty"/>:null}
+  </>:null}
+  <TindioWorkspaceSection title={source==='official'?'Official receipts':'Saved official summaries'}>
+   {receipts.map(row=><TindioListItem key={row.receipt_id} title={'Receipt #'+row.receipt_number} detail={row.store_name+' · '+row.cashier_name+(row.refund_count?' · '+row.refund_count+' refund(s)':'')} meta={formatMoney(row.total_minor,row.currency_code)} disabled={mode!=='online'} onPress={()=>router.push(('/receipt/'+row.receipt_id) as never)}/>)}
+   {!loading&&!receipts.length?<TindioFeedback title="No matching receipts" description="Try another receipt number, cashier or store." kind="empty"/>:null}
+  </TindioWorkspaceSection>
+  {source==='official'&&current&&(current.cursors.length>0||current.hasMore)?<>
+   <TindioButton disabled={loading||!current.cursors.length} variant="secondary" onPress={()=>void load(current.query,current.cursors.slice(0,-1))}>Newer receipts</TindioButton>
+   <TindioButton disabled={loading||!current.hasMore||!receipts.length} variant="secondary" onPress={()=>{const before=receipts.at(-1)?.receipt_number;if(before)void load(current.query,[...current.cursors,before]);}}>Older receipts</TindioButton>
+  </>:null}
+  {source==='device'?<TextLimit/>:null}
+  <TindioButton disabled={loading} variant="secondary" onPress={()=>void load(query)}>Refresh history</TindioButton>
+  {message?<TindioFeedback title="Receipt update" description={message} kind="review"/>:null}
+ </TindioScreen>;
 }
+function TextLimit(){return <TindioFeedback title="Search saved history" description="Saved lists show up to 25 recent records per section. Search to narrow the results." kind="review"/>;}

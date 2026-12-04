@@ -28,7 +28,7 @@ const [
       "src/lib/auth/pos-v2-context.ts",
     ),
     source(
-      "src/lib/supabase/pos-v2-database-client.ts",
+      "src/lib/database/client.ts",
     ),
     source(
       "archive/database/supabase-migrations/20260924_phase_04_pos_bootstrap_v2_core.sql",

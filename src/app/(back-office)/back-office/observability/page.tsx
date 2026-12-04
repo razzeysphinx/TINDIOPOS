@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/back-office/page-header";
 import { ProductionObservabilityCenter, type ProductionObservabilityDevice, type ProductionOperationalAlert } from "@/features/observability/production-observability-center";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores, resolveBackOfficeStoreScope } from "@/lib/server/back-office-store-scope";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Production Observability" };
 type Result = { data: unknown[] | null; error: { message: string } | null };

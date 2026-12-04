@@ -25,6 +25,22 @@
         "buildType": "app-bundle",
         "credentialsSource": "remote"
       }
+    },
+    "ios-simulator": {
+      "extends": "development",
+      "environment": "development",
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EAS_BUILD_PLATFORM": "ios",
+        "EXPO_PUBLIC_TINDIO_IOS_STATION_ACCESS_ENABLED": "true",
+        "EXPO_PUBLIC_TINDIO_STATION_ACCESS_ENABLED": "true",
+        "EXPO_PUBLIC_TINDIO_STATION_OFFLINE_WORKSPACE_ENABLED": "false",
+        "EXPO_PUBLIC_TINDIO_ACCOUNT_ONBOARDING_ENABLED": "false",
+        "EXPO_PUBLIC_TINDIO_EMAIL_CODE_SIGN_IN_ENABLED": "false"
+      }
     }
   },
   "submit": {

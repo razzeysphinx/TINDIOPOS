@@ -12,7 +12,7 @@ import { completeCheckout } from "@/features/checkout/checkout-service";
 import type { CheckoutSaleActionResult, CheckoutSequenceInfo } from "@/features/checkout/checkout-types";
 import { posDeviceRequestHeaders } from "@/features/devices/device-schema";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 type RpcClient = { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: Array<Record<string, unknown>> | null; error: { message?: string } | null }> };
 const sequenceStatuses = new Set<CheckoutSequenceInfo["status"]>(["ACCEPTED", "REPLAY", "GAP", "DUPLICATE_SEQUENCE", "OUT_OF_ORDER", "IDEMPOTENCY_SEQUENCE_MISMATCH"]);

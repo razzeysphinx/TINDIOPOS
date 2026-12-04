@@ -4,9 +4,21 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./owner-access": {
+      "types": "./src/owner-access.ts",
+      "default": "./src/owner-access.ts"
+    },
+    "./auth-email-code": {
+      "types": "./src/auth-email-code.ts",
+      "default": "./src/auth-email-code.ts"
+    },
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./money": {
+      "types": "./src/money.ts",
+      "default": "./src/money.ts"
     },
     "./cart": {
       "types": "./src/cart.ts",
@@ -35,6 +47,14 @@
     "./station-offline": {
       "types": "./src/station-offline.ts",
       "default": "./src/station-offline.ts"
+    },
+    "./station-outage": {
+      "types": "./src/station-outage.ts",
+      "default": "./src/station-outage.ts"
+    },
+    "./station-outage-settings": {
+      "types": "./src/station-outage-settings.ts",
+      "default": "./src/station-outage-settings.ts"
     },
     "./station-checkout": {
       "types": "./src/station-checkout.ts",
@@ -163,12 +183,44 @@
     "./ui": {
       "types": "./src/ui.ts",
       "default": "./src/ui.ts"
+    },
+    "./station-operations": {
+      "types": "./src/station-operations.ts",
+      "default": "./src/station-operations.ts"
+    },
+    "./account-access": {
+      "types": "./src/account-access.ts",
+      "default": "./src/account-access.ts"
+    },
+    "./business": {
+      "types": "./src/business.ts",
+      "default": "./src/business.ts"
+    },
+    "./station-connectivity": {
+      "types": "./src/station-connectivity.ts",
+      "default": "./src/station-connectivity.ts"
+    },
+    "./station-offline-workspace": {
+      "types": "./src/station-offline-workspace.ts",
+      "default": "./src/station-offline-workspace.ts"
+    },
+    "./station-cash-tender": {
+      "types": "./src/station-cash-tender.ts",
+      "default": "./src/station-cash-tender.ts"
+    },
+    "./station-workspace": {
+      "types": "./src/station-workspace.ts",
+      "default": "./src/station-workspace.ts"
+    },
+    "./station-support": {
+      "types": "./src/station-support.ts",
+      "default": "./src/station-support.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   }
 }

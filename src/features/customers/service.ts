@@ -28,8 +28,8 @@ import {
 import { createLoyaltyCardCode, createLoyaltyCardVerificationToken } from "@/features/customers/loyalty-card-token";
 import type { CustomerActionResult, LoyaltyCardCredential } from "@/features/customers/customer-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 function customerDatabaseMessage(message: string | undefined) {
   if (message?.includes("customers_")) return POS_CUSTOMER_CREATION_INPUT_MESSAGE;

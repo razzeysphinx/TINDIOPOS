@@ -1,6 +1,8 @@
+import {useFinancialAction} from '../../src/features/session/financial-action-recovery';
+import {cashMovementSchema} from '@tindio/contracts/shift-control';
 import * as Crypto from "expo-crypto";
 import { openShiftFailure, type PosOpenShiftV2Failure } from "@tindio/contracts/shift-control";
-import { useState } from "react";
+import { useRef,useState } from "react";
 
 import { completeShiftFinalizationGuard } from "../../src/db/shift-custody";
 import { useBusinessContext } from "../../src/features/business/use-business-context";
@@ -31,6 +33,8 @@ export default function ShiftScreen() {
   const [closing, setClosing] = useState(false);
   const [movementPending, setMovementPending] = useState<"PAY_IN" | "PAY_OUT" | null>(null);
 
+  const startFinancialAction=useFinancialAction();
+  const savingPayOut=useRef(false);
   if (!core) return <TindioScreen><TindioFeedback description="Loading the current business and shift context." kind="loading" title="Loading shift" /></TindioScreen>;
 
   const binding = terminal.identity?.binding;
@@ -104,7 +108,16 @@ export default function ShiftScreen() {
   const cash = async (movementType: "PAY_IN" | "PAY_OUT") => {
     if (movementPending || !active || offline || !matches || (movementType === "PAY_IN" ? !canPayIn : !canPayOut)) return;
     const signature = `${active.id}:${movementType}:${countedCash}:${note.trim()}`;
-    const key = movementAttempt?.signature === signature ? movementAttempt.key : Crypto.randomUUID();
+    const key = movementType==='PAY_IN'&&movementAttempt?.signature === signature ? movementAttempt.key : Crypto.randomUUID();
+    if(movementType==='PAY_OUT'){
+      const parsed=cashMovementSchema.safeParse({shiftId:active.id,movementType,amount:countedCash,reason:note.trim(),idempotencyKey:key});
+      if(!parsed.success){setMessage('Enter a valid amount and reason.');return;}
+      if(savingPayOut.current||!terminal.identity||!binding)return;
+      savingPayOut.current=true;setMovementPending('PAY_OUT');
+      try{await startFinancialAction({organizationId:core.organization.id,employeeId:core.employee.id,deviceId:terminal.identity.credential.deviceId,storeId:binding.storeId,registerId:binding.registerId},{kind:'PAY_OUT',values:{...parsed.data,movementType:'PAY_OUT'}});}
+      catch(error){setMessage(error instanceof Error?error.message:'Pay-out could not be saved. No new pay-out was sent.');}
+      finally{savingPayOut.current=false;setMovementPending(null);}return;
+    }
     setMovementAttempt({ signature, key });
     setMovementPending(movementType);
     try {

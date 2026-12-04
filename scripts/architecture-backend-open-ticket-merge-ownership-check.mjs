@@ -33,19 +33,17 @@ test("owned merge preserves context, validation order, custody, and envelopes", 
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("merge runtime verifies Supabase claims and mutates only through Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/open-ticket-merge-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+test("merge runtime verifies configured provider claims and mutates only through Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/open-ticket-merge-runtime.ts");
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   assert.match(runtime, /get_pos_bootstrap_core_v2/);
   assert.match(runtime, /\.rpc\(\s*POS_OPEN_TICKET_MERGE_RPC/);
   for (const header of [
     "x-tindio-device-id", "x-tindio-device-secret", "x-tindio-app-version",
   ]) assert.match(runtime, new RegExp(`["']${header}["']`));
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /service[_-]?role|DATABASE_URL/i);
 });
 

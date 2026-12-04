@@ -112,7 +112,7 @@ test("original E5 persists and restores only the Neon session cookie", async () 
   assert.equal(JSON.stringify(sqliteCustody), custodyBefore);
 });
 
-test("original E5 wiring keeps Supabase default and custody modules outside Auth", async () => {
+test("E5 current wiring uses guarded Neon auth and keeps custody outside the adapter", async () => {
   const [adapter, environment, neon, session, device, outbox] = await Promise.all([
     read("apps/mobile/src/features/session/auth-provider.ts"),
     read("apps/mobile/src/lib/env.ts"),
@@ -121,7 +121,8 @@ test("original E5 wiring keeps Supabase default and custody modules outside Auth
     read("apps/mobile/src/features/device/device-store.ts"),
     read("apps/mobile/src/db/outbox.ts"),
   ]);
-  assert.match(adapter, /neonProofEnabled \? \["supabase", "neon"\] : \["supabase"\]/);
+  assert.match(adapter, /if \(!neonMobileAuthEnabled/);
+  assert.match(adapter, /mobileAuth: MobileAuthSessionAdapter = createNeonMobileAuth/);
   assert.match(adapter, /storage: secureStorage/);
   assert.match(environment, /EXPO_PUBLIC_TINDIO_AUTH_PROOF_MODE/);
   assert.match(environment, /EXPO_PUBLIC_NEON_AUTH_BASE_URL/);

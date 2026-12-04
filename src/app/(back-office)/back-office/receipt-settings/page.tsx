@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/back-office/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReceiptSettingsManager } from "@/features/receipts/receipt-settings-manager";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Receipt Settings" };
 

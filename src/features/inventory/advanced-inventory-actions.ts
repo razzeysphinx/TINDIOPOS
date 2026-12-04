@@ -32,8 +32,8 @@ import {
 } from "@/features/inventory/inventory-permissions";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
 import { postgresCodeMessage, validationFailure } from "@/lib/server/db-errors";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 import { receivePosStockTransfer } from "@/features/inventory/pos-transfer-service";
 
 export type AdvancedInventoryActionResult<T = undefined> =

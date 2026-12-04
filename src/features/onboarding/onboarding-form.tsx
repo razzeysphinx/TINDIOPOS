@@ -43,7 +43,7 @@ const fields: Array<{
   },
 ];
 
-export function OnboardingForm() {
+export function OnboardingForm({ createAction = createBusinessAction }: { createAction?: (values: OnboardingValues) => Promise<OnboardingActionResult> } = {}) {
   const router = useRouter();
   const [result, setResult] = useState<OnboardingActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -60,7 +60,7 @@ export function OnboardingForm() {
   const submit = form.handleSubmit((values) => {
     setResult(null);
     startTransition(async () => {
-      const nextResult = await createBusinessAction(values);
+      const nextResult = await createAction(values);
       setResult(nextResult);
 
       if (nextResult.ok) {

@@ -10,7 +10,7 @@ import {
   type ShiftActionResult,
 } from "@/features/shifts/service";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export type { OpenShiftActionResult, ShiftActionResult } from "@/features/shifts/service";
 

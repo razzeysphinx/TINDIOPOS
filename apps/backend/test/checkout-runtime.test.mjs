@@ -7,11 +7,11 @@ test("checkout runtime sends context, checkout, and warning RPCs only to Neon", 
   const observed = [];
   const runtime = createOwnedCheckoutDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed.push(request.clone());
       if (request.url.includes("/checkout_advanced_sale")) return Response.json([]);
       if (request.url.includes("/get_checkout_stock_warning")) return Response.json(2);

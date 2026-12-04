@@ -10,6 +10,7 @@ export async function POST(request: Request): Promise<Response> {
         connectionString: process.env.NEON_STATION_DATABASE_URL,
         signingKeyHex: process.env.TINDIO_OPERATOR_GRANT_KEY_HEX,
         createRequestId: randomUUID,
+        browseEnabled: process.env.TINDIO_STATION_CATALOG_BROWSE_ENABLED === "true",
       }));
   } catch {
     const requestId = randomUUID();

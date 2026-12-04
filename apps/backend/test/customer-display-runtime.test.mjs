@@ -3,15 +3,40 @@ import test from "node:test";
 
 import { createOwnedCustomerDisplayDependencies } from "../dist/src/pos/customer-display-runtime.js";
 
+test("Neon customer-display verification rejects a legacy token without consulting Supabase", async () => {
+  const observed = [];
+  const runtime = createOwnedCustomerDisplayDependencies({
+    environment: {
+      TINDIO_AUTH_PROVIDER: "neon",
+      TINDIO_AUTH_CUTOVER_MODE: "enabled",
+      NEON_AUTH_BASE_URL: "https://ep-fixture.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-fixture.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+      NEON_DATA_API_URL: "https://data.example.test/rest/v1",
+    },
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
+      observed.push(request);
+      return Response.json({ id: "legacy-user", aud: "authenticated" });
+    },
+  });
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: "legacy-user", role: "authenticated", exp: 4_000_000_000 })}.c2lnbmF0dXJl`;
+  const result = await runtime.verifyClaims(token);
+  assert.equal(result.data, null);
+  assert.ok(result.error);
+  assert.equal(observed.length, 0);
+});
+
 test("customer-display runtime sends both RPC calls only to Neon", async () => {
   const observed = [];
   const runtime = createOwnedCustomerDisplayDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed.push(request);
       return Response.json({ ok: true });
     },

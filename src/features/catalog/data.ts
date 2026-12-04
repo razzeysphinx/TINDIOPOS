@@ -6,7 +6,7 @@ import type {
   CatalogWorkspace,
 } from "@/features/catalog/catalog-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 import { loadCatalogReadBundleResult } from "@/features/catalog/catalog-read-model";
 
 function normalizeRestockPolicy(

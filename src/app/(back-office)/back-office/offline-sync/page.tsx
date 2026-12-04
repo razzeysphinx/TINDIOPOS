@@ -27,7 +27,7 @@ import {
 } from "@/lib/server/back-office-store-scope";
 import {
   createClient,
-} from "@/lib/supabase/server";
+} from "@/lib/database/server";
 
 export const metadata = {
   title: "Sync Control Center",

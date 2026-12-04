@@ -1,12 +1,10 @@
-name: TINDIO Baseline Certification
+name: TINDIO PostgreSQL Baseline Checks
 
 on:
   push:
-    branches:
-      - TINDIO-PREPRODUCTION
+    branches: [TINDIO-PREPRODUCTION]
   pull_request:
-    branches:
-      - TINDIO-PREPRODUCTION
+    branches: [TINDIO-PREPRODUCTION]
   workflow_dispatch:
 
 permissions:
@@ -18,98 +16,66 @@ concurrency:
 
 jobs:
   certify:
-    name: certify
     runs-on: ubuntu-latest
     timeout-minutes: 90
-
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: tindio_test_certification
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TINDIO_LOCAL_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:5432/tindio_test_certification
     steps:
-      - name: Checkout exact commit
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-          run_install: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Prove Docker runtime
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.34.5, run_install: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Official Debian PostgreSQL images support extension packages via apt:
+      # https://github.com/docker-library/docs/blob/master/postgres/README.md
+      - name: Provision pgTAP and function lint in isolated PostgreSQL service
         run: |
-          docker version
-          docker info
-
-      - name: Start isolated local Supabase
-        run: pnpm exec supabase start
-
-      - name: Bind application environment to local Supabase only
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          STATUS="$(pnpm exec supabase status --output json)"
-
-          API_URL="$(printf '%s' "$STATUS" | jq -r '.API_URL')"
-          PUBLISHABLE_KEY="$(printf '%s' "$STATUS" | jq -r '.PUBLISHABLE_KEY // .ANON_KEY')"
-
-          test -n "$API_URL"
-          test "$API_URL" != "null"
-          test -n "$PUBLISHABLE_KEY"
-          test "$PUBLISHABLE_KEY" != "null"
-
-          case "$API_URL" in
-            http://127.0.0.1:*|http://localhost:*)
-              ;;
-            *)
-              echo "Refusing non-local Supabase URL"
-              exit 1
-              ;;
-          esac
-
-          echo "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
-
-      - name: Run authoritative TINDIO certification
-        run: pnpm certify
-
-      - name: Run Phase 12 composite production concurrency certification
-        run: node scripts/composite-production-concurrency-certification.mjs
-
-      - name: Run Phase 02 bearer-auth certification
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/TINDIO-PREPRODUCTION'
-        run: pnpm certify:phase-02:bearer-auth
-
-      - name: Run migration rehearsal on default branch and pull requests
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/TINDIO-PREPRODUCTION'
-        run: node scripts/phase-14-migration-rehearsal.mjs
-
-      - name: Run isolated restore drill on default branch and pull requests
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/TINDIO-PREPRODUCTION'
-        run: node scripts/phase-14-local-restore-drill.mjs
-
-      - name: Verify protected generated/database tree stayed clean
-        shell: bash
-        run: |
-          test -z "$(git status --porcelain --untracked-files=all -- \
-            archive/database/supabase-migrations \
-            src/lib/supabase/database.types.ts)"
-
-      - name: Final whitespace validation
-        run: git diff --check
-
-      - name: Stop isolated local Supabase
+          docker exec --user root ${{ job.services.postgres.id }} apt-get update
+          docker exec --user root ${{ job.services.postgres.id }} apt-get install -y --no-install-recommends postgresql-18-pgtap postgresql-18-plpgsql-check
+      - name: Verify canonical SQL and immutable archive
+        run: pnpm test:db:canonical-install
+      - name: Install canonical disposable PostgreSQL fixture
+        env:
+          TINDIO_DATABASE_INSTALL: 'YES'
+        run: node scripts/database/install-local.mjs
+      - name: Execute all preserved SQL tests
+        run: node scripts/database/test-local.mjs
+      - name: Check PostgreSQL catalog integrity
+        run: node scripts/database/check-local-catalog.mjs
+      - name: Verify function lint detects invalid bodies and trigger contexts
+        run: pnpm test:db:function-lint
+      - name: Lint application PL/pgSQL functions
+        run: node scripts/database/lint-local.mjs
+      - name: Run all ten concurrency scenarios and harness regression
+        run: pnpm test:db:concurrency
+      - name: Verify financial refund concurrency
+        run: pnpm test:db:refund-concurrency
+      - name: Verify PostgreSQL type catalog and driver integration
+        run: pnpm test:db:type-catalog
+      - name: Verify checked-in generated type stability
+        run: node scripts/database/verify-types.mjs
+      - name: Report additional full-certification gates
         if: always()
-        run: pnpm exec supabase stop --no-backup || true
+        run: |
+          echo 'This workflow checks PostgreSQL baseline, pgTAP, catalog, PL/pgSQL function lint, ten concurrency scenarios, generated types, static and archive integrity. Check each step result; this summary does not establish a pass.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Full pnpm certify:db remains blocked until its isolated Neon browser target, local TLS files and Playwright Chromium are configured and the browser gate passes. This baseline workflow does not execute that hosted-service gate. The first generated-type refresh must be reviewed before type stability can pass.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Run authoritative static certification
+        run: pnpm certify:static
+      - name: Verify protected historical archive stayed clean
+        run: test -z "$(git status --porcelain --untracked-files=all -- archive/database/supabase-migrations)"
+      - run: git diff --check

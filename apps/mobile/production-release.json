@@ -8,7 +8,7 @@
   "endpoints": {
     "tindioApiOrigin": "https://tindiopos.vercel.app",
     "authProvider": "neon",
-    "neonAuthBaseUrl": "https://ep-wandering-voice-b5w9m9db.neonauth.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery/auth",
+    "neonAuthBaseUrl": "https://ep-autumn-grass-b5cnwmz5.neonauth.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery/auth",
     "authOrigin": "https://tindiopos.vercel.app"
   },
   "signing": {

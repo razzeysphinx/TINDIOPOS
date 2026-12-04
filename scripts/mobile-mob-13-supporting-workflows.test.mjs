@@ -46,19 +46,26 @@ test("Slice 12 preserves stable operation identity and prevents duplicate activa
   assert.match(routes.shift, /movementAttempt\?\.signature === signature[\s\S]*movementAttempt\.key/);
   assert.match(routes.shift, /if \(movementPending/);
   assert.match(routes.transfers, /operationId/);
-  assert.match(routes.transfers, /if \(receiving/);
-  assert.match(routes.timeClock, /attempt\?\.signature === signature[\s\S]*attempt\.key/);
-  assert.match(routes.timeClock, /if \(pendingAction/);
+  assert.match(routes.transfers, /const mutation = guard\.mutation\(\);[\s\S]*?if \(!mutation\) return/);
+  assert.match(routes.timeClock, /attempt\.current\?\.signature === signature[\s\S]*attempt\.current\.key/);
+  assert.match(routes.timeClock, /const mutation = guard\.mutation\(\);[\s\S]*?if \(!mutation\) return/);
   assert.match(routes.receipt, /idempotencyKey: deliveryKey/);
-  assert.match(routes.receipt, /idempotencyKey: refundKey/);
+  assert.match(routes.receipt, /if\(savingRefund\.current\|\|refundPending/);
+  assert.match(routes.receipt, /await startFinancialAction\([\s\S]*?kind:'REFUND'/);
+  const financialRecovery = read("apps/mobile/src/features/session/financial-action-recovery.tsx");
+  assert.match(financialRecovery, /const key=original\.draft\.values\.idempotencyKey/);
+  assert.match(financialRecovery, /refundPosV2Receipt\(org,d\.receiptId,\{\.\.\.d\.values/);
   assert.match(routes.receipt, /if \(deliveryPending/);
   assert.match(routes.receipt, /refundPending/);
-  assert.match(routes.tickets, /if \(pendingAction\) return/);
+  assert.match(routes.tickets, /const mutation = guard\.mutation\(\);[\s\S]*?if \(!mutation\) return/);
+  const guard = read("apps/mobile/src/features/cashier/supporting-route-guard.ts");
+  assert.match(guard, /if \(!state\.current\.active \|\| state\.current\.mutation\) return null/);
+  assert.match(guard, /state\.current\.mutation = true/);
 });
 
 test("Slice 12 preserves custody, store scope, and supervised recovery", () => {
-  assert.match(routes.receipts, /searchLocalReceipts\(core\.organization\.id, core\.storeIds/);
-  assert.match(routes.receipts, /searchCachedReceiptSummaries\(core\.organization\.id, core\.storeIds/);
+  assert.match(routes.receipts, /searchLocalReceipts\(core\.organization\.id,\s*core\.storeIds/);
+  assert.match(routes.receipts, /searchCachedReceiptSummaries\(core\.organization\.id,\s*core\.storeIds/);
   assert.match(routes.shift, /prepareShiftFinalization/);
   assert.match(routes.shift, /completeShiftFinalizationGuard/);
   assert.match(routes.settings, /canReleaseTransactionCustody/);

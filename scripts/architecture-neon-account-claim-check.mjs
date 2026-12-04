@@ -12,7 +12,7 @@ test("Neon account claim remains gated and non-enumerating", async () => {
     read("src/app/auth/neon/complete/route.ts"),
     read("src/app/api/auth/token/route.ts"),
     read("src/features/pos/pos-v2-browser-api.ts"),
-    read("src/lib/supabase/server.ts"),
+    read("src/lib/database/server.ts"),
     read("src/lib/auth/neon-web-proof.ts"),
     read("src/lib/auth/neon-read-only-token.ts"),
     read("src/lib/auth/dal.ts"),

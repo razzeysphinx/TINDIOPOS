@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPosQuantity } from "@tindio/contracts/cart";
 
 export const POS_OPEN_TICKET_SAVE_PATH = "/api/pos/v2/tickets/save" as const;
 export const POS_OPEN_TICKET_SAVE_RPC = "save_open_ticket_v2" as const;
@@ -25,7 +26,7 @@ export const openTicketCartLineSchema = z.object({
   productId: z.uuid(),
   variantId: z.uuid().nullable(),
   quantity: z.number().min(0.001).max(10_000).refine(
-    (value) => Number.isInteger(value * 1_000),
+    isPosQuantity,
   ),
   modifierOptionIds: z.array(z.uuid()).max(50),
   productName: z.string().min(1).max(160),

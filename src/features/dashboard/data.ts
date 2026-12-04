@@ -1,12 +1,13 @@
 import "server-only";
 
 import { z } from "zod";
+import { retryNeonReportingRead } from "@/features/reports/read-rpc";
 
 import type { BeginnerSetupItem } from "@/features/dashboard/beginner-setup-types";
 import type { ReportFilter } from "@/features/reports/reporting";
 import { hasAnyPermission, hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 const dashboardOperationalSnapshotSchema = z.object({
   access: z.object({
@@ -64,19 +65,19 @@ export async function loadDashboardOperationalSnapshot(
   context: BusinessContext,
   filter: ReportFilter,
 ): Promise<DashboardOperationalSnapshot> {
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const database = supabase as unknown as {
     rpc: (name: "get_dashboard_operational_snapshot", args: Record<string, unknown>) => Promise<{
       data: Json | null;
-      error: { message: string } | null;
+      error: { code?: string; message: string } | null;
     }>;
   };
-  const { data, error } = await database.rpc("get_dashboard_operational_snapshot", {
+  const { data, error } = await retryNeonReportingRead(context, "dashboard.view", () => database.rpc("get_dashboard_operational_snapshot", {
     target_organization_id: context.organization.id,
     target_start_date: filter.startDate,
     target_end_date: filter.endDate,
     ...(filter.storeId ? { target_store_id: filter.storeId } : {}),
-  });
+  }));
 
   if (error || !data) {
     throw new Error(`Unable to load dashboard operations: ${error?.message ?? "No data returned"}`);
@@ -97,7 +98,7 @@ export async function loadBeginnerSetupItems(
     return null;
   }
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const organizationId = context.organization.id;
   const readiness = await (supabase as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: Json | null; error: { code?: string; message: string } | null }>;

@@ -12,7 +12,7 @@ import type {
   CustomerSummary,
 } from "@/features/customers/customer-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export async function loadCustomersOverview(
   context: BusinessContext,

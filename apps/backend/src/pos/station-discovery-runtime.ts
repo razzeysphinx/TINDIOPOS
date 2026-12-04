@@ -1,3 +1,6 @@
+import type {StationOperationsDependencies} from "./station-operations-owned.js";
+import type {StationWorkspaceDependencies} from "./station-workspace-owned.js";
+import {isStationSupportAction} from "@tindio/contracts/station-support";
 import pg from "pg";
 
 import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
@@ -54,11 +57,28 @@ export function createStationDiscoveryDependencies({
       const params = [args.target_organization_id, args.target_device_id,
         args.target_secret, args.target_app_version];
       let query: string;
-      if (name === "get_pos_station_bootstrap_v1") {
+      if (name === "get_pos_station_outage_recovery_v1") {
+        query = "select public.get_pos_station_outage_recovery_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result";
+        params.push(args.target_session_id,args.target_permit_id);
+      } else if (name === "replay_pos_station_outage_sale_v1") {
+        query = "select public.replay_pos_station_outage_sale_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb) as result";
+        params.push(JSON.stringify(args.target_event));
+      } else if (name === "close_pos_station_outage_permit_v1") {
+        query = "select public.close_pos_station_outage_permit_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid,$7::jsonb,$8::bigint) as result";
+        params.push(args.target_session_id, args.target_permit_id, JSON.stringify(args.target_events), args.target_total_minor);
+      } else if(name==="issue_pos_station_outage_permit_v1"){
+        query="select public.issue_pos_station_outage_permit_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::uuid,$8::timestamptz) as result";
+        params.push(args.target_session_id,args.target_process_nonce,args.target_permit_id,args.target_grant_expires_at);
+      } else if(name==="get_pos_station_offline_workspace_v1"){
+        query="select public.get_pos_station_offline_workspace_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid) as result";params.push(args.target_session_id);
+      } else if (name === "get_pos_station_bootstrap_v1") {
         query = "select public.get_pos_station_bootstrap_v1($1::uuid,$2::uuid,$3::text,$4::text) as result";
       } else if (name === "list_pos_station_operators_v1") {
         query = "select public.list_pos_station_operators_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
         params.push(args.target_search);
+      } else if (name === "unlock_pos_station_pin_v1") {
+        query = "select public.unlock_pos_station_pin_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
+        params.push(args.target_pin);
       } else if (name === "unlock_pos_station_employee_v1") {
         query = "select public.unlock_pos_station_employee_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text) as result";
         params.push(args.target_employee_id, args.target_pin);
@@ -77,7 +97,7 @@ export function createStationDiscoveryDependencies({
       } else if (name === "revalidate_pos_station_offline_manifest_v1") {
         query = "select public.revalidate_pos_station_offline_manifest_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::uuid) as result";
         params.push(args.target_manifest_id, args.target_verifier_id);
-      } else if (name === "replay_pos_station_offline_cash_sale_v1") {
+      } else if (name === "replay_pos_station_offline_cash_sale_v1"||name === "replay_pos_station_offline_cash_sale_v2") {
         query = "select public.replay_pos_station_offline_cash_sale_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::bigint,$7::text,$8::timestamptz,$9::uuid,$10::uuid,$11::uuid,$12::uuid,$13::bigint,$14::bigint,$15::bigint,$16::bigint,$17::bigint,$18::uuid,$19::jsonb,$20::uuid,$21::bigint) as result";
         params.push(args.target_event_id, args.target_device_sequence,
           args.target_local_receipt_reference, args.target_local_created_at,
@@ -87,6 +107,10 @@ export function createStationDiscoveryDependencies({
           args.target_trusted_time_sec, args.target_trusted_sequence,
           args.target_idempotency_key, JSON.stringify(args.target_items),
           args.target_cash_method_id, args.target_tendered_minor);
+          if(name==="replay_pos_station_offline_cash_sale_v2"){
+            query=query.replace("replay_pos_station_offline_cash_sale_v1(","replay_pos_station_offline_cash_sale_v2(").replace("$21::bigint)","$21::bigint,$22::bigint,$23::text)");
+            params.push(args.target_expected_total_minor,args.target_currency_code);
+          }
       } else {
         throw new Error("Unknown station RPC");
       }
@@ -106,12 +130,12 @@ export function createStationCashCheckoutDependencies(
     signingKeyHex: options.signingKeyHex,
     checkout: async (args) => {
       const response = await database.query(
-        "select public.checkout_pos_station_cash_v1($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint) as result",
+        args.target_configuration_version===4?"select public.checkout_pos_station_cash_v4($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint,$12::bigint,$13::jsonb,$14::uuid) as result":args.target_configuration_version===3?"select public.checkout_pos_station_cash_v3($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint,$12::bigint,$13::jsonb) as result":args.target_configuration_version===2?"select public.checkout_pos_station_cash_v2($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint,$12::bigint) as result":"select public.checkout_pos_station_cash_v1($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::uuid,$8::uuid,$9::jsonb,$10::uuid,$11::bigint) as result",
         [args.target_organization_id, args.target_store_id, args.target_register_id,
           args.target_device_id, args.target_secret, args.target_app_version,
           args.target_session_id, args.target_idempotency_key,
           JSON.stringify(args.target_items), args.target_cash_method_id,
-          args.target_tendered_minor],
+            args.target_tendered_minor,...(args.target_configuration_version!==undefined?[args.target_expected_total_minor]:[]),...((args.target_configuration_version===3||args.target_configuration_version===4)?[JSON.stringify(args.target_pricing)]:[]),...(args.target_configuration_version===4?[args.target_approval_request_id]:[])],
       );
       return response.rows[0]?.result ?? null;
     },
@@ -119,19 +143,22 @@ export function createStationCashCheckoutDependencies(
 }
 
 export function createStationCashCatalogDependencies(
-  options: Options & { signingKeyHex: string | undefined },
+  options: Options & { signingKeyHex: string | undefined; browseEnabled?: boolean },
 ): StationCashCatalogDependencies {
   const url = validatedConnectionString(options.connectionString);
   const database = options.pool ?? pooledConnection(url);
   return {
     ...createStationDiscoveryDependencies(options),
     signingKeyHex: options.signingKeyHex,
+    browseEnabled: options.browseEnabled === true,
     loadCashCatalog: async (args) => {
       const response = await database.query(
-        "select public.get_pos_station_cash_catalog_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::integer) as result",
+        args.target_browse
+          ? args.target_configuration_version===4?"select public.get_pos_station_cash_catalog_v5($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::jsonb) as result":args.target_configuration_version===3?"select public.get_pos_station_cash_catalog_v4($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::jsonb) as result":args.target_configuration_version===2?"select public.get_pos_station_cash_catalog_v3($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::jsonb) as result":"select public.get_pos_station_cash_catalog_v2($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::jsonb) as result"
+          : "select public.get_pos_station_cash_catalog_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::integer) as result",
         [args.target_organization_id, args.target_device_id, args.target_secret,
           args.target_app_version, args.target_session_id, args.target_search,
-          args.target_limit],
+          args.target_browse ? JSON.stringify(args.target_browse) : args.target_limit],
       );
       return response.rows[0]?.result ?? null;
     },
@@ -222,4 +249,19 @@ export function createStationShiftDependencies(
       return response.rows[0]?.result ?? null;
     },
   };
+}
+
+
+export function createStationOperationsDependencies(options: Options & {signingKeyHex:string|undefined;enabled:boolean}):StationOperationsDependencies {
+  const database=options.pool??pooledConnection(validatedConnectionString(options.connectionString));
+  return {...createStationDiscoveryDependencies(options),signingKeyHex:options.signingKeyHex,enabled:options.enabled,
+    operations:async args=>(await database.query((args.target_payload as {action?:string})?.action?.startsWith('approval-')?"select public.station_discount_approval_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::jsonb) as result":"select public.station_operations_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::jsonb) as result",
+      [args.target_organization_id,args.target_device_id,args.target_secret,args.target_app_version,args.target_session_id,JSON.stringify(args.target_payload)])).rows[0]?.result??null};
+}
+
+export function createStationWorkspaceDependencies(options:Options & {signingKeyHex:string|undefined;enabled:boolean}):StationWorkspaceDependencies {
+  const database=options.pool??pooledConnection(validatedConnectionString(options.connectionString));
+  return {...createStationDiscoveryDependencies(options),signingKeyHex:options.signingKeyHex,enabled:options.enabled,
+    workspace:async args=>(await database.query(isStationSupportAction(String((args.target_payload as {action?:string})?.action))?'select public.station_workspace_support_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::jsonb) as result':'select public.station_workspace_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid,$6::jsonb) as result',
+      [args.target_organization_id,args.target_device_id,args.target_secret,args.target_app_version,args.target_session_id,JSON.stringify(args.target_payload)])).rows[0]?.result??null};
 }

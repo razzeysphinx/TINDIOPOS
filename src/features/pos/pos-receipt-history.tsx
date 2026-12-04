@@ -57,6 +57,8 @@ function receiptRefunds(detail: PosReceiptDetail): ReceiptRefund[] {
     reason: refund.reason,
     paymentName: refund.paymentName,
     paymentReference: refund.paymentReference,
+    loyaltyPointsRestored: refund.loyaltyPointsRestored,
+    loyaltyValueRestoredMinor: refund.loyaltyValueRestoredMinor,
     items: refund.items.map((item) => ({ id: item.id, name: item.name, quantity: item.quantity, unit: item.unit, lineTotalMinor: item.lineTotalMinor })),
   }));
 }

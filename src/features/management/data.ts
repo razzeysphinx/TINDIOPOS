@@ -3,7 +3,7 @@ import "server-only";
 import type { ManagementDisplaySessionRow, ManagementEmployeeDetail, ManagementEmployeesWorkspace, ManagementRegisterDrawerData, ManagementRegisterOperationalDrawerData, ManagementRegistersWorkspace, ManagementRolesWorkspace, ManagementStoreDrawerData, ManagementStoreRegisterOverviewRow, ManagementStoreRow } from "@/features/management/management-types";
 import { loadManagementReadBundleResult, type ManagementReadNeed } from "@/features/management/management-read-model";
 import { hasAnyPermission, hasOrganizationWideStoreScope, hasPermission, hasStoreAccess, type BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 async function managementBundle(context: BusinessContext, needs: readonly ManagementReadNeed[]) {
   const client = await createClient();

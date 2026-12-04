@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 test("Phase 14 offline inventory intelligence implementation contract", () => {
   const model = fs.readFileSync(
@@ -77,10 +78,7 @@ test("Phase 14 offline inventory intelligence implementation contract", () => {
     "Phase 14 must not expand the outbox operation set",
   );
 
-  assert.ok(
-    schema.includes("export const TINDIO_LOCAL_SCHEMA_VERSION = 14;"),
-    "Phase 14 must not introduce an unnecessary local SQLite migration",
-  );
+  assertLocalSchemaEvolution(schema, 17);
 
   assert.doesNotMatch(
     model,

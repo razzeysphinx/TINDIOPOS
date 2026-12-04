@@ -3,16 +3,7 @@ import type { BusinessType } from "@tindio/contracts";
 export { businessTypes, isBusinessType } from "@tindio/contracts";
 export type { BusinessType } from "@tindio/contracts";
 
-export const businessTypeLabels: Record<BusinessType, string> = {
-  retail: "Retail",
-  grocery: "Grocery",
-  convenience_store: "Convenience store",
-  restaurant_cafe: "Restaurant / cafe",
-  bar: "Bar",
-  wholesale: "Wholesale",
-  service: "Service",
-  other: "Other",
-};
+export { businessTypeLabels } from "@tindio/contracts";
 
 export const featureDefinitions = [
   { key: "inventory", label: "Inventory", description: "Stock levels, movements, counts, and inventory management." },

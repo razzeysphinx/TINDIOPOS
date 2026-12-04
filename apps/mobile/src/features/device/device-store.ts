@@ -1,3 +1,5 @@
+import {posDeviceCredentialSchema} from "@tindio/contracts/device";
+import {z} from "zod";
 import * as Crypto from "expo-crypto";
 import Constants from "expo-constants";
 import type { PosDeviceBinding, PosDeviceCredential } from "@tindio/contracts";
@@ -39,4 +41,22 @@ export async function loadActiveMobileDeviceIdentity() {
     }
   } catch { return null; }
   return null;
+}
+
+/** Startup distinguishes missing enrollment from unreadable/corrupt saved identity. */
+export async function inspectActiveMobileDeviceIdentity():Promise<{kind:"NONE"|"PRESENT"|"UNAVAILABLE";identity:MobileDeviceIdentity|null}> {
+  try {
+    const pointer=await secureStorage.getItem(activeStationKey);
+    const identity=await loadActiveMobileDeviceIdentity();
+    if(identity){
+      if(!z.uuid().safeParse(identity.organizationId).success || !posDeviceCredentialSchema.safeParse(identity.credential).success)
+        return {kind:"UNAVAILABLE",identity:null};
+      return {kind:"PRESENT",identity};
+    }
+    if(pointer)return {kind:"UNAVAILABLE",identity:null};
+    // An absent pointer must not turn held station work into a fresh setup path.
+    const held=await (await getTindioDatabase()).getFirstAsync<{count:number}>(
+      "SELECT (SELECT COUNT(*) FROM station_cash_drafts)+(SELECT COUNT(*) FROM station_cash_checkout_intents WHERE acknowledged_at IS NULL)+(SELECT COUNT(*) FROM station_cash_pay_in_intents WHERE acknowledged_at IS NULL)+(SELECT COUNT(*) FROM station_offline_checkout_intents WHERE acknowledged_at IS NULL) AS count");
+    return {kind:held?.count?"UNAVAILABLE":"NONE",identity:null};
+  } catch {return {kind:"UNAVAILABLE",identity:null};}
 }

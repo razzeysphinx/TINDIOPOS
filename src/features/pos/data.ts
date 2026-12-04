@@ -13,8 +13,8 @@ import {
   hasPermission,
   type BusinessContext,
 } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 import { loadPosBootstrapBundleResult } from "@/features/pos/pos-bootstrap-data";
 import type {
   PosActiveShift,

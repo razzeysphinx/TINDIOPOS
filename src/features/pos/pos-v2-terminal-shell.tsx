@@ -1,5 +1,7 @@
 "use client";
 
+import {assertAccountPosQueueScope,ACCOUNT_POS_QUEUE_RECOVERY_REQUIRED} from "@/features/offline/browser-custody";
+
 import {
   AlertTriangle,
   LoaderCircle,
@@ -72,6 +74,7 @@ type PosV2Core =
 
 type StartupError = {
   requestId: string | null;
+  message?:string;
 };
 
 type ReferenceState =
@@ -117,7 +120,7 @@ function StartupScreen({
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {isError
-            ? "Please try again. Your existing offline checkout queue is unchanged."
+            ? error?.message??"Please try again. Your existing offline checkout queue is unchanged."
             : "Preparing your authorized POS workspace…"}
         </p>
         {error?.requestId ? (
@@ -171,7 +174,7 @@ function DomainWarning({
   );
 }
 
-export function PosV2TerminalShell() {
+export function PosV2TerminalShell({requiredOrganizationId,requiredDeviceId}:{requiredOrganizationId?:string;requiredDeviceId?:string}={}) {
   const router =
     useRouter();
   const [core, setCore] =
@@ -200,8 +203,10 @@ export function PosV2TerminalShell() {
 
       try {
         const response =
-          await fetchPosV2Core();
+          await fetchPosV2Core(requiredOrganizationId);
+        if(requiredOrganizationId&&response.core.organization.id!==requiredOrganizationId)throw new Error("Station organization changed.");
 
+        if(requiredOrganizationId&&requiredDeviceId)await assertAccountPosQueueScope(`${response.core.organization.id}:${response.core.profileId}`,requiredOrganizationId,requiredDeviceId);
         setCore(response.core);
         setReference(EMPTY_REFERENCE);
         setReferenceState("loading");
@@ -226,6 +231,7 @@ export function PosV2TerminalShell() {
         }
 
         setCoreError({
+          message:error instanceof Error&&error.message===ACCOUNT_POS_QUEUE_RECOVERY_REQUIRED?error.message:undefined,
           requestId:
             error instanceof PosV2ApiError
               ? error.requestId
@@ -233,7 +239,7 @@ export function PosV2TerminalShell() {
         });
         setCoreState("error");
       }
-    }, [router]);
+    }, [router,requiredOrganizationId,requiredDeviceId]);
 
   const refreshReference =
     useCallback(async () => {

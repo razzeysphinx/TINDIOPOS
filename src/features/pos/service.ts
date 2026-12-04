@@ -14,7 +14,7 @@ import {
   type PosFavoriteTileActionResult,
 } from "@tindio/contracts/favorite-tile";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export async function setPosFavoriteTile({
   context,

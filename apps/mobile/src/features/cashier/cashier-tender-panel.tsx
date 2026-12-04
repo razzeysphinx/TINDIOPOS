@@ -16,6 +16,9 @@ export type CashierSaleResult = {
 };
 
 type CashierTenderPanelProps = {
+  loyalty?:{input:string;maximumPoints:number;redemptionMinor:number;valid:boolean;onChange:(value:string)=>void};
+  onReceipts?:()=>void;
+  offlineControlsEnabled?:boolean;
   currencyCode: string;
   totalMinor: number;
   cashTender: string;
@@ -41,6 +44,8 @@ type CashierTenderPanelProps = {
 };
 
 export function CashierTenderPanel({
+  loyalty,
+  offlineControlsEnabled=true,
   currencyCode,
   totalMinor,
   cashTender,
@@ -62,7 +67,7 @@ export function CashierTenderPanel({
   onCashTender,
   onSaveOffline,
   onCompleteOnline,
-  onDismissResult,
+  onDismissResult,onReceipts,
 }: CashierTenderPanelProps) {
   const { isLargeText, viewportClass } = useTindioResponsiveLayout();
   const stacked = isLargeText || viewportClass === "compact-phone";
@@ -71,6 +76,7 @@ export function CashierTenderPanel({
     return (
       <SaleResult
         currencyCode={currencyCode}
+        onReceipts={onReceipts}
         onDismiss={onDismissResult}
         result={saleResult}
       />
@@ -84,8 +90,8 @@ export function CashierTenderPanel({
       <View style={[styles.heading, stacked ? styles.stacked : null]}>
         <View style={styles.headingCopy}>
           <Text style={styles.eyebrow}>PAYMENT</Text>
-          <Text accessibilityRole="header" style={styles.title}>Cash tender</Text>
-          <Text style={styles.description}>Confirm the amount received before accepting this sale.</Text>
+          <Text accessibilityRole="header" style={styles.title}>{totalMinor===0?'Confirm payment':'Cash tender'}</Text>
+          <Text style={styles.description}>{totalMinor===0?'Loyalty points cover this sale.':'Confirm the amount received before accepting this sale.'}</Text>
         </View>
         <View style={[styles.amountDue, stacked ? styles.alignStart : null]}>
           <Text style={styles.amountLabel}>Amount due</Text>
@@ -95,8 +101,10 @@ export function CashierTenderPanel({
         </View>
       </View>
 
-      <TindioInput
+      {loyalty?<View style={{gap:8}}><TindioInput label="Loyalty points to redeem" keyboardType="number-pad" value={loyalty.input} onChangeText={loyalty.onChange} editable={online&&!onlineIntent&&!onlineCheckoutPending&&!savingOffline} error={!loyalty.valid?'Check the minimum, available points and sale total.':undefined}/><Text>Available for this sale: {loyalty.maximumPoints} points · {formatMoney(loyalty.redemptionMinor,currencyCode)} applied</Text>{!online?<Text>Loyalty redemption requires a connection.</Text>:null}</View>:null}
+      {totalMinor>0?<TindioInput
         accessibilityLabel="Cash tendered"
+        editable={!onlineCheckoutPending && !savingOffline && !onlineIntent}
         error={tenderShort ? `Enter at least ${formatMoney(totalMinor, currencyCode)}.` : undefined}
         keyboardType="decimal-pad"
         label="Cash received"
@@ -105,7 +113,7 @@ export function CashierTenderPanel({
         returnKeyType="done"
         testID="cash-tender-input"
         value={cashTender}
-      />
+      />:null}
 
       <View accessibilityLiveRegion="polite" style={[styles.changeCard, stacked ? styles.stacked : null]}>
         <Text style={styles.changeLabel}>Change due</Text>
@@ -122,12 +130,12 @@ export function CashierTenderPanel({
         />
       ) : null}
 
-      <View style={styles.readiness} testID="offline-readiness">
+      {offlineControlsEnabled?<View style={styles.readiness} testID="offline-readiness">
         <Text style={styles.readinessLabel}>Offline readiness</Text>
         <Text style={offlineSaleReady ? styles.ready : styles.notReady}>{offlineReadinessLabel}</Text>
-      </View>
+      </View>:null}
 
-      {!offlineSaleReady && hasCart ? (
+      {offlineControlsEnabled&&!offlineSaleReady && hasCart ? (
         <TindioFeedback
           description="This cart remains available while you reconnect or finish terminal preparation."
           kind="restriction"
@@ -159,9 +167,9 @@ export function CashierTenderPanel({
                 ? "Confirming sale"
                 : onlineIntent
                   ? "Retry original checkout"
-                  : "Accept cash payment"}
+                  : totalMinor===0?"Complete loyalty payment":"Accept cash payment"}
             </TindioButton>
-            <TindioButton
+            {offlineControlsEnabled?<TindioButton
               accessibilityLabel="Save offline cash sale"
               busy={savingOffline}
               disabled={offlineDisabled}
@@ -170,7 +178,7 @@ export function CashierTenderPanel({
               variant="secondary"
             >
               {savingOffline ? "Saving on this device" : "Save as offline sale"}
-            </TindioButton>
+            </TindioButton>:null}
           </>
         ) : (
           <TindioButton
@@ -194,11 +202,12 @@ export function CashierTenderPanel({
 
 function SaleResult({
   currencyCode,
-  onDismiss,
+  onDismiss,onReceipts,
   result,
 }: {
   currencyCode: string;
   onDismiss(): void;
+  onReceipts?:()=>void;
   result: CashierSaleResult;
 }) {
   const official = result.kind === "official";
@@ -229,6 +238,7 @@ function SaleResult({
           <Text style={styles.amountValue}>{formatMoney(result.changeMinor, currencyCode)}</Text>
         </View>
       </View>
+      {onReceipts?<TindioButton variant="secondary" onPress={onReceipts}>View receipts</TindioButton>:null}
       <TindioButton onPress={onDismiss}>Start next sale</TindioButton>
     </View>
   );

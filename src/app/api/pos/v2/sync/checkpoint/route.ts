@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { POS_SYNC_CHECKPOINT_DEVICE_REJECTED_MESSAGE, POS_SYNC_CHECKPOINT_INVALID_MESSAGE, POS_SYNC_CHECKPOINT_RPC, POS_SYNC_CHECKPOINT_UNAVAILABLE_MESSAGE, POS_SYNC_DEVICE_RPC } from "@tindio/contracts/sync-control";
 import { posDeviceValidationSchema } from "@/features/devices/device-schema";
 import { getPosV2BusinessContext } from "@/lib/auth/pos-v2-business-context";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 const headers = { "Cache-Control": "private, no-store" };
 type RpcClient = { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: Array<Record<string, unknown>> | null; error: { message?: string } | null }> };

@@ -5,9 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
+import { signInNeonFixture } from "../neon-fixtures";
 
 import {
   createOwnerBusiness,
@@ -22,30 +20,6 @@ test.describe.configure({
 
 const appUrl =
   "http://127.0.0.1:3100";
-
-const apiUrl =
-  process.env
-    .TINDIO_E2E_SUPABASE_URL;
-
-const publishableKey =
-  process.env
-    .TINDIO_E2E_SUPABASE_PUBLISHABLE_KEY;
-
-if (
-  !apiUrl
-  || !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/i
-    .test(apiUrl)
-) {
-  throw new Error(
-    "Phase 02 refuses a non-local Supabase URL.",
-  );
-}
-
-if (!publishableKey) {
-  throw new Error(
-    "Phase 02 requires the local Supabase publishable key.",
-  );
-}
 
 const runLabel =
   process.env
@@ -98,50 +72,8 @@ let storeBId = "";
 let ownerAToken = "";
 let scopedToken = "";
 
-function createUserClient() {
-  return createClient(
-    apiUrl!,
-    publishableKey!,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    },
-  );
-}
-
-async function signIn(
-  email: string,
-) {
-  const client =
-    createUserClient();
-
-  const {
-    data,
-    error,
-  } =
-    await client.auth
-      .signInWithPassword({
-        email,
-        password:
-          phase14Password,
-      });
-
-  if (
-    error
-    || !data.session
-  ) {
-    throw new Error(
-      `Unable to authenticate ${email}: ${error?.message ?? "missing session"}`,
-    );
-  }
-
-  return {
-    client,
-    accessToken:
-      data.session.access_token,
-  };
+async function signIn(email: string) {
+  return signInNeonFixture(email, phase14Password);
 }
 
 async function bearerFetch(

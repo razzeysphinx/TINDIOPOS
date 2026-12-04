@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { resolveBackendAuthProvider } from "../apps/backend/src/auth/provider.ts";
+import { createBackendAuthTokenVerifier, resolveBackendAuthProvider } from "../apps/backend/src/auth/provider.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -16,19 +16,21 @@ const proofEnvironment = {
     "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
 };
 
-test("E5 keeps Supabase default and gates Backend Neon selection", () => {
-  assert.equal(resolveBackendAuthProvider(undefined), "supabase");
-  assert.throws(() => resolveBackendAuthProvider("neon"));
+test("E5 selects only Neon and rejects unsafe or missing verifier configuration", () => {
+  assert.equal(resolveBackendAuthProvider(undefined), "neon");
+  assert.equal(resolveBackendAuthProvider("neon"), "neon");
+  assert.throws(() => resolveBackendAuthProvider("supabase"));
+  assert.throws(() => resolveBackendAuthProvider("unexpected"));
   assert.equal(resolveBackendAuthProvider("neon", proofEnvironment), "neon");
-
+  assert.doesNotThrow(() => createBackendAuthTokenVerifier({ environment: proofEnvironment }));
   for (const rejected of [
-    { ...proofEnvironment, TINDIO_AUTH_PROOF_MODE: "off" },
-    { ...proofEnvironment, NODE_ENV: "production" },
-    { ...proofEnvironment, VERCEL: "1" },
-    { ...proofEnvironment, VERCEL_ENV: "preview" },
+    {},
+    { ...proofEnvironment, NEON_AUTH_BASE_URL: "https://attacker.invalid/auth" },
+    { ...proofEnvironment, NEON_AUTH_BASE_URL: "http://fixture.neonauth.neon.tech/auth" },
+    { ...proofEnvironment, NEON_AUTH_BASE_URL: `${proofEnvironment.NEON_AUTH_BASE_URL}?token=fixture` },
     { ...proofEnvironment, NEON_AUTH_JWKS_URL: "https://attacker.invalid/jwks.json" },
   ]) {
-    assert.throws(() => resolveBackendAuthProvider("neon", rejected));
+    assert.throws(() => createBackendAuthTokenVerifier({ environment: rejected }));
   }
 });
 
@@ -43,7 +45,7 @@ test("E5 verifier and route enforce issuer, algorithm, role, and token secrecy",
   assert.match(provider, /algorithms: \["EdDSA"\]/);
   assert.match(provider, /issuer: configuration\.issuer/);
   assert.match(provider, /role !== "authenticated"/);
-  assert.match(provider, /client\.auth\.getClaims\(token\)/);
+  assert.match(provider, /jwtVerify\(token, keySet/);
   assert.match(service, /Cache-Control": "no-store"/);
   assert.match(service, /verifier\.provider !== "neon"/);
   assert.doesNotMatch(service, /raw:|sessionId:|accessToken|access_token/);

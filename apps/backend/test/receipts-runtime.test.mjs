@@ -7,12 +7,12 @@ test("receipts runtime sends its bounded RPC reads only to Neon", async () => {
   const observed = [];
   const runtime = createOwnedReceiptsDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
     createRequestId: () => "id",
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed.push(request);
       return Response.json(new URL(request.url).pathname.endsWith("get_pos_receipt_history")
         ? []
@@ -53,12 +53,12 @@ test("receipts runtime sends empty search and absent cursor as null", async () =
   let observed;
   const runtime = createOwnedReceiptsDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
     createRequestId: () => "id",
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed = request;
       return Response.json([]);
     },

@@ -6,7 +6,7 @@ import {
 } from "@/contracts/pos";
 import { hasPermission } from "@/lib/auth/dal";
 import { getPosV2BusinessContext } from "@/lib/auth/pos-v2-business-context";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export async function GET(request: Request) {
   const resolved = await getPosV2BusinessContext(request);

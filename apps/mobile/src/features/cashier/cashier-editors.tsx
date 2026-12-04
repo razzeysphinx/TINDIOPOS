@@ -1,3 +1,4 @@
+import {togglePosModifierOption} from "@tindio/contracts/cart";
 import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -96,20 +97,7 @@ export function ModifierPicker({
   );
 
   const toggle = (group: PosModifierGroup, option: PosModifierOption) => {
-    setSelected((current) => {
-      const next = new Set(current);
-
-      if (next.has(option.id)) {
-        next.delete(option.id);
-        return next;
-      }
-
-      const selectedInGroup = group.options.filter((candidate) => next.has(candidate.id));
-      if (selectedInGroup.length >= group.maxSelections) return current;
-
-      next.add(option.id);
-      return next;
-    });
+    setSelected(current=>new Set(togglePosModifierOption([...current],group,option.id)));
   };
 
   const selectedOptions = groups.flatMap((group) =>

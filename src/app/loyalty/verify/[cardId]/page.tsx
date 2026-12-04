@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoyaltyCardScanActions } from "@/features/customers/loyalty-card-scan-actions";
 import { getBusinessContext, hasPermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createPosV2DatabaseClient } from "@/lib/database/client";
 
 const cardIdSchema = z.uuid();
 const verificationTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -39,7 +39,7 @@ export default async function LoyaltyCardVerificationPage({
   };
 
   if (cardIdSchema.safeParse(cardId).success && verificationTokenSchema.safeParse(token).success) {
-    const supabase = await createClient();
+    const supabase = createPosV2DatabaseClient(null);
     const { data } = await supabase.rpc("verify_loyalty_card_qr", {
       target_loyalty_card_id: cardId,
       target_verification_token: token,

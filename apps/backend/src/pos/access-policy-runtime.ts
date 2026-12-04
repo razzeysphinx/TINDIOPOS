@@ -1,10 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 import type { AccessPolicyDependencies } from "./access-policy-owned.js";
 
-type Environment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+type Environment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 function httpUrl(name: string, value: string | undefined): string {
@@ -17,21 +15,12 @@ function httpUrl(name: string, value: string | undefined): string {
 export function createAccessPolicyDependencies(
   environment: Environment, fetchImpl: typeof fetch = fetch,
 ): AccessPolicyDependencies {
-  const supabaseUrl = httpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = httpUrl("NEON_DATA_API_URL", environment.NEON_DATA_API_URL);
-  const key = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!key) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
-  const auth = createClient(supabaseUrl, key, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: fetchImpl },
-  });
-  const dataFetch = createNeonDataApiFetch({ supabaseUrl, neonDataApiUrl, fetchImpl });
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
   return {
-    verifyClaims: async (token) => auth.auth.getClaims(token),
-    rpc: async (token, name, args) => createClient(supabaseUrl, key, {
-      accessToken: async () => token,
-      auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-      global: { fetch: dataFetch },
-    }).rpc(name, args),
+    verifyClaims,
+    rpc: async (token, name, args) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
+      global: { fetch: fetchWithToken(async () => token, fetchImpl) },
+    } }).rpc(name, args),
   };
 }

@@ -1,16 +1,14 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 import type { CheckoutSaleActionResult } from "@tindio/contracts/checkout";
 import { POS_SYNC_PUSH_DEVICE_RPC } from "@tindio/contracts/sync-push";
 
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
 import { createOwnedOfflineCheckoutDependencies } from "./offline-checkout-runtime.js";
 import { handleOwnedOfflineCheckout } from "./offline-checkout-owned.js";
 import { toSyncPushDeviceRpcArguments } from "./sync-push-compatibility.js";
 import type { OwnedSyncPushDependencies } from "./sync-push-owned.js";
 
-export type SyncPushEnvironment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+export type SyncPushEnvironment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 type RuntimeOptions = { environment: SyncPushEnvironment; fetchImpl?: typeof fetch };
@@ -28,39 +26,30 @@ export function createOwnedSyncPushDependencies({
   environment,
   fetchImpl = fetch,
 }: RuntimeOptions): OwnedSyncPushDependencies {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl("NEON_DATA_API_URL", environment.NEON_DATA_API_URL);
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!publishableKey) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
 
-  const authClient = createClient(supabaseUrl, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: fetchImpl },
-  });
-  const databaseFetch = createNeonDataApiFetch({ supabaseUrl, neonDataApiUrl, fetchImpl });
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
   const createDatabaseClient = (token: string, device?: {
     deviceId: string;
     secret: string;
     appVersion: string;
-  } | null) => createClient(supabaseUrl, publishableKey, {
-    accessToken: async () => token,
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
+  } | null) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
     global: {
-      fetch: databaseFetch,
+      fetch: fetchWithToken(async () => token, fetchImpl),
       headers: device ? {
         "x-tindio-device-id": device.deviceId,
         "x-tindio-device-secret": device.secret,
         "x-tindio-app-version": device.appVersion,
       } : undefined,
     },
-  });
+  } });
   const offlineDependencies = createOwnedOfflineCheckoutDependencies({
     environment,
     fetchImpl,
   });
 
   return {
-    verifyClaims: async (token) => authClient.auth.getClaims(token),
+    verifyClaims,
     loadCore: async (token, organizationId) => createDatabaseClient(token).rpc(
       "get_pos_bootstrap_core_v2",
       organizationId ? { target_organization_id: organizationId } : {},

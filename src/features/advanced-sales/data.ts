@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export type AdvancedSalesConfig = {
   products: Array<{ id: string; name: string }>;

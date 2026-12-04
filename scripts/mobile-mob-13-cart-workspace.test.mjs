@@ -50,7 +50,11 @@ test("Slice 10 presents totals, sale details, customer boundaries, and accessibl
   assert.match(workspace, /accessibilityRole="radiogroup"/);
   assert.match(workspace, /accessibilityRole="radio"/);
   assert.match(workspace, /accessibilityState=\{\{ checked: selected \}\}/);
-  assert.match(workspace, /Only customers saved on this device can be found offline/);
+  assert.match(workspace, /CashierCustomerPicker as CustomerSection/);
+  assert.match(workspace, /<CustomerSection[\s\S]*?online=\{online\}/);
+  const picker = read("apps/mobile/src/features/cashier/cashier-customer-picker.tsx");
+  assert.match(picker, /Showing customers saved on this device\. Customer creation requires a connection/);
+  assert.match(picker, /canCreate&&online\?<TindioButton/);
   assert.match(workspace, /minHeight: tindioTheme\.target\.minimum/);
 });
 

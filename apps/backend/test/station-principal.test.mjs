@@ -50,6 +50,29 @@ test("individual principal retains real employee attribution", () => {
   assert.equal(result.principal.kind, "INDIVIDUAL_OPERATOR");
 });
 
+test("owner quick access requires fresh database owner eligibility and retains named attribution", () => {
+  const input = fixture();
+  input.policy.mode = "OWNER_QUICK_ACCESS";
+  for (const eligibility of [undefined, false]) {
+    input.session.employeeIsOwner = eligibility;
+    assert.deepEqual(resolveOperatorPrincipal(input), { ok: false, reason: "OPERATOR_UNAUTHORIZED" });
+  }
+  input.session.employeeIsOwner = true;
+  const result = resolveOperatorPrincipal(input);
+  assert.equal(result.ok, true);
+  assert.equal(result.principal.kind, "INDIVIDUAL_OPERATOR");
+  assert.equal(result.principal.employeeId, employeeId);
+  input.session.verificationMethod = "OFFLINE_PIN";
+  assert.deepEqual(resolveOperatorPrincipal(input), { ok: false, reason: "OFFLINE_UNLOCK_UNAVAILABLE" });
+});
+
+test("owner policy rejects shared identity even if an ownership field is supplied", () => {
+  const input = fixture(true);
+  input.policy.mode = "OWNER_QUICK_ACCESS";
+  input.session.employeeIsOwner = true;
+  assert.deepEqual(resolveOperatorPrincipal(input), { ok: false, reason: "ACCESS_MODE_MISMATCH" });
+});
+
 test("database clock lead does not lock a just-unlocked operator", () => {
   const withinSkew = fixture();
   withinSkew.session.lastSeenAtMs = withinSkew.nowMs + 10_000;

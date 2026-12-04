@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const dbFiles = [
@@ -28,7 +29,7 @@ test("Phase 07 complete foundation remains persistent, tenant-scoped, and phase-
   const sync = read("apps/mobile/app/(app)/sync-status.tsx");
   const localSource = dbFiles.map(read).join("\n");
 
-  assert.match(schema, /TINDIO_LOCAL_SCHEMA_VERSION\s*=\s*14/);
+  assertLocalSchemaEvolution(schema, 17);
   assert.match(schema, /version:\s*1/);
   assert.match(schema, /version:\s*2/);
   for (const table of ["local_metadata", "business_context_snapshots", "local_cache_state", "reference_snapshots", "catalog_items", "customer_cache", "shift_snapshots", "receipt_summaries", "checkout_intents"]) assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));

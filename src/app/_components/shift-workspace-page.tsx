@@ -11,7 +11,7 @@ import {
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 const SHIFT_PERMISSIONS = ["shifts.open", "shifts.close", "cash.pay_in", "cash.pay_out"] as const;
 
@@ -198,15 +198,7 @@ export async function ShiftWorkspacePage({
   const canReadOperationalSummaries = isOperationsMode
     && (hasPermission(context, "settings.manage")
       || SHIFT_PERMISSIONS.some((permission) => hasPermission(context, permission)));
-  const [summariesResult, movementsResult, operationalSummaryResults] = await Promise.all([
-    Promise.all(
-      openShiftIds.map((shiftId) =>
-        supabase.rpc("get_shift_cash_summary", {
-          target_organization_id: context.organization.id,
-          target_shift_id: shiftId,
-        }),
-      ),
-    ),
+  const [movementsResult, operationalSummaryResults] = await Promise.all([
     openShiftIds.length > 0
       ? supabase
           .from("cash_movements")
@@ -226,23 +218,31 @@ export async function ShiftWorkspacePage({
     ) : Promise.resolve([]),
   ]);
 
-  const summaryError = summariesResult.find((result) => result.error)?.error;
   const operationalSummaryError = operationalSummaryResults.find((result) => result.error)?.error;
-  if (summaryError || movementsResult.error || operationalSummaryError) {
-    throw new Error(`Unable to calculate register cash: ${summaryError?.message ?? movementsResult.error?.message ?? operationalSummaryError?.message}`);
+  if (movementsResult.error || operationalSummaryError) {
+    throw new Error(`Unable to calculate register cash: ${movementsResult.error?.message ?? operationalSummaryError?.message}`);
   }
 
-  const summaries = summariesResult.flatMap((result) =>
-    (result.data ?? []).map((summary) => ({
-      shiftId: summary.shift_id,
-      openingCashMinor: summary.opening_cash_minor,
-      cashSalesMinor: summary.cash_sales_minor,
-      cashRefundsMinor: summary.cash_refunds_minor,
-      payInsMinor: summary.pay_ins_minor,
-      payOutsMinor: summary.pay_outs_minor,
-      expectedCashMinor: summary.expected_cash_minor,
-    })),
+  const operationalSummaries = operationalSummaryResults.flatMap((result) =>
+    result.data && typeof result.data === "object" && !Array.isArray(result.data)
+      ? [result.data as ShiftOperationalSummary]
+      : [],
   );
+  const summaries = operationalSummaries
+    .filter((summary) => openShiftIds.includes(summary.shift.id))
+    .map((summary) => {
+      // Preserve the cash-summary contract: blind open shifts hide every cash field.
+      const cash = summary.cash.expectedCashMinor === null ? null : summary.cash;
+      return {
+        shiftId: summary.shift.id,
+        openingCashMinor: cash ? summary.shift.startingCashMinor : null,
+        cashSalesMinor: cash?.cashPaymentsMinor ?? null,
+        cashRefundsMinor: cash?.cashRefundsMinor ?? null,
+        payInsMinor: cash?.paidInMinor ?? null,
+        payOutsMinor: cash?.paidOutMinor ?? null,
+        expectedCashMinor: cash?.expectedCashMinor ?? null,
+      };
+    });
   const cashMovements = (movementsResult.data ?? []).map((movement) => ({
     id: movement.id,
     shiftId: movement.shift_id,
@@ -251,11 +251,6 @@ export async function ShiftWorkspacePage({
     reason: movement.reason,
     createdAt: movement.created_at,
   }));
-  const operationalSummaries = operationalSummaryResults.flatMap((result) =>
-    result.data && typeof result.data === "object" && !Array.isArray(result.data)
-      ? [result.data as ShiftOperationalSummary]
-      : [],
-  );
 
   return (
     <div className="space-y-8">

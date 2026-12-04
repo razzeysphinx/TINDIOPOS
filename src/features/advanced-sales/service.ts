@@ -7,7 +7,7 @@ import { moneyInputToMinor } from "@/features/catalog/catalog-money";
 import type { AdvancedSalesResult } from "@/features/advanced-sales/advanced-sales-types";
 import type { BusinessContext } from "@/lib/auth/dal";
 import { postgresCodeMessage } from "@/lib/server/db-errors";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 async function database() {
   const supabase = await createClient();

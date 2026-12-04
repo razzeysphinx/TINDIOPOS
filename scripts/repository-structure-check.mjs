@@ -75,7 +75,23 @@ test("workflow and compatibility policy remain documented", () => {
   ]);
   const workflow = read(".github/workflows/tindio-baseline-certification.yml");
   assert.doesNotMatch(workflow, /recovery\/phase-(?:12|14)/);
-  for (const marker of ["composite-production-concurrency-certification.mjs", "phase-14-migration-rehearsal.mjs", "phase-14-local-restore-drill.mjs", "certify:phase-02:bearer-auth", "git diff --check"]) assert.match(workflow, new RegExp(marker.replaceAll(".", "\\.")));
+  for (const command of [
+    "pnpm test:db:canonical-install",
+    "node scripts/database/install-local.mjs",
+    "node scripts/database/test-local.mjs",
+    "node scripts/database/check-local-catalog.mjs",
+    "pnpm test:db:function-lint",
+    "node scripts/database/lint-local.mjs",
+    "pnpm test:db:concurrency",
+    "pnpm test:db:type-catalog",
+    "node scripts/database/verify-types.mjs",
+    "pnpm certify:static",
+    "git diff --check",
+  ]) assert.ok(workflow.includes(`run: ${command}`), `Missing baseline execution: ${command}`);
+  assert.match(workflow, /image: postgres:18/);
+  assert.match(workflow, /postgresql-18-plpgsql-check/);
+  assert.match(workflow, /Full pnpm certify:db remains blocked/);
+  assert.doesNotMatch(workflow, /supabase (?:start|db|test)|supabase\/setup-cli/);
   const apiReadme = read("src/app/api/pos/README.md");
   assert.match(apiReadme, /KEEP_COMPATIBILITY/);
   for (const route of ["checkout", "customer-display", "customers", "device", "offline-checkout"]) assert.ok(existsSync(path.join(root, `src/app/api/pos/${route}/route.ts`)));

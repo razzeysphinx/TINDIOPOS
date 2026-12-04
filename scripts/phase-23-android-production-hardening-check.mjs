@@ -160,9 +160,9 @@ test(
         "apps/mobile/src/lib/secure-storage.ts",
       );
 
-    const supabase =
+    const authProvider =
       read(
-        "apps/mobile/src/lib/supabase.ts",
+        "apps/mobile/src/features/session/auth-provider.ts",
       );
 
     const environment =
@@ -177,7 +177,7 @@ test(
     );
 
     assert.ok(
-      supabase.includes(
+      authProvider.includes(
         "storage: secureStorage",
       ),
     );

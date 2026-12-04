@@ -1,5 +1,5 @@
 export const TINDIO_DATABASE_NAME = "tindio-mobile.db";
-export const TINDIO_LOCAL_SCHEMA_VERSION = 14;
+export const TINDIO_LOCAL_SCHEMA_VERSION = 22;
 
 export type LocalMigration = {
   version: number;
@@ -311,5 +311,78 @@ export const LOCAL_MIGRATIONS: LocalMigration[] = [
         ON station_cash_checkout_intents (organization_id, device_id)
         WHERE state IN ('PREPARED','SUBMITTING','UNKNOWN');
     `,
+  },
+  {
+    version: 15,
+    name: "upx_station_checkout_acknowledgement",
+    // Earlier builds automatically dismissed terminal results. Preserve that
+    // history without reopening it; new results require explicit review.
+    sql: `
+      ALTER TABLE station_cash_checkout_intents ADD COLUMN acknowledged_at TEXT;
+      UPDATE station_cash_checkout_intents SET acknowledged_at=updated_at
+        WHERE state IN ('COMPLETED','CANCELLED');
+      CREATE UNIQUE INDEX idx_station_cash_unacknowledged
+        ON station_cash_checkout_intents (organization_id,device_id)
+        WHERE acknowledged_at IS NULL;
+    `,
+  },
+  {
+    version: 16,
+    name: "upx_station_checkout_currency",
+    sql: `ALTER TABLE station_cash_checkout_intents ADD COLUMN currency_code TEXT;`,
+  },
+  {version:17,name:"upx_station_cash_pay_in_custody",sql:
+    "CREATE TABLE station_cash_pay_in_intents (organization_id TEXT NOT NULL, device_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, payload_json TEXT NOT NULL, acknowledged_at TEXT, PRIMARY KEY(organization_id,idempotency_key)); CREATE UNIQUE INDEX idx_station_pay_in_unacknowledged ON station_cash_pay_in_intents(organization_id,device_id) WHERE acknowledged_at IS NULL;"},
+  {version:18,name:"upx_prepared_offline_workspace",sql:"DROP INDEX IF EXISTS idx_station_cash_unresolved;CREATE TABLE station_offline_workspaces (verifier_id TEXT PRIMARY KEY,organization_id TEXT NOT NULL,device_id TEXT NOT NULL,manifest_id TEXT NOT NULL,workspace_json TEXT NOT NULL,workspace_sha256 TEXT NOT NULL);CREATE TABLE station_offline_checkout_intents (organization_id TEXT NOT NULL,device_id TEXT NOT NULL,idempotency_key TEXT NOT NULL,event_id TEXT NOT NULL,verifier_id TEXT NOT NULL REFERENCES station_offline_workspaces(verifier_id),payload_json TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('PREPARED','ACCEPTED','CANCELLED')),acknowledged_at TEXT,created_at TEXT NOT NULL,PRIMARY KEY(organization_id,idempotency_key),UNIQUE(organization_id,event_id));CREATE UNIQUE INDEX station_offline_checkout_active ON station_offline_checkout_intents(organization_id,device_id) WHERE acknowledged_at IS NULL;"},
+  {
+    version: 19,
+    name: "upx_account_financial_action_recovery",
+    sql: `CREATE TABLE account_financial_actions (
+      idempotency_key TEXT PRIMARY KEY, organization_id TEXT NOT NULL,
+      employee_id TEXT NOT NULL, device_id TEXT NOT NULL,
+      store_id TEXT NOT NULL, register_id TEXT NOT NULL,
+      draft_json TEXT NOT NULL, approval_request_id TEXT,
+      state TEXT NOT NULL CHECK(state IN ('PREPARED','SUBMITTING','UNKNOWN','COMPLETED','CANCELLED')),
+      result_json TEXT, acknowledged_at TEXT, created_at TEXT NOT NULL,
+      CHECK(state NOT IN ('COMPLETED') OR result_json IS NOT NULL)
+    );
+    CREATE UNIQUE INDEX account_financial_action_pending
+      ON account_financial_actions ((1)) WHERE acknowledged_at IS NULL;`,
+  },
+  {
+    version:20,name:'upx_named_station_workspace',sql:`
+      CREATE TABLE station_workspace_states(
+        organization_id TEXT NOT NULL,device_id TEXT NOT NULL,store_id TEXT NOT NULL,
+        register_id TEXT NOT NULL,employee_id TEXT NOT NULL,state_json TEXT NOT NULL,
+        PRIMARY KEY(organization_id,device_id));
+      CREATE UNIQUE INDEX station_workspace_single_custody ON station_workspace_states((1));
+      ${['station_cash_drafts','station_cash_checkout_intents','station_cash_pay_in_intents','station_offline_checkout_intents','checkout_intents','outbox_events','account_financial_actions'].map(table=>`CREATE TRIGGER protect_workspace_from_${table} BEFORE INSERT ON ${table} WHEN EXISTS(SELECT 1 FROM station_workspace_states) BEGIN SELECT RAISE(ABORT,'Resolve the named-station workspace before starting another transaction path.'); END;`).join('\n')}
+    `,
+  },
+  {
+    version: 21, name: "upx_active_process_outage_budget", sql: `
+      CREATE TABLE station_outage_permits (
+        permit_id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, device_id TEXT NOT NULL,
+        claims_json TEXT NOT NULL, signed_permit TEXT NOT NULL, workspace_json TEXT NOT NULL,
+        max_sales INTEGER NOT NULL CHECK(max_sales BETWEEN 1 AND 10000),
+        max_sale_minor INTEGER NOT NULL CHECK(max_sale_minor>0),
+        max_total_minor INTEGER NOT NULL CHECK(max_total_minor>=max_sale_minor),
+        used_sales INTEGER NOT NULL DEFAULT 0 CHECK(used_sales>=0 AND used_sales<=max_sales),
+        used_total_minor INTEGER NOT NULL DEFAULT 0 CHECK(used_total_minor>=0 AND used_total_minor<=max_total_minor),
+        state TEXT NOT NULL DEFAULT 'OPEN' CHECK(state IN ('OPEN','CLOSED'))
+      );
+      CREATE UNIQUE INDEX station_outage_one_open ON station_outage_permits(organization_id,device_id) WHERE state='OPEN';
+      CREATE TABLE station_outage_events (
+        event_id TEXT PRIMARY KEY REFERENCES outbox_events(event_id),
+        permit_id TEXT NOT NULL REFERENCES station_outage_permits(permit_id),
+        idempotency_key TEXT NOT NULL UNIQUE, event_json TEXT NOT NULL,
+        total_minor INTEGER NOT NULL CHECK(total_minor>0)
+      );
+    `,
+  },
+  {
+    version: 22,
+    name: "package7_catalog_product_delta_index",
+    sql: "CREATE INDEX IF NOT EXISTS idx_catalog_product_id ON catalog_items (organization_id,store_id,product_id);",
   },
 ];

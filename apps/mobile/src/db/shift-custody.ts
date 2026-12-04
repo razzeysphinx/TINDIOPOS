@@ -77,11 +77,14 @@ export async function getShiftFinalizationCustody(input: {
     input.organizationId, input.deviceId,
   );
   if (!row) throw new Error("SHIFT_CUSTODY_UNAVAILABLE");
+  const financial=await (await getTindioDatabase()).getFirstAsync<{count:number}>(
+    "SELECT count(*) AS count FROM (SELECT 1 FROM account_financial_actions WHERE organization_id=? AND store_id=? AND register_id=? AND acknowledged_at IS NULL UNION ALL SELECT 1 FROM station_workspace_states WHERE organization_id=? AND store_id=? AND register_id=?)",input.organizationId,input.storeId,input.registerId,input.organizationId,input.storeId,input.registerId);
+  if(!financial)throw new Error("SHIFT_CUSTODY_UNAVAILABLE");
   return {
     unresolvedOutboxCount: row.unresolved_outbox_count,
     shiftOutboxCount: row.shift_outbox_count,
     reviewOutboxCount: row.review_outbox_count,
-    unresolvedCheckoutCount: row.unresolved_checkout_count,
+    unresolvedCheckoutCount: row.unresolved_checkout_count+financial.count,
     shiftCheckoutCount: row.shift_checkout_count,
     localHighWater: row.local_high_water,
     serverCheckpoint: row.server_checkpoint,
@@ -141,6 +144,8 @@ export async function beginShiftFinalizationGuard(input: {
       input.organizationId, input.deviceId,
     );
     if (!custody) throw new Error("SHIFT_CUSTODY_UNAVAILABLE");
+    const financial=await transaction.getFirstAsync<{count:number}>("SELECT count(*) AS count FROM (SELECT 1 FROM account_financial_actions WHERE organization_id=? AND store_id=? AND register_id=? AND acknowledged_at IS NULL UNION ALL SELECT 1 FROM station_workspace_states WHERE organization_id=? AND store_id=? AND register_id=?)",input.organizationId,input.storeId,input.registerId,input.organizationId,input.storeId,input.registerId);
+    if(!financial||financial.count>0)throw new Error("SHIFT_HAS_UNRESOLVED_MONEY");
     if (
       custody.unresolved_outbox_count !== 0
       || custody.shift_outbox_count !== 0

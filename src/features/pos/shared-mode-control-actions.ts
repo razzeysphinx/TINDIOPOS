@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 import { sharedModeControlResponseSchema } from "./shared-mode-control-schema";
 
 const inputSchema = z.object({

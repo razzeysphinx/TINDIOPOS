@@ -1,5 +1,6 @@
 "use client";
 
+import { EmployeePosPinForm } from "./employee-pos-pin-form";
 import { KeyRound, LoaderCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 
@@ -35,7 +36,7 @@ export function EmployeePinForm({
   };
 
   return (
-    <div className="rounded-lg border border-dashed p-3">
+    <div className="space-y-4 rounded-lg border border-dashed p-3">
       <p className="flex items-center gap-2 text-sm font-medium"><KeyRound className="size-4 text-primary" />Secure PIN for {employeeName}</p>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">Use 6–12 digits. The PIN is hashed and cannot be recovered or displayed.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -49,6 +50,7 @@ export function EmployeePinForm({
         </Button>
         {message ? <p aria-live="polite" className="text-xs text-muted-foreground">{message}</p> : null}
       </div>
+      <EmployeePosPinForm employeeId={employeeId} employeeName={employeeName} />
     </div>
   );
 }

@@ -63,7 +63,7 @@ const [
     ),
 
     source(
-      "../supabase/tests/database/transfer_lifecycle_operation_integrity.test.sql",
+      "../database/tests/transfer_lifecycle_operation_integrity.test.sql",
     ),
   ]);
 

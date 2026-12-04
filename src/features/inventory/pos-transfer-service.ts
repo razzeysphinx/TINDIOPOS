@@ -24,8 +24,8 @@ import { hasAllInventoryCapabilities } from "@/features/inventory/inventory-perm
 import { receiveStockRequestSchema } from "@/features/inventory/supply-chain-schema";
 import type { BusinessContext } from "@/lib/auth/dal";
 import { postgresCodeMessage, validationFailure } from "@/lib/server/db-errors";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export type PosTransferResult<T> =
   | { ok: true; message: string; data?: T }

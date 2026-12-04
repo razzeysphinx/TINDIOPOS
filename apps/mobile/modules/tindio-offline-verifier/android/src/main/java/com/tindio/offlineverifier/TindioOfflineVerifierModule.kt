@@ -2,6 +2,8 @@ package com.tindio.offlineverifier
 
 import android.content.Context
 import android.util.Base64
+import android.view.ViewTreeObserver
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -36,6 +38,20 @@ private data class SignedManifest(
 )
 
 class TindioOfflineVerifierModule : Module() {
+  private val outage = ActiveOutageGate()
+  private var outageObserver: ViewTreeObserver? = null
+  private val outageFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (!focused) outage.invalidate() }
+  private fun requireOutageFocus() {
+    val activity = appContext.currentActivity ?: throw OfflineSecurityUnavailableException()
+    if (!activity.hasWindowFocus()) { outage.invalidate(); throw OfflineSecurityUnavailableException() }
+    val observer = activity.window.decorView.viewTreeObserver
+    if (outageObserver !== observer) {
+      outage.invalidate()
+      outageObserver?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(outageFocus)
+      observer.addOnWindowFocusChangeListener(outageFocus)
+      outageObserver = observer
+    }
+  }
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
@@ -189,6 +205,24 @@ class TindioOfflineVerifierModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("TindioOfflineVerifier")
+
+    OnActivityEntersBackground { outage.invalidate() }
+    OnActivityDestroys { outage.invalidate() }
+    OnDestroy {
+      outage.invalidate()
+      outageObserver?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(outageFocus)
+      outageObserver = null
+    }
+    AsyncFunction("beginOutageRequestAsync") {
+      requireOutageFocus(); outage.begin()
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("installOutagePermitAsync") { token: String, key: String, keyId: String, workspace: String ->
+      requireOutageFocus(); outage.install(token, key, keyId, workspace)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("readOutageAcceptanceAsync") { permitId: String ->
+      requireOutageFocus(); outage.acceptance(permitId)
+    }.runOnQueue(Queues.MAIN)
+    Function("invalidateOutagePermit") { outage.invalidate() }
 
     AsyncFunction("getSecurityCapabilitiesAsync") {
       val verifierEngine = engine()

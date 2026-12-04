@@ -8,7 +8,7 @@ export type AccessPolicyDependencies = {
     data?: { claims?: Record<string, unknown> } | null; error?: unknown;
   }>;
   rpc: (token: string, name: "get_pos_access_policy_configuration_v1"
-    | "save_pos_individual_access_policy_v1", args: Record<string, unknown>) => Promise<DatabaseResult>;
+    | "save_pos_individual_access_policy_v1" | "save_pos_individual_access_policy_v2" | "save_pos_owner_access_policy_v1", args: Record<string, unknown>) => Promise<DatabaseResult>;
 };
 
 function json(body: unknown, status: number): Response {
@@ -28,7 +28,11 @@ function validBody(value: unknown): value is Record<string, unknown> {
     || !(value.storeId === null || value.storeId === undefined
       || (typeof value.storeId === "string" && UUID.test(value.storeId)))) return false;
   if (value.action === "read") return true;
-  return Number.isInteger(value.pinMinLength) && (value.pinMinLength as number) >= 6
+  if (value.ownerQuickAccessEnabled !== undefined && typeof value.ownerQuickAccessEnabled !== "boolean") return false;
+  if(value.pinRequired!==undefined&&typeof value.pinRequired!=="boolean")return false;
+  if(value.ownerQuickAccessEnabled!==undefined&&value.pinRequired===false)return false;
+  const minimum=value.ownerQuickAccessEnabled===undefined&&value.pinRequired!==undefined?4:6;
+  return Number.isInteger(value.pinMinLength) && (value.pinMinLength as number) >= minimum
     && (value.pinMinLength as number) <= 12
     && Number.isInteger(value.autoLockSeconds) && (value.autoLockSeconds as number) >= 60
     && (value.autoLockSeconds as number) <= 900
@@ -63,8 +67,12 @@ export async function handleOwnedAccessPolicy(
   if (selectedOrg !== body.organizationId) {
     return json({ ok: false, reason: "ORGANIZATION_FORBIDDEN" }, 403);
   }
+  const ownerRequest = body.action === "save" && body.ownerQuickAccessEnabled !== undefined;
+  if (ownerRequest && process.env.TINDIO_OWNER_ACCESS_ENABLED !== "true") {
+    return json({ ok: false, reason: "OWNER_ACCESS_UNAVAILABLE" }, 503);
+  }
   const name = body.action === "read" ? "get_pos_access_policy_configuration_v1"
-    : "save_pos_individual_access_policy_v1";
+    : ownerRequest ? "save_pos_owner_access_policy_v1" : body.pinRequired!==undefined?"save_pos_individual_access_policy_v2":"save_pos_individual_access_policy_v1";
   const args: Record<string, unknown> = {
     target_organization_id: body.organizationId,
     target_store_id: body.storeId ?? null,
@@ -75,6 +83,8 @@ export async function handleOwnedAccessPolicy(
     target_lock_on_background: body.lockOnBackground,
     target_lock_after_checkout: body.lockAfterCheckout,
     target_expected_version: body.expectedVersion ?? null,
+    ...(!ownerRequest&&body.pinRequired!==undefined?{target_pin_required:body.pinRequired}:{}),
+    ...(ownerRequest ? { target_owner_quick_access_enabled: body.ownerQuickAccessEnabled } : {}),
   });
   let response: DatabaseResult;
   try { response = await dependencies.rpc(token, name, args); }
@@ -94,7 +104,10 @@ export async function handleOwnedAccessPolicy(
   }
   const scope = body.action === "read" ? response.data : response.data.policy;
   if (!record(scope) || scope.organizationId !== body.organizationId
-    || scope.storeId !== (body.storeId ?? null)) {
+    || scope.storeId !== (body.storeId ?? null)
+    || (body.action==="save"&&!ownerRequest&&body.pinRequired!==undefined&&scope.pinRequired!==body.pinRequired)
+    || (body.action==="save"&&body.pinRequired===false&&scope.mode!=="INDIVIDUAL_OPERATOR_PIN")
+    || (ownerRequest && scope.mode !== (body.ownerQuickAccessEnabled ? "OWNER_QUICK_ACCESS" : "INDIVIDUAL_OPERATOR_PIN"))) {
     return json({ ok: false, reason: "DATABASE_UNAVAILABLE" }, 503);
   }
   return json(response.data, 200);

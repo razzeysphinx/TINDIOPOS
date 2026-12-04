@@ -1,4 +1,4 @@
-import type { Json } from "@/lib/supabase/database.types";
+import type { Json } from "@/lib/database/database.types";
 import type { OperatorAttribution } from "@/features/audit/operator-attribution";
 
 export type ApprovalPreparationResult =

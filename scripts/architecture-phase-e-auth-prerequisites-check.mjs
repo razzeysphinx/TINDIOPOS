@@ -20,36 +20,37 @@ test("E1 retains its original provider and branch findings after E2", async () =
   for (const marker of ["E2 ISOLATED PROVISIONING COMPLETE", "divine-sound-41148108", "br-snowy-heart-b5nf6q3n", "aws-us-east-2", "Neon Auth is not configured for this branch", "CLI 4.14.3"]) assert.ok(source.includes(marker), `missing ${marker}`);
 });
 
-test("E1 preserves Supabase Auth and external-JWT Data API configuration", async () => {
+test("E1 current configuration selects managed Neon Auth and Data API", async () => {
   const neon = await read("neon.ts");
   assert.match(neon, /auth:\s*true/);
-  assert.match(neon, /authProvider:\s*["']external["']/);
-  assert.match(neon, /NEXT_PUBLIC_SUPABASE_URL/);
-  assert.match(neon, /Supabase Auth/);
-  assert.doesNotMatch(neon, /authProvider:\s*["']neon["']/);
+  assert.match(neon, /authProvider:\s*["']neon["']/);
+  assert.doesNotMatch(neon, /NEXT_PUBLIC_SUPABASE_URL|authProvider:\s*["']external["']/);
 });
 
-test("E1 keeps current Web, Mobile, and Backend Supabase session paths intact", async () => {
+test("E1 current Web, Mobile and Backend retain verified token and session boundaries", async () => {
   const sources = await Promise.all([
-    read("src/lib/supabase/server.ts"),
-    read("src/lib/supabase/client.ts"),
-    read("apps/mobile/src/lib/supabase.ts"),
+    read("src/lib/database/server.ts"),
+    read("src/lib/database/client.ts"),
+    read("apps/mobile/src/lib/secure-storage.ts"),
     read("apps/mobile/src/features/session/session-provider.tsx"),
     read("apps/mobile/src/features/session/auth-provider.ts"),
     read("apps/backend/src/pos/bootstrap-runtime.ts"),
     read("apps/backend/src/pos/pos-read-runtime.ts"),
     read("apps/backend/src/auth/provider.ts"),
   ]);
-  assert.match(sources[0], /createServerClient/);
-  assert.match(sources[1], /createBrowserClient/);
-  assert.match(sources[2], /@supabase\/supabase-js/);
+  assert.match(sources[0], /getNeonReadOnlyToken/);
+  assert.match(sources[0], /if \(!token\) throw/);
+  assert.match(sources[1], /NeonPostgrestClient/);
+  assert.match(sources[1], /Authorization = 'Bearer ' \+ accessToken/);
+  assert.match(sources[2], /expo-secure-store/);
   assert.match(sources[3], /mobileAuth\.signInWithPassword/);
   assert.match(sources[3], /mobileAuth\.refreshSession/);
-  assert.match(sources[4], /supabase\.auth\.signInWithPassword/);
-  assert.match(sources[4], /supabase\.auth\.refreshSession/);
+  assert.match(sources[4], /createNeonMobileAuth/);
+  assert.match(sources[4], /storage: secureStorage/);
   assert.match(sources[5], /verifyClaims:\s*runtime\.verifyClaims/);
-  assert.match(sources[6], /authVerifier\.verifyAccessToken/);
-  assert.match(sources[7], /client\.auth\.getClaims/);
+  assert.match(sources[6], /createBackendClaimsVerifier/);
+  assert.match(sources[6], /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.match(sources[7], /jwtVerify\(token, keySet/);
 });
 
 test("E1 fails closed on branch, password, email, Mobile, and rollback decisions", async () => {

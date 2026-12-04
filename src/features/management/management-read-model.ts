@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { TableRow } from "@/lib/supabase/database.types";
+import type { TableRow } from "@/lib/database/database.types";
 
 type ReadError = { code?: string; details?: string; hint?: string; message: string };
 type RpcResult = { data: unknown; error: ReadError | null };

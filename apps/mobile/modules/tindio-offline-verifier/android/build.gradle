@@ -16,6 +16,8 @@ android {
 }
 
 dependencies {
+  // Android's built-in Ed25519 starts at API33; supported older POS devices need verification too.
+  implementation 'com.google.crypto.tink:tink-android:1.24.0'
   androidTestImplementation 'androidx.test:core:1.6.1'
   androidTestImplementation 'androidx.test.ext:junit:1.2.1'
   androidTestImplementation 'androidx.test:runner:1.6.2'

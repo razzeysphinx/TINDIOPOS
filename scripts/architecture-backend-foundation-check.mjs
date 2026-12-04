@@ -16,16 +16,17 @@ test("backend is an independently operated workspace", async () => {
   assert.equal(backendManifest.name, "@tindio/backend");
   assert.equal(backendManifest.private, true);
   assert.equal(backendManifest.engines.node, ">=22");
-  assert.deepEqual(Object.keys(backendManifest.dependencies ?? {}), [
-    "@supabase/supabase-js",
+  assert.deepEqual(Object.keys(backendManifest.dependencies ?? {}).sort(), [
+    "@neondatabase/postgrest-js",
     "@tindio/contracts",
     "jose",
     "pg",
   ]);
   assert.equal(
-    backendManifest.dependencies["@supabase/supabase-js"],
-    "2.112.3",
+    backendManifest.dependencies["@neondatabase/postgrest-js"],
+    "0.2.0-beta",
   );
+  assert.equal(Object.keys(backendManifest.dependencies).some(name => name.startsWith("@supabase/")), false);
   assert.equal(
     backendManifest.dependencies["@tindio/contracts"],
     "workspace:*",

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { retryNeonReportingRead } from "@/features/reports/read-rpc";
 
 import {
   operatorAttributionKindSchema,
@@ -11,8 +12,8 @@ import {
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
 import type { BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -290,9 +291,12 @@ export async function getReportingSnapshot(
     throw new Error("Reporting requires an assigned store.");
   }
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const loadOne = async (storeId: string | null) => {
-    const { data, error } = await supabase.rpc(
+    const { data, error } = await retryNeonReportingRead(
+      context,
+      mode === "dashboard" ? "dashboard.view" : "reports.view",
+      () => supabase.rpc(
       mode === "dashboard" ? "get_dashboard_snapshot" : "get_reports_snapshot",
       {
         target_organization_id: context.organization.id,
@@ -300,6 +304,7 @@ export async function getReportingSnapshot(
         target_end_date: filter.endDate,
         ...(storeId ? { target_store_id: storeId } : {}),
       },
+      ),
     );
 
     if (error || !data) {

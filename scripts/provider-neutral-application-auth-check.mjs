@@ -16,9 +16,9 @@ const migrationName = migrationNames[0];
 const migration = await readFile(new URL(`../archive/database/supabase-migrations/${migrationName}`, import.meta.url), "utf8");
 const identity = await readFile(new URL("../src/lib/auth/identity.ts", import.meta.url), "utf8");
 const dal = await readFile(new URL("../src/lib/auth/dal.ts", import.meta.url), "utf8");
-const databaseTypes = await readFile(new URL("../src/lib/supabase/database.types.ts", import.meta.url), "utf8");
+const databaseTypes = await readFile(new URL("../src/lib/database/database.types.ts", import.meta.url), "utf8");
 const runtimeTest = await readFile(
-  new URL("../supabase/tests/database/provider_neutral_application_identity.test.sql", import.meta.url),
+  new URL("../database/tests/provider_neutral_application_identity.test.sql", import.meta.url),
   "utf8",
 );
 

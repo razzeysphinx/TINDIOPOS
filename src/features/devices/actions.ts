@@ -8,7 +8,7 @@ import {
   retirePosDeviceSchema,
 } from "@/features/devices/device-schema";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export type DeviceActionResult =
   | { ok: true; message: string }

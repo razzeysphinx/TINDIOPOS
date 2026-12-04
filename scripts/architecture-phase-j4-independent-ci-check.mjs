@@ -22,12 +22,15 @@ test("J4 workflow is read-only and bounded", async () => {
   assert.doesNotMatch(workflow, /secrets\.|deploy|environment:/i);
 });
 
-test("J4 preserves the authoritative baseline workflow", async () => {
+test("J4 preserves baseline checks and records full-certification limits", async () => {
   const [baseline, decision] = await Promise.all([
     read(".github/workflows/tindio-baseline-certification.yml"),
     read("docs/architecture/TINDIO_PHASE_J4_INDEPENDENT_CI.json").then(JSON.parse)
   ]);
-  assert.match(baseline, /Run authoritative TINDIO certification/);
+  assert.match(baseline, /Run authoritative static certification/);
+  assert.match(baseline, /Full pnpm certify:db remains blocked/);
   assert.equal(decision.baselineCertificationReplaced, false);
+  assert.equal(decision.baselineScope, "POSTGRESQL_BASELINE_AND_STATIC_CHECKS");
+  assert.equal(decision.fullDatabaseCertificationStatus, "BLOCKED");
   assert.equal(decision.productionDeploymentIncluded, false);
 });

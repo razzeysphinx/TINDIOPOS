@@ -1,5 +1,6 @@
 import {
   posEmployeeUnlockRequestSchema,
+  posPinUnlockRequestSchema,
   posOperatorErrorCodeSchema,
   posOperatorUnlockDatabaseSuccessSchema,
   posSharedUnlockRequestSchema,
@@ -9,7 +10,7 @@ import {
 import { issueOperatorGrant, operatorGrantKeyIsValid } from "./station-grant.js";
 import type { StationDiscoveryDependencies } from "./station-discovery-owned.js";
 
-export type StationUnlockAction = "employee" | "shared";
+export type StationUnlockAction = "employee" | "shared" | "pin";
 export type StationUnlockDependencies = StationDiscoveryDependencies & {
   signingKeyHex: string | undefined;
   nowMs?: () => number;
@@ -39,7 +40,7 @@ export async function handleOwnedStationUnlock(
   catch { return failure("INVALID_REQUEST", 400, requestId); }
   const parsed = action === "employee"
     ? posEmployeeUnlockRequestSchema.safeParse(body)
-    : posSharedUnlockRequestSchema.safeParse(body);
+    : action === "pin" ? posPinUnlockRequestSchema.safeParse(body) : posSharedUnlockRequestSchema.safeParse(body);
   if (!parsed.success) return failure("INVALID_REQUEST", 400, requestId);
   if (!operatorGrantKeyIsValid(dependencies.signingKeyHex)) {
     return failure("SERVICE_UNAVAILABLE", 503, requestId);
@@ -56,7 +57,7 @@ export async function handleOwnedStationUnlock(
   };
   try {
     const result = await dependencies.rpc(
-      action === "employee" ? "unlock_pos_station_employee_v1" : "unlock_pos_station_shared_v1",
+      action === "pin" ? "unlock_pos_station_pin_v1" : action === "employee" ? "unlock_pos_station_employee_v1" : "unlock_pos_station_shared_v1",
       args,
     );
     const success = posOperatorUnlockDatabaseSuccessSchema.safeParse(result);
@@ -72,7 +73,7 @@ export async function handleOwnedStationUnlock(
     const session = success.data;
     if (session.organizationId !== input.organizationId
       || session.deviceId !== input.device.deviceId
-      || session.kind !== (action === "employee" ? "INDIVIDUAL_OPERATOR" : "SHARED_LOCATION_OPERATOR")
+      || (action !== "pin" && session.kind !== (action === "employee" ? "INDIVIDUAL_OPERATOR" : "SHARED_LOCATION_OPERATOR"))
       || (action === "employee" && "employeeId" in input
         && session.employeeId !== input.employeeId)) {
       return failure("SERVICE_UNAVAILABLE", 503, requestId);

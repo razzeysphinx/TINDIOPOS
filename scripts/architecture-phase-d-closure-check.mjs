@@ -37,7 +37,13 @@ test("every Web POS v2 rollback route has one exact Backend counterpart", async 
     "apps/backend/api/pos/v2/station/checkout/cash/outcome.ts",
     "apps/backend/api/pos/v2/station/offline-manifest.ts",
     "apps/backend/api/pos/v2/station/offline-manifest/revalidate.ts",
+    "apps/backend/api/pos/v2/station/offline-workspace.ts",
     "apps/backend/api/pos/v2/station/offline-sales/replay.ts",
+    "apps/backend/api/pos/v2/station/operations.ts",
+    "apps/backend/api/pos/v2/station/outage-permit.ts",
+    "apps/backend/api/pos/v2/station/outage-permit/close.ts",
+    "apps/backend/api/pos/v2/station/outage-permit/recovery.ts",
+    "apps/backend/api/pos/v2/station/outage-sales/replay.ts",
     "apps/backend/api/pos/v2/station/operator/lock.ts",
     "apps/backend/api/pos/v2/station/operator/refresh.ts",
     "apps/backend/api/pos/v2/station/operator/revoke.ts",
@@ -48,7 +54,9 @@ test("every Web POS v2 rollback route has one exact Backend counterpart", async 
     "apps/backend/api/pos/v2/station/shifts/pay-in.ts",
     "apps/backend/api/pos/v2/station/shifts/status.ts",
     "apps/backend/api/pos/v2/station/unlock/employee.ts",
+    "apps/backend/api/pos/v2/station/unlock/pin.ts",
     "apps/backend/api/pos/v2/station/unlock/shared.ts",
+    "apps/backend/api/pos/v2/station/workspace.ts",
   ]);
   const discoveredWeb = (await filesBelow("src/app/api/pos/v2")).filter((file) => file.endsWith("/route.ts"));
   assert.equal(discoveredWeb.includes(stationGateway), true,

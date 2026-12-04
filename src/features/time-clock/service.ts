@@ -11,7 +11,7 @@ import {
 import { clockInSchema, clockOutSchema } from "@/features/time-clock/time-clock-schema";
 import type { TimeClockActionResult } from "@/features/time-clock/time-clock-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 function timeClockDatabaseMessage(
   code: string | undefined,

@@ -21,9 +21,11 @@ test("owned shift control preserves context-first authorization and frozen mappi
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("shift-control runtime keeps Auth at Supabase and mutations at Neon", async () => {
+test("shift-control runtime uses configured provider verification and mutations at Neon", async () => {
   const source = await read("apps/backend/src/pos/shift-control-runtime.ts");
-  assert.match(source, /auth\.auth\.getClaims\(token\)/); assert.match(source, /createNeonDataApiFetch/);
+  assert.match(source, /createBackendClaimsVerifier/); assert.match(source, /new NeonPostgrestClient\(/);
+  assert.match(source, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(source, /@supabase\/|apikey/i);
   for (const marker of ["get_pos_bootstrap_core_v2", "x-tindio-device-id", "x-tindio-device-secret", "x-tindio-app-version"]) assert.ok(source.includes(marker), `missing ${marker}`);
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });

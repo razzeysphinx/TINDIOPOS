@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 import type { OrganizationRecoverySnapshot } from "./types";
 

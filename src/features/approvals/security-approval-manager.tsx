@@ -2,6 +2,7 @@
 
 import { LoaderCircle, Save, ShieldCheck } from "lucide-react";
 import { useState, useTransition } from "react";
+import { OwnerPolicyPanel } from "./owner-policy-panel";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ type ApprovalRule = {
 };
 
 const labels: Record<ApprovalOperation, { name: string; description: string }> = {
+  "discounts.apply": {name:"Sale discount",description:"Apply a predefined discount to the exact prepared station sale."},
   "sales.refund": {
     name: "Refunds",
     description: "Return money and reverse tracked stock only with a recorded reason.",
@@ -94,6 +96,7 @@ function ApprovalRuleCard({ rule }: { rule: ApprovalRule }) {
 export function SecurityApprovalManager({ rules }: { rules: ApprovalRule[] }) {
   return (
     <div className="space-y-3">
+      {process.env.NEXT_PUBLIC_TINDIO_OWNER_ACCESS_ENABLED === "true" ? <OwnerPolicyPanel /> : null}
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <ShieldCheck className="size-4 text-primary" />
         These rules are enforced by the database, not only this screen.

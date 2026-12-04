@@ -24,8 +24,9 @@ export async function handleOwnedStationOfflineCashReplay(
   if (!parsed.success) return json({ ok: false, reason: "INVALID_REQUEST", requestId }, 400, requestId);
   const { organizationId, device, event } = parsed.data;
   const operator = event.operator;
+  if(event.checkout.cash.tenderedMinor<event.expectedTotalMinor)return json({ok:false,reason:"INVALID_REQUEST",requestId},400,requestId);
   try {
-    const result = await dependencies.rpc("replay_pos_station_offline_cash_sale_v1", {
+    const result = await dependencies.rpc("replay_pos_station_offline_cash_sale_v2", {
       target_organization_id: organizationId,
       target_device_id: device.deviceId,
       target_secret: device.secret,
@@ -49,11 +50,13 @@ export async function handleOwnedStationOfflineCashReplay(
       })),
       target_cash_method_id: event.checkout.cash.paymentMethodId,
       target_tendered_minor: event.checkout.cash.tenderedMinor,
+      target_expected_total_minor:event.expectedTotalMinor,target_currency_code:event.currencyCode,
     });
     const success = posOfflineCashReplaySuccessSchema.safeParse(result);
     if (success.success && success.data.eventId === event.eventId
       && success.data.deviceSequence === event.deviceSequence
-      && success.data.employeeId === operator.employeeId) return json(success.data, 200, requestId);
+      && success.data.employeeId === operator.employeeId
+      &&success.data.totalMinor===event.expectedTotalMinor&&success.data.currencyCode===event.currencyCode&&success.data.tenderedMinor===event.checkout.cash.tenderedMinor&&success.data.changeMinor===event.checkout.cash.tenderedMinor-event.expectedTotalMinor) return json(success.data, 200, requestId);
     const reason = result && typeof result === "object" && "reason" in result
       && typeof result.reason === "string" ? result.reason : "SERVICE_UNAVAILABLE";
     const retryable = reason === "SERVICE_UNAVAILABLE";

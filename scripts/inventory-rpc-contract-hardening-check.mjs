@@ -14,7 +14,7 @@ test("inventory command application boundary uses only v2/v3 contracts", async (
     source("src/features/inventory/advanced-inventory-schema.ts"),
     source("src/features/inventory/advanced-inventory-workflows.tsx"),
     source("src/app/(back-office)/back-office/inventory/page.tsx"),
-    source("src/lib/supabase/database.types.ts"),
+    source("src/lib/database/database.types.ts"),
   ]);
   assert.match(actions, /rpc\("create_inventory_count_plan_v2"/);
   assert.match(actions, /rpc\("save_inventory_count_line_v2"/);

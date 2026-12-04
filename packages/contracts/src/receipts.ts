@@ -69,6 +69,8 @@ export type PosReceiptDetail = {
     discountMinor: number;
     taxMinor: number;
     totalMinor: number;
+    loyaltyRedemptionMinor?: number;
+    loyaltyPointsRedeemed?: number;
   };
   items: Array<{
     id: string;
@@ -96,6 +98,8 @@ export type PosReceiptDetail = {
     reason: string;
     paymentName: string | null;
     paymentReference: string | null;
+    loyaltyPointsRestored?: number;
+    loyaltyValueRestoredMinor?: number;
     items: Array<{
       id: string;
       saleItemId: string;

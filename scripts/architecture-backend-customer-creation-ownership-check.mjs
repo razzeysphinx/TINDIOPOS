@@ -40,13 +40,11 @@ test("owned customer creation preserves context, ordering, envelopes, and mappin
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("customer-creation runtime verifies Supabase claims and writes only through Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/customer-creation-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+test("customer-creation runtime verifies configured provider claims and writes only through Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/customer-creation-runtime.ts");
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   assert.match(runtime, /get_pos_bootstrap_core_v2/);
   assert.match(runtime, /\.from\(POS_CUSTOMER_CREATION_TABLE\)/);
   assert.match(runtime, /\.select\(POS_CUSTOMER_CREATION_SELECT\)/);
@@ -54,7 +52,7 @@ test("customer-creation runtime verifies Supabase claims and writes only through
     "organization_id", "full_name", "email", "phone", "address",
     "birthday", "notes", "loyalty_card_code",
   ]) assert.match(runtime, new RegExp(`\\b${field}\\b`));
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /service[_-]?role|DATABASE_URL/i);
 });
 

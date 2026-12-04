@@ -19,6 +19,7 @@ const evidencePath =
   );
 
 export type Phase14Evidence = {
+  runId: string;
   id: string;
   status: "PASS";
   evidence: string;
@@ -56,6 +57,8 @@ export async function recordEvidence(
   id: string,
   evidence: string,
 ) {
+  const runId = process.env.TINDIO_E2E_RUN_ID;
+  if (!runId) throw new Error("Phase 14 evidence requires the current runner's run ID.");
   if (
     !/^P14-BR-(?:0[1-9]|1\d|20)$/
       .test(id)
@@ -97,6 +100,7 @@ export async function recordEvidence(
     ),
 
     {
+      runId,
       id,
       status: "PASS" as const,
       evidence: normalized,

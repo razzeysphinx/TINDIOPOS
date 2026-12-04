@@ -7,12 +7,12 @@ test("customers runtime sends all database reads only to Neon", async () => {
   const observed = [];
   const runtime = createOwnedCustomersDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
     createRequestId: () => "id",
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observed.push(request);
       const url = new URL(request.url);
       if (url.pathname.endsWith("/shifts")) return Response.json({ id: "shift" });

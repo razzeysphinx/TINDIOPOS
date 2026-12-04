@@ -16,7 +16,7 @@ import { signOutAction } from "@/features/auth/actions";
 import { AcceptPendingInvitationButton } from "@/features/management/management-forms";
 import { OnboardingForm } from "@/features/onboarding/onboarding-form";
 import { getBusinessContext, requireUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createAccountClient as createClient } from "@/lib/database/account-client";
 
 export const metadata = { title: "Business setup" };
 
@@ -35,6 +35,7 @@ export default async function OnboardingPage({
   await connection();
   const user = await requireUser();
   const { add } = await searchParams;
+  if (process.env.TINDIO_ACCOUNT_ONBOARDING_ENABLED === "true" && add !== "1") redirect("/account");
   const existingContext = await getBusinessContext();
 
   if (existingContext && add !== "1") {

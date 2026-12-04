@@ -76,6 +76,17 @@ test("refund normalizes bounded input and defaults historical restocking", () =>
   assert.equal("ignored" in validation.input, false);
 });
 
+test("refund validation and RPC projection preserve fractional sold quantities", () => {
+  for (const quantity of [0.001, 0.5, 1.001, 1.5]) {
+    const parsed = validateRefundSale({ ...VALID_INPUT, items: [{ saleItemId: SALE_ITEM_ID, quantity }] }, { permissions: ["sales.refund"] });
+    assert.equal(parsed.ok, true);
+    assert.equal(toRefundRpcArguments(ORGANIZATION_ID, parsed.input).target_items[0].quantity, quantity);
+  }
+  const pointsOnly = validateRefundSale({ ...VALID_INPUT, paymentMethodId: null }, { permissions: ["sales.refund"] });
+  assert.equal(pointsOnly.ok, true);
+  assert.equal(toRefundRpcArguments(ORGANIZATION_ID, pointsOnly.input).target_payment_method_id, null);
+});
+
 test("refund accepts permission or an approval identity and rejects neither", () => {
   assert.equal(validateRefundSale(VALID_INPUT, { permissions: ["sales.refund"] }).ok, true);
   assert.equal(validateRefundSale({ ...VALID_INPUT, approvalRequestId: APPROVAL_ID }, { permissions: [] }).ok, true);

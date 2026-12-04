@@ -62,8 +62,10 @@ export default async function PosReceiptDetailPage({
     totalMinor: refund.totalMinor,
     completedAt: refund.completedAt,
     reason: refund.reason,
-    paymentName: null,
-    paymentReference: null,
+    paymentName: refund.paymentName,
+    paymentReference: refund.paymentReference,
+    loyaltyPointsRestored: refund.loyaltyPointsRestored,
+    loyaltyValueRestoredMinor: refund.loyaltyValueRestoredMinor,
     items: refund.items.map((item) => ({
       id: item.id,
       name: item.name,

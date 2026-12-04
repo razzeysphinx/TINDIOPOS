@@ -34,7 +34,7 @@ test("planned E6 rollback restores both Supabase surfaces without custody deleti
   assert.match(source, /outboxEvents/);
 });
 
-test("Phase E closes exactly thirteen direct proof flows", async () => {
+test("Phase E preserves thirteen historical proof flows while retiring the Supabase rollback command", async () => {
   const [matrixSource, rlsSource, rollbackSource, closure, packageSource] = await Promise.all([
     read("docs/architecture/TINDIO_PHASE_E_AUTH_PROOF_MATRIX.json"),
     read("docs/architecture/TINDIO_PHASE_E_PLANNED_E6_ADVERSARIAL_RLS_PROOF.json"),
@@ -56,5 +56,5 @@ test("Phase E closes exactly thirteen direct proof flows", async () => {
   assert.equal(rollback.environment.merchantRowsWritten, 0);
   assert.match(closure, /sixth and final slice in the original Phase E plan/);
   assert.equal(packageJson.scripts["certify:phase-e:adversarial-rls"], "node scripts/phase-e-adversarial-rls-proof.mjs");
-  assert.equal(packageJson.scripts["certify:phase-e:supabase-rollback"], "node scripts/phase-e-supabase-rollback-proof.mjs");
+  assert.equal(Object.hasOwn(packageJson.scripts, "certify:phase-e:supabase-rollback"), false);
 });

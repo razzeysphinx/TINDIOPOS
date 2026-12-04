@@ -34,17 +34,15 @@ test("owned sale exchange preserves context-first authorization and exact respon
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("sale-exchange runtime verifies Supabase claims and sends context and mutation RPCs only to Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/sale-exchange-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+test("sale-exchange runtime verifies configured provider claims and sends context and mutation RPCs only to Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/sale-exchange-runtime.ts");
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   for (const value of [
     "get_pos_bootstrap_core_v2", "POS_SALE_EXCHANGE_RPC", "toSaleExchangeRpcArguments",
   ]) assert.ok(runtime.includes(value), `missing sale-exchange runtime operation ${value}`);
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /createPosReadRuntime|service[_-]?role|DATABASE_URL/i);
 });
 

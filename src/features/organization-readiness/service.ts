@@ -12,7 +12,7 @@ import type {
   OrganizationUsageSnapshot,
 } from "@/features/organization-readiness/organization-readiness-types";
 import { requireUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createAccountClient as createClient } from "@/lib/database/account-client";
 
 async function ensureOwnActiveMembership(organizationId: string) {
   const user = await requireUser();

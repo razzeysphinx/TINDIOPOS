@@ -4,15 +4,19 @@ const stationPaths = new Set([
   "bootstrap",
   "operators",
   "unlock/employee",
+  "unlock/pin",
   "unlock/shared",
   "operator/refresh",
   "operator/lock",
   "operator/revoke",
   "offline-manifest",
+  "offline-workspace",
   "offline-manifest/revalidate",
   "offline-sales/replay",
   "catalog/cash",
   "receipts/detail",
+  "operations",
+  "workspace",
   "shifts/pay-in",
   "shifts/status",
   "shifts/open",
@@ -69,10 +73,12 @@ export async function POST(request: Request, context: {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return error("INVALID_REQUEST", 415);
   }
-  if (Number(request.headers.get("content-length") ?? 0) > 16_384) {
+  const requestLimit = path === "workspace" ? 262_144 : 16_384;
+  const responseLimit = path === "workspace" ? 2_097_152 : 65_536;
+  if (Number(request.headers.get("content-length") ?? 0) > requestLimit) {
     return error("INVALID_REQUEST", 413);
   }
-  const body = await readCapped(request.body, 16_384);
+  const body = await readCapped(request.body, requestLimit);
   if (body === null) return error("INVALID_REQUEST", 413);
   try { JSON.parse(body); } catch { return error("INVALID_REQUEST", 400); }
 
@@ -94,7 +100,7 @@ export async function POST(request: Request, context: {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
-    const payload = await readCapped(upstream.body, 65_536);
+    const payload = await readCapped(upstream.body, responseLimit);
     if (payload === null || !upstream.headers.get("content-type")?.includes("application/json")) {
       return error("SERVICE_UNAVAILABLE", 503);
     }

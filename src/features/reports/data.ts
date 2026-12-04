@@ -2,7 +2,7 @@ import "server-only";
 
 import { hasOrganizationReportingScope } from "@/features/reports/reporting";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export async function loadReportStores(
   context: BusinessContext,
@@ -13,7 +13,7 @@ export async function loadReportStores(
     return [];
   }
 
-  const supabase = await createClient();
+  const supabase = await createBusinessContextClient(context);
   const { data, error } = await (supabase as unknown as {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
   }).rpc("get_reports_store_reference_v1", {

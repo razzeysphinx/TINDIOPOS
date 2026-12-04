@@ -36,7 +36,7 @@ test("station-attributed events use dedicated replay instead of account push", a
     "../src/features/outbox/outbox-sync.ts", import.meta.url,
   ), "utf8");
   const boundary = source.indexOf("events.findIndex(isStationOfflineOperatorEvent)");
-  const replay = source.indexOf("replayStationOfflineCashSale(identity, replay)");
+  const replay = source.indexOf("replayStationOfflineCashSale(identity, replay!)");
   const accountPush = source.indexOf("await pushWithTimeout(");
   assert.ok(boundary >= 0 && replay > boundary && accountPush > replay);
   assert.match(source, /Waiting for station-authorized replay/);

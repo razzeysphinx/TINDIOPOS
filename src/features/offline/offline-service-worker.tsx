@@ -7,7 +7,9 @@ export function OfflineServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
 
     const register = () => {
-      void navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+      void navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {
+        console.warn("[tindio-offline] Offline support is unavailable: service worker registration failed.");
+      });
     };
 
     if (document.readyState === "complete") {

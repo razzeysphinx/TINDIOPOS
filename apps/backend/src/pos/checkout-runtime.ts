@@ -1,16 +1,14 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 import {
   POS_CHECKOUT_RPC,
   POS_CHECKOUT_STOCK_WARNING_RPC,
 } from "@tindio/contracts/checkout";
 
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
 import { toCheckoutRpcArguments } from "./checkout-compatibility.js";
 import type { OwnedCheckoutDependencies } from "./checkout-owned.js";
 
-export type CheckoutEnvironment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+export type CheckoutEnvironment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 type RuntimeOptions = { environment: CheckoutEnvironment; fetchImpl?: typeof fetch };
@@ -28,25 +26,16 @@ export function createOwnedCheckoutDependencies({
   environment,
   fetchImpl = fetch,
 }: RuntimeOptions): OwnedCheckoutDependencies {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl("NEON_DATA_API_URL", environment.NEON_DATA_API_URL);
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!publishableKey) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
 
-  const authClient = createClient(supabaseUrl, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: fetchImpl },
-  });
-  const databaseFetch = createNeonDataApiFetch({ supabaseUrl, neonDataApiUrl, fetchImpl });
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
   const createDatabaseClient = (token: string, headers?: Record<string, string>) =>
-    createClient(supabaseUrl, publishableKey, {
-      accessToken: async () => token,
-      auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-      global: { fetch: databaseFetch, headers },
-    });
+    new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
+      global: { fetch: fetchWithToken(async () => token, fetchImpl), headers },
+    } });
 
   return {
-    verifyClaims: async (token) => authClient.auth.getClaims(token),
+    verifyClaims,
     loadCore: async (token, organizationId) => createDatabaseClient(token).rpc(
       "get_pos_bootstrap_core_v2",
       organizationId ? { target_organization_id: organizationId } : {},
@@ -58,7 +47,7 @@ export function createOwnedCheckoutDependencies({
         "x-tindio-device-secret": device.secret,
         "x-tindio-app-version": device.appVersion,
       } : undefined,
-    ).rpc(POS_CHECKOUT_RPC, toCheckoutRpcArguments(organizationId, input)),
+    ).rpc(input.discountApproval?'checkout_advanced_sale_v2':POS_CHECKOUT_RPC, {...toCheckoutRpcArguments(organizationId, input),...(input.discountApproval?{target_approval_request_id:input.discountApproval.requestId,target_expected_total_minor:input.discountApproval.expectedTotalMinor}:{})}),
     loadStockWarning: async (token, organizationId, storeId, saleId) =>
       createDatabaseClient(token).rpc(POS_CHECKOUT_STOCK_WARNING_RPC, {
         target_organization_id: organizationId,

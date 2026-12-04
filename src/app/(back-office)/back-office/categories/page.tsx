@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/back-office/page-header";
 import { CategoryManagementWorkspace } from "@/features/catalog/category-management-workspace";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Categories" };
 

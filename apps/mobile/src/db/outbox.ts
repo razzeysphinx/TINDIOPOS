@@ -1,3 +1,4 @@
+import type {SQLiteDatabase} from "expo-sqlite";
 import { getTindioDatabase } from "./database";
 import { ensureDeviceSyncState } from "./device-sync-state";
 import type {
@@ -65,6 +66,8 @@ function toEvent(row: OutboxRow): DurableOutboxEvent | null {
 
 export async function enqueueSaleCompletedEvent(
   input: NewDurableOutboxEvent,
+  onCreated?: (transaction:SQLiteDatabase)=>Promise<void>,
+  beforeCreate?: (transaction:SQLiteDatabase)=>Promise<void>,
 ): Promise<DurableOutboxEvent | null> {
   const database =
     await getTindioDatabase();
@@ -114,6 +117,8 @@ export async function enqueueSaleCompletedEvent(
 
       const deviceSequence =
         state.next_sequence;
+
+      if (beforeCreate) await beforeCreate(transaction);
 
       const payload = {
         ...input.payload,
@@ -168,6 +173,7 @@ export async function enqueueSaleCompletedEvent(
         );
       }
 
+      if(onCreated)await onCreated(transaction);
       const inserted =
         await transaction.getFirstAsync<OutboxRow>(
           "SELECT * FROM outbox_events WHERE event_id = ?",
@@ -225,11 +231,15 @@ function toRecoveryItem(row: OutboxRow): OutboxRecoveryItem {
   };
 }
 
-export async function listUnresolvedOutboxEvents(organizationId: string, deviceId: string) {
+export async function listUnresolvedOutboxEvents(organizationId: string, deviceId: string, limit?: number) {
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+    throw new RangeError("Outbox page limit must be a positive safe integer.");
+  }
   const rows = await (await getTindioDatabase()).getAllAsync<OutboxRow>(
-    "SELECT * FROM outbox_events WHERE organization_id = ? AND device_id = ? AND state <> 'SYNCED' ORDER BY device_sequence, created_at, event_id",
+    "SELECT * FROM outbox_events WHERE organization_id = ? AND device_id = ? AND state <> 'SYNCED' ORDER BY device_sequence, created_at, event_id" + (limit === undefined ? "" : " LIMIT ?"),
     organizationId,
     deviceId,
+    ...(limit === undefined ? [] : [limit]),
   );
   return rows.map((row) => {
     const event = toEvent(row);
@@ -448,4 +458,9 @@ export async function getOldestUnresolvedOutboxEvent(organizationId: string): Pr
     currencyCode: event.snapshot.currencyCode, totalMinor: event.snapshot.totalMinor,
     itemCount: event.snapshot.itemCount,
   } : null;
+}
+
+export async function readOutboxEventForKey(organizationId:string,idempotencyKey:string){
+ const row=await(await getTindioDatabase()).getFirstAsync<OutboxRow>("SELECT * FROM outbox_events WHERE organization_id=? AND idempotency_key=?",organizationId,idempotencyKey);
+ if(!row)return null;const result=toEvent(row);if(!result)throw new Error("The saved sale needs review. Its original key is retained.");return result;
 }

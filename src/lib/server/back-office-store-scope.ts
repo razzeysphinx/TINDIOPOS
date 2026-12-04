@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { hasOrganizationWideStoreScope, type BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 type StoreSearchParams = { store?: string | string[] };
 

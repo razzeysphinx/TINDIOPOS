@@ -52,7 +52,7 @@ assert.equal(
   "string",
   "test:phase-14-browser must remain registered",
 );
-assert.match(playwrightConfig, /http:\/\/127\.0\.0\.1:3100/);
+assert.match(playwrightConfig, /https:\/\/127\.0\.0\.1:3100/);
 assert.match(playwrightRunner, /PHASE 14 PLAYWRIGHT BROWSER CERTIFICATION: PASS/);
 assert.match(playwrightSpec, /P14-BR-01/);
 assert.match(playwrightSpec, /P14-BR-20/);
@@ -123,10 +123,12 @@ test("all canonical recovery domain checks remain registered", () => {
   }
 });
 
-test("database certification runs every required recovery concurrency proof", () => {
+test("database certification runs every required recovery concurrency proof", async () => {
+  const batch = await source("scripts/database/run-concurrency.mjs");
+  assert.match(certification, /scripts\/database\/run-concurrency\.mjs/);
   for (const path of concurrencyScripts) {
     assert.match(
-      certification,
+      batch,
       new RegExp(
         path.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       ),

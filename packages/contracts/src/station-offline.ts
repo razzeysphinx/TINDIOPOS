@@ -108,8 +108,13 @@ export const posOfflineCashReplayRequestSchema = posStationRequestSchema.extend(
     localReceiptReference: z.string().regex(/^OFF-[A-Z0-9]{6,32}$/),
     createdAt: z.iso.datetime(),
     shiftId: z.uuid(),
+    expectedTotalMinor:z.number().int().positive().safe(),
+    currencyCode:z.string().regex(/^[A-Z]{3}$/),
     operator: offlineReplayOperatorSchema,
-    checkout: posStationCashCheckoutRequestSchema.shape.checkout,
+    checkout: posStationCashCheckoutRequestSchema.shape.checkout.refine(
+      checkout => checkout.configurationVersion === undefined,
+      "Configured carts require online checkout.",
+    ),
   }),
 }).strict();
 
@@ -120,6 +125,8 @@ export const posOfflineCashReplaySuccessSchema = z.strictObject({
   saleId: z.uuid(), receiptId: z.uuid(),
   receiptNumber: z.number().int().positive().safe(),
   wasReplayed: z.boolean(), employeeId: z.uuid(),
+  tenderedMinor:z.number().int().positive().safe(),changeMinor:z.number().int().nonnegative().safe(),
+  totalMinor:z.number().int().positive().safe(),currencyCode:z.string().regex(/^[A-Z]{3}$/),
 });
 
 export type PosOfflineOperation = z.infer<typeof posOfflineOperationSchema>;

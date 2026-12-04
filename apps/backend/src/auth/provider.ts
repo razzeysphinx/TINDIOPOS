@@ -1,6 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
 import {
-  resolveTindioAuthProvider,
   type AuthFailure,
   type AuthResult,
   type AuthTokenVerifier,
@@ -16,8 +14,6 @@ export type BackendAuthEnvironment = {
   NODE_ENV?: string;
   VERCEL?: string;
   VERCEL_ENV?: string;
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
   NEON_AUTH_BASE_URL?: string;
   NEON_AUTH_JWKS_URL?: string;
 };
@@ -30,24 +26,6 @@ const neonRemoteKeySets = new Map<
   string,
   ReturnType<typeof createRemoteJWKSet>
 >();
-
-function requiredHttpUrl(
-  name: string,
-  value: string | undefined,
-): string {
-  if (!value) throw new Error(`${name} is required`);
-
-  const url = new URL(value);
-  if (
-    !["http:", "https:"].includes(url.protocol)
-    || url.username
-    || url.password
-  ) {
-    throw new Error(`${name} must be an HTTP(S) URL without credentials`);
-  }
-
-  return url.toString();
-}
 
 function stringClaim(
   claims: Record<string, unknown>,
@@ -68,28 +46,6 @@ function expiresAt(
     : null;
 }
 
-function authFailure(error: unknown): AuthFailure {
-  const status =
-    error
-    && typeof error === "object"
-    && "status" in error
-    && typeof error.status === "number"
-      ? error.status
-      : null;
-
-  return {
-    code:
-      status !== null && status >= 400 && status < 500
-        ? "INVALID_TOKEN"
-        : "PROVIDER_UNAVAILABLE",
-    message:
-      error instanceof Error
-        ? error.message
-        : "The authentication provider could not verify the token.",
-    status,
-  };
-}
-
 function neonAuthFailure(error: unknown): AuthFailure {
   const code =
     error
@@ -99,8 +55,13 @@ function neonAuthFailure(error: unknown): AuthFailure {
       ? error.code
       : null;
   const providerUnavailable =
-    code === "ERR_JWKS_TIMEOUT"
-    || code === "ERR_JWKS_MULTIPLE_MATCHING_KEYS"
+    [
+      "ERR_JWKS_TIMEOUT",
+      "ERR_JWKS_MULTIPLE_MATCHING_KEYS",
+      "ERR_JOSE_GENERIC",
+      "ERR_JWKS_INVALID",
+      "ERR_JWK_INVALID",
+    ].includes(code ?? "")
     || error instanceof TypeError;
 
   return {
@@ -159,29 +120,14 @@ function managedNeonAuthConfiguration(
   }
 }
 
-function neonProofEnabled(environment: BackendAuthEnvironment) {
-  return environment.TINDIO_AUTH_PROOF_MODE === "local"
-    && environment.NODE_ENV !== "production"
-    && !environment.VERCEL
-    && !environment.VERCEL_ENV
-    && managedNeonAuthConfiguration(environment) !== null;
-}
-
-function neonCutoverEnabled(environment: BackendAuthEnvironment) {
-  return environment.TINDIO_AUTH_CUTOVER_MODE === "enabled"
-    && managedNeonAuthConfiguration(environment) !== null;
-}
-
 export function resolveBackendAuthProvider(
   configuredProvider: string | null | undefined,
   environment: BackendAuthEnvironment = {},
 ): TindioAuthProvider {
-  return resolveTindioAuthProvider(
-    configuredProvider,
-    neonProofEnabled(environment) || neonCutoverEnabled(environment)
-      ? ["supabase", "neon"]
-      : ["supabase"],
-  );
+  if (configuredProvider?.trim() && configuredProvider.trim() !== "neon") {
+    throw new Error("Only Neon authentication is supported");
+  }
+  return "neon";
 }
 
 export function createBackendAuthTokenVerifier({
@@ -198,76 +144,19 @@ export function createBackendAuthTokenVerifier({
     environment,
   );
 
-  if (provider === "neon") {
-    const configuration = managedNeonAuthConfiguration(environment);
-    if (!configuration) {
-      throw new Error("Managed Neon Auth configuration is required");
-    }
-    const keySet = neonRemoteKeySets.get(configuration.jwksUrl)
-      ?? createRemoteJWKSet(new URL(configuration.jwksUrl));
-    neonRemoteKeySets.set(configuration.jwksUrl, keySet);
-    const verify = verifyNeonToken ?? (async (token: string) => {
-      const { payload } = await jwtVerify(token, keySet, {
-        algorithms: ["EdDSA"],
-        issuer: configuration.issuer,
-      });
-      return payload as Record<string, unknown>;
-    });
-
-    return {
-      provider,
-      async verifyAccessToken(
-        token: string,
-      ): Promise<AuthResult<AuthVerifiedClaims>> {
-        try {
-          const claims = await verify(token);
-          const subject = stringClaim(claims, "sub");
-          const role = stringClaim(claims, "role");
-
-          if (!subject || role !== "authenticated") {
-            return {
-              ok: false,
-              error: neonAuthFailure(
-                new Error("The token has no authenticated subject."),
-              ),
-            };
-          }
-
-          return {
-            ok: true,
-            value: {
-              provider,
-              subject,
-              email: stringClaim(claims, "email"),
-              role,
-              sessionId:
-                stringClaim(claims, "session_id")
-                ?? stringClaim(claims, "sid"),
-              expiresAt: expiresAt(claims),
-              raw: claims,
-            },
-          };
-        } catch (error) {
-          return { ok: false, error: neonAuthFailure(error) };
-        }
-      },
-    };
+  const configuration = managedNeonAuthConfiguration(environment);
+  if (!configuration) {
+    throw new Error("Managed Neon Auth configuration is required");
   }
-
-  const url = requiredHttpUrl(
-    "SUPABASE_URL",
-    environment.SUPABASE_URL,
-  );
-  const key = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!key) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
-
-  const client = createClient(url, key, {
-    auth: {
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      persistSession: false,
-    },
-    global: { fetch: fetchImpl },
+  const keySet = neonRemoteKeySets.get(configuration.jwksUrl)
+    ?? createRemoteJWKSet(new URL(configuration.jwksUrl));
+  neonRemoteKeySets.set(configuration.jwksUrl, keySet);
+  const verify = verifyNeonToken ?? (async (token: string) => {
+    const { payload } = await jwtVerify(token, keySet, {
+      algorithms: ["EdDSA"],
+      issuer: configuration.issuer,
+    });
+    return payload as Record<string, unknown>;
   });
 
   return {
@@ -275,31 +164,56 @@ export function createBackendAuthTokenVerifier({
     async verifyAccessToken(
       token: string,
     ): Promise<AuthResult<AuthVerifiedClaims>> {
-      const { data, error } = await client.auth.getClaims(token);
-      const claims = data?.claims as Record<string, unknown> | undefined;
-      const subject = claims ? stringClaim(claims, "sub") : null;
+      try {
+        const claims = await verify(token);
+        const subject = stringClaim(claims, "sub");
+        const role = stringClaim(claims, "role");
 
-      if (error || !claims || !subject) {
+        if (!subject || role !== "authenticated") {
+          return {
+            ok: false,
+            error: neonAuthFailure(
+              new Error("The token has no authenticated subject."),
+            ),
+          };
+        }
+
         return {
-          ok: false,
-          error: authFailure(
-            error ?? new Error("The token has no authenticated subject."),
-          ),
+          ok: true,
+          value: {
+            provider,
+            subject,
+            email: stringClaim(claims, "email"),
+            role,
+            sessionId:
+              stringClaim(claims, "session_id")
+              ?? stringClaim(claims, "sid"),
+            expiresAt: expiresAt(claims),
+            raw: claims,
+          },
         };
+      } catch (error) {
+        return { ok: false, error: neonAuthFailure(error) };
       }
-
-      return {
-        ok: true,
-        value: {
-          provider,
-          subject,
-          email: stringClaim(claims, "email"),
-          role: stringClaim(claims, "role"),
-          sessionId: stringClaim(claims, "session_id"),
-          expiresAt: expiresAt(claims),
-          raw: claims,
-        },
-      };
     },
+  };
+}
+
+export function createBackendClaimsVerifier(
+  options: Parameters<typeof createBackendAuthTokenVerifier>[0],
+) {
+  const verifier = createBackendAuthTokenVerifier(options);
+  return async (token: string) => {
+    const result = await verifier.verifyAccessToken(token);
+    if (!result.ok) {
+      return {
+        data: null,
+        error: Object.assign(
+          new Error(result.error.message),
+          result.error.status === null ? {} : { status: result.error.status },
+        ),
+      };
+    }
+    return { data: { claims: result.value.raw }, error: null };
   };
 }

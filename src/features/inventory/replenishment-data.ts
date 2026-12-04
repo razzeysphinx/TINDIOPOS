@@ -5,7 +5,7 @@ import {
   loadInventoryWorkspaceBundleResult,
   type InventoryBundleNeed,
 } from "@/features/inventory/inventory-read-model";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export async function loadReplenishmentWorkspaceData({
   activeTab,

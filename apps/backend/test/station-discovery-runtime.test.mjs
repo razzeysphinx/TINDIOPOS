@@ -151,3 +151,10 @@ test("station receipt runtime binds all scope and secret fields as parameters", 
   assert.equal(seen.sql.includes("sensitive"), false);
   assert.deepEqual(seen.params, ["org", "device", "sensitive", "1.0.0", "session", "receipt"]);
 });
+
+test("PIN-only lookup stays in fixed parameterized SQL under the station role", async () => {
+ let seen;const d=createStationDiscoveryDependencies({connectionString:"postgresql://tindio_station_api:password@ep-example-pooler.neon.tech/neondb?sslmode=require",createRequestId:()=>"request-id",pool:{query:async(sql,params)=>{seen={sql,params};return {rows:[{result:{ok:false,reason:"PIN_INVALID"}}]};}}});
+ await d.rpc("unlock_pos_station_pin_v1",{target_organization_id:"org",target_device_id:"device",target_secret:"secret",target_app_version:"app",target_pin:"1234"});
+ assert.equal(seen.sql,"select public.unlock_pos_station_pin_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result");
+ assert.deepEqual(seen.params,["org","device","secret","app","1234"]);assert.equal(seen.sql.includes("1234"),false);
+});

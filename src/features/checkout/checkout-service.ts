@@ -1,4 +1,5 @@
 import "server-only";
+import {toCheckoutRpcArguments} from "./account-discount-arguments";
 import {
   POS_OFFLINE_CHECKOUT_NOTE_MESSAGE,
   POS_OFFLINE_CHECKOUT_PAYMENT_MESSAGE,
@@ -31,8 +32,8 @@ import type {
   ValidateCartStockActionResult,
 } from "@/features/checkout/checkout-types";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import type { Json } from "@/lib/supabase/database.types";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import type { Json } from "@/lib/database/database.types";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 type StockValidationRpc = {
   rpc: (name: typeof POS_CART_STOCK_VALIDATION_RPC, args: {
@@ -351,7 +352,9 @@ export async function completeCheckout(
       };
     }
   }
-  const { data: checkout, error } = await supabase.rpc("checkout_advanced_sale", {
+  const { data: checkout, error } = data.discountApproval
+    ? await (supabase as unknown as {rpc:(name:string,args:unknown)=>Promise<{data:Array<{sale_id:string;receipt_number:number;total_minor:number;change_minor:number;payment_summary:Json;was_replayed:boolean}>|null;error:{code?:string;message?:string;details?:string;hint?:string}|null}>}).rpc('checkout_advanced_sale_v2',{...toCheckoutRpcArguments(context.organization.id,data),target_approval_request_id:data.discountApproval.requestId,target_expected_total_minor:data.discountApproval.expectedTotalMinor})
+    : await supabase.rpc("checkout_advanced_sale", {
     target_organization_id: context.organization.id,
     target_store_id: data.storeId,
     target_register_id: data.registerId,

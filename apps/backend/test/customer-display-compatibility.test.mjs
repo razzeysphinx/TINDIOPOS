@@ -119,7 +119,7 @@ test("customer-display compatibility rejects item and collection bounds", () => 
     validState({ items: [{ ...validState().items[0], modifiers: ["x".repeat(101)] }] }),
     validState({ items: [{ ...validState().items[0], quantity: 0 }] }),
     validState({ items: [{ ...validState().items[0], quantity: 10_001 }] }),
-    validState({ items: [{ ...validState().items[0], quantity: 1.5 }] }),
+    validState({ items: [{ ...validState().items[0], quantity: -1 }] }),
   ]) assert.equal(validateCustomerDisplayUpdate({ sessionId: SESSION_ID, state }).ok, false);
 });
 

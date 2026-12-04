@@ -7,7 +7,7 @@ export type TindioAuthProvider =
   (typeof TINDIO_AUTH_PROVIDERS)[number];
 
 export const TINDIO_DEFAULT_AUTH_PROVIDER =
-  "supabase" as const satisfies TindioAuthProvider;
+  "neon" as const satisfies TindioAuthProvider;
 
 export type AuthIdentity = {
   subject: string;
@@ -61,6 +61,8 @@ export type AuthSessionAdapter = {
   signInWithPassword(
     credentials: AuthCredentials,
   ): Promise<AuthResult<AuthSession>>;
+  requestEmailCode?(email: string): Promise<AuthResult<null>>;
+  signInWithEmailCode?(input: { email: string; otp: string }): Promise<AuthResult<AuthSession>>;
   signOut(): Promise<AuthResult<null>>;
   onAuthStateChange(
     listener: (

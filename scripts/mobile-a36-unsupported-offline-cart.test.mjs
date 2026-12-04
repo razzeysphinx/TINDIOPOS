@@ -89,7 +89,10 @@ test("A36 offline ticket and electronic payment paths remain fail closed", () =>
   const tickets = read("apps/mobile/app/(app)/tickets.tsx");
   const payments = read("apps/mobile/app/(app)/offline-payments.tsx");
   const risk = read("apps/mobile/src/features/payments/offline-payment-risk.ts");
-  assert.match(pos, /disabled=\{mode !== "online"\}/);
+  assert.match(pos, /<CashierTicketWorkspace[\s\S]*?online=\{mode==='online'\}/);
+  const ticketWorkspace = read("apps/mobile/src/features/cashier/cashier-ticket-workspace.tsx");
+  assert.match(ticketWorkspace, /const unavailable=disabled\|\|!online\|\|saving/);
+  assert.match(ticketWorkspace, /async function save\(newSale:boolean\)\{if\(unavailable\)return/);
   assert.match(tickets, /online only/i);
   assert.match(payments, /Electronic payments fail closed/);
   assert.match(payments, /never stores raw card credentials/);

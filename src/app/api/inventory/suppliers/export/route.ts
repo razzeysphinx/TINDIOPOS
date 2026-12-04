@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getBusinessContext, hasPermission } from "@/lib/auth/dal";
 import { csvExportResponse } from "@/lib/export-framework";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const dynamic = "force-dynamic";
 

@@ -5,7 +5,7 @@ import {
 
 export function resolveWebAuthProvider(
   configuredProvider: string | null | undefined,
-  proof?: {
+  _proof?: {
     mode: string | null | undefined;
     cutoverMode?: string | null | undefined;
     nodeEnvironment: string | null | undefined;
@@ -13,21 +13,7 @@ export function resolveWebAuthProvider(
     neonAuthBaseUrl: string | null | undefined;
   },
 ): TindioAuthProvider {
-  const neonProofEnabled =
-    proof?.mode === "local"
-    && proof.nodeEnvironment !== "production"
-    && !proof.deploymentEnvironment
-    && isManagedNeonAuthUrl(proof.neonAuthBaseUrl);
-  const neonCutoverEnabled =
-    proof?.cutoverMode === "enabled"
-    && isManagedNeonAuthUrl(proof.neonAuthBaseUrl);
-
-  return resolveTindioAuthProvider(
-    configuredProvider,
-    neonProofEnabled || neonCutoverEnabled
-      ? ["supabase", "neon"]
-      : ["supabase"],
-  );
+  return resolveTindioAuthProvider(configuredProvider ?? "neon", ["neon"]);
 }
 
 export function isManagedNeonAuthUrl(

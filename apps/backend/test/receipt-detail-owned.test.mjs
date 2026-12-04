@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { handleOwnedPosReceiptDetail } from "../dist/src/pos/receipt-detail-owned.js";
+import { handleOwnedPosReceiptDetail, isReceiptDetail } from "../dist/src/pos/receipt-detail-owned.js";
+
+test("receipt metadata preserves bounded loyalty restoration and older receipts", () => {
+  const value = detail();
+  assert.equal(isReceiptDetail(value), true);
+  value.sale.loyaltyRedemptionMinor = 100;
+  value.sale.loyaltyPointsRedeemed = 10;
+  value.refunds[0].loyaltyPointsRestored = 10;
+  value.refunds[0].loyaltyValueRestoredMinor = 100;
+  assert.equal(isReceiptDetail(value), true);
+  value.refunds[0].loyaltyPointsRestored = -1;
+  assert.equal(isReceiptDetail(value), false);
+  value.refunds[0].loyaltyPointsRestored = 0.5;
+  assert.equal(isReceiptDetail(value), false);
+});
 
 const TOKEN = "header.payload.signature";
 const ORGANIZATION_ID = "11111111-1111-4111-8111-111111111111";

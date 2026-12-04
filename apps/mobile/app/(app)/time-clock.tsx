@@ -1,9 +1,11 @@
+import { useFocusEffect } from "expo-router";
 import * as Crypto from "expo-crypto";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { AttendanceEmployee } from "@tindio/contracts";
 import { useBusinessContext } from "../../src/features/business/use-business-context";
 import { cashierFeatureGates } from "../../src/features/cashier/cashier-feature-gates";
+import { supportingRouteKey, useSupportingRouteGuard } from "../../src/features/cashier/supporting-route-guard";
 import { useTerminalDevice } from "../../src/features/device/use-terminal-device";
 import { clockInPosV2Employee, clockOutPosV2Employee, fetchPosV2AttendanceEmployees } from "../../src/lib/tindio-api";
 import { TindioButton } from "../../src/ui/tindio-button";
@@ -17,38 +19,49 @@ import { TindioListItem, TindioWorkspaceHeader, TindioWorkspaceSection } from ".
 type ClockAttempt = { signature: string; key: string };
 
 export default function TimeClock() {
-  const { data, mode } = useBusinessContext();
-  const terminal = useTerminalDevice(data?.core.organization.id);
+  const business = useBusinessContext();
+  const terminal = useTerminalDevice(business.data?.core.organization.id);
+  return <TimeClockWorkspace key={supportingRouteKey(business, terminal)} business={business} terminal={terminal} />;
+}
+
+function TimeClockWorkspace({ business, terminal }: { business: ReturnType<typeof useBusinessContext>; terminal: ReturnType<typeof useTerminalDevice> }) {
+  const { data, mode } = business;
+  const guard = useSupportingRouteGuard();
   const [employees, setEmployees] = useState<AttendanceEmployee[]>([]);
   const [employeeId, setEmployeeId] = useState("");
   const [pin, setPin] = useState("");
   const [message, setMessage] = useState("");
-  const [attempt, setAttempt] = useState<ClockAttempt | null>(null);
+  const attempt = useRef<ClockAttempt | null>(null);
   const [loading, setLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState<"IN" | "OUT" | null>(null);
   const core = data?.core;
-  const binding = terminal.identity?.binding;
+  const binding = terminal.identity?.organizationId === core?.organization.id ? terminal.identity?.binding : null;
   const enabled = Boolean(core && cashierFeatureGates(core).timeClock);
 
   const load = useCallback(async () => {
-    if (!core || !binding || mode !== "online") return;
+    if (!enabled || !core || !binding || mode !== "online") return;
+    const current = guard.load();
+    if (!current) return;
     setLoading(true);
     try {
       const result = await fetchPosV2AttendanceEmployees(core.organization.id, binding.storeId);
+      if (!current()) return;
       setEmployees(result.employees);
       setMessage(result.ok ? "Employee status is up to date." : result.message);
     } catch {
-      setMessage("Attendance employees could not be loaded.");
+      if (current()) setMessage("Attendance employees could not be loaded.");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [binding, core, mode]);
+  }, [binding, core, enabled, guard, mode]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    setLoading(false);
+    setPendingAction(null);
     if (!enabled) return;
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [enabled, load]);
+    void load();
+    return () => setPin("");
+  }, [enabled, load]));
 
   if (!enabled) return <TindioScreen><TindioFeedback description="This feature is disabled or your role does not include attendance actions." kind="restriction" title="Time clock unavailable" /></TindioScreen>;
   if (!core || !binding) return <TindioScreen><TindioFeedback description="Enroll and assign this terminal before using the time clock." kind="restriction" title="Terminal assignment required" /></TindioScreen>;
@@ -57,26 +70,33 @@ export default function TimeClock() {
   const validPin = /^\d{6,12}$/.test(pin);
 
   const submit = async (clockOut: boolean) => {
-    if (pendingAction || mode !== "online" || !employeeId || !validPin) return;
+    if (!enabled || mode !== "online" || !selectedEmployee || !validPin) return;
+    const mutation = guard.mutation();
+    if (!mutation) return;
+    setLoading(false);
     const action = clockOut ? "OUT" : "IN";
     const signature = `${employeeId}:${action}:${binding.storeId}`;
-    const requestId = attempt?.signature === signature ? attempt.key : Crypto.randomUUID();
-    setAttempt({ signature, key: requestId });
+    const requestId = attempt.current?.signature === signature ? attempt.current.key : Crypto.randomUUID();
+    attempt.current = { signature, key: requestId };
+    const submittedPin = pin;
+    setPin("");
     setPendingAction(action);
     try {
       const result = clockOut
-        ? await clockOutPosV2Employee(core.organization.id, { employeeId, pin, requestId })
-        : await clockInPosV2Employee(core.organization.id, { storeId: binding.storeId, employeeId, pin, requestId });
+        ? await clockOutPosV2Employee(core.organization.id, { employeeId, pin: submittedPin, requestId })
+        : await clockInPosV2Employee(core.organization.id, { storeId: binding.storeId, employeeId, pin: submittedPin, requestId });
+      if (!mutation.current()) return;
       setMessage(result.message);
       if (result.ok) {
         setPin("");
-        setAttempt(null);
+        attempt.current = null;
         await load();
       }
     } catch {
-      setMessage("Attendance status is unknown. Retry the unchanged action to reuse the same request ID.");
+      if (mutation.current()) setMessage("Attendance status is unknown. Retry the unchanged action to reuse the same request ID.");
     } finally {
-      setPendingAction(null);
+      if (mutation.current()) setPendingAction(null);
+      mutation.finish();
     }
   };
 
@@ -92,7 +112,7 @@ export default function TimeClock() {
             detail={`#${employee.employeeNumber}${!employee.pinIsSet ? " / PIN not set" : ""}`}
             key={employee.id}
             meta={employee.entry ? "Clocked in" : "Clocked out"}
-            onPress={() => { setEmployeeId(employee.id); setAttempt(null); }}
+            onPress={() => { if (guard.busy() || employee.id === employeeId) return; setEmployeeId(employee.id); setPin(""); attempt.current = null; }}
             selected={employeeId === employee.id}
             title={employee.name}
           />
@@ -100,11 +120,11 @@ export default function TimeClock() {
       </TindioWorkspaceSection>
 
       <TindioCard description={selectedEmployee ? `Selected: ${selectedEmployee.name}` : "Select an employee before entering a PIN."} title="Confirm attendance">
-        <TindioInput accessibilityLabel="Employee PIN" keyboardType="number-pad" label="6-12 digit PIN" maxLength={12} onChangeText={(value) => setPin(value.replace(/[^\d]/g, ""))} placeholder="PIN" secureTextEntry value={pin} />
+        <TindioInput editable={!pendingAction} accessibilityLabel="Employee PIN" keyboardType="number-pad" label="6-12 digit PIN" maxLength={12} onChangeText={(value) => setPin(value.replace(/[^\d]/g, ""))} placeholder="PIN" secureTextEntry value={pin} />
         {selectedEmployee?.entry ? (
-          <TindioButton busy={pendingAction === "OUT"} disabled={mode !== "online" || !validPin} onPress={() => void submit(true)} variant="secondary">Clock out</TindioButton>
+          <TindioButton busy={pendingAction === "OUT"} disabled={Boolean(pendingAction) || mode !== "online" || !validPin} onPress={() => void submit(true)} variant="secondary">Clock out</TindioButton>
         ) : (
-          <TindioButton busy={pendingAction === "IN"} disabled={mode !== "online" || !employeeId || !validPin} onPress={() => void submit(false)}>Clock in</TindioButton>
+          <TindioButton busy={pendingAction === "IN"} disabled={Boolean(pendingAction) || mode !== "online" || !selectedEmployee || !validPin} onPress={() => void submit(false)}>Clock in</TindioButton>
         )}
       </TindioCard>
 

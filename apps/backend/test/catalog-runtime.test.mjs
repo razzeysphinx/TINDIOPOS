@@ -7,12 +7,12 @@ test("catalogue runtime sends its bearer-authorized RPC only to Neon", async () 
   let observedRequest;
   const dependencies = createOwnedCatalogDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.supabase.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.neon.test/rest/v1",
     },
     createRequestId: () => "id",
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observedRequest = request;
       return Response.json({ ok: true });
     },

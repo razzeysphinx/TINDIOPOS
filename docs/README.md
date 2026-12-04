@@ -22,6 +22,7 @@ existing locations, so discoverability is preferred over cosmetic relocation.
 
 ## Repository operation
 
+- [Nine remaining work packages](repository/WORK_PACKAGES.md)
 - [Repository structure](repository/REPOSITORY_STRUCTURE.md)
 - [Cleanup audit](repository/REPOSITORY_CLEANUP_AUDIT.md)
 - [Deprecations and compatibility](repository/DEPRECATIONS.md)

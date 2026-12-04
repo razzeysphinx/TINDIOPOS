@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 test("Phase 15 Slice 02 mobile Store Hub config", () => {
   const config = fs.readFileSync(
@@ -42,10 +43,7 @@ test("Phase 15 Slice 02 mobile Store Hub config", () => {
     "Hub health response must be scope checked",
   );
 
-  assert.ok(
-    schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 14"),
-    "Phase 15 must install local schema version 11",
-  );
+  assertLocalSchemaEvolution(schema, 17);
 
   for (const table of [
     "store_hub_state",

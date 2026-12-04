@@ -21,9 +21,11 @@ test("owned stock operations preserve context-first authorization and route-spec
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("stock-operation runtime keeps Auth at Supabase and both RPCs at Neon", async () => {
+test("stock-operation runtime uses configured provider verification and both RPCs at Neon", async () => {
   const [runtime, owned] = await Promise.all([read("apps/backend/src/pos/stock-operations-runtime.ts"), read("apps/backend/src/pos/stock-operations-owned.ts")]);
-  assert.match(runtime, /auth\.auth\.getClaims\(token\)/); assert.match(runtime, /createNeonDataApiFetch/);
+  assert.match(runtime, /createBackendClaimsVerifier/); assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   for (const marker of ["get_pos_bootstrap_core_v2", "STOCK_OPERATION_RPCS.validateCart", "STOCK_OPERATION_RPCS.receiveRequest", "stockOperationRpcArguments.validateCart", "stockOperationRpcArguments.receiveRequest"]) assert.ok(runtime.includes(marker), `missing ${marker}`);
   for (const marker of ["POS_CART_STOCK_VALIDATION_RPC", "POS_STOCK_REQUEST_RECEIPT_RPC"]) assert.ok(owned.includes(marker), `missing ${marker}`);
   assert.doesNotMatch(runtime, /service[_-]?role|DATABASE_URL/i);

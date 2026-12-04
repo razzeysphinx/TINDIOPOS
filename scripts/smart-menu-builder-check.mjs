@@ -9,7 +9,7 @@ const [manager, data, publicView, databaseTest] = await Promise.all([
   source("src/features/smart-menu/smart-menu-manager.tsx"),
   source("src/features/smart-menu/data.ts"),
   source("src/features/smart-menu/public-smart-menu.tsx"),
-  source("supabase/tests/database/planning_phase_7_smart_menu.test.sql"),
+  source("database/tests/planning_phase_7_smart_menu.test.sql"),
 ]);
 
 test("Smart Menu remains store-scoped configuration over the Catalog source of truth", () => {

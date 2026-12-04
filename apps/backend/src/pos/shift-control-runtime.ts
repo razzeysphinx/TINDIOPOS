@@ -1,12 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 import type { PosDeviceCredential } from "@tindio/contracts/device";
 
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
 import type { OwnedShiftControlDependencies } from "./shift-control-owned.js";
 
-export type ShiftControlEnvironment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+export type ShiftControlEnvironment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 type RuntimeOptions = { environment: ShiftControlEnvironment; fetchImpl?: typeof fetch };
@@ -19,26 +17,17 @@ function requiredHttpUrl(name: string, value: string | undefined): string {
 }
 
 export function createOwnedShiftControlDependencies({ environment, fetchImpl = fetch }: RuntimeOptions): OwnedShiftControlDependencies {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl("NEON_DATA_API_URL", environment.NEON_DATA_API_URL);
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!publishableKey) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
-  const auth = createClient(supabaseUrl, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: fetchImpl },
-  });
-  const databaseFetch = createNeonDataApiFetch({ supabaseUrl, neonDataApiUrl, fetchImpl });
-  const database = (token: string, device?: PosDeviceCredential | null) => createClient(supabaseUrl, publishableKey, {
-    accessToken: async () => token,
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: databaseFetch, headers: device ? {
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
+  const database = (token: string, device?: PosDeviceCredential | null) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
+    global: { fetch: fetchWithToken(async () => token, fetchImpl), headers: device ? {
       "x-tindio-device-id": device.deviceId,
       "x-tindio-device-secret": device.secret,
       "x-tindio-app-version": device.appVersion,
     } : undefined },
-  });
+  } });
   return {
-    verifyClaims: async (token) => auth.auth.getClaims(token),
+    verifyClaims,
     loadCore: async (token, organizationId) => database(token).rpc("get_pos_bootstrap_core_v2", organizationId ? { target_organization_id: organizationId } : {}),
     rpc: async (token, name, args, device) => database(token, device).rpc(name, args),
   };

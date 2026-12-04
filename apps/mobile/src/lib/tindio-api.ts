@@ -581,7 +581,8 @@ export async function refundPosV2Receipt(
   receiptId: string,
   input: {
     receiptId: string;
-    paymentMethodId: string;
+    approvalRequestId?:string|null;
+    paymentMethodId: string | null;
     idempotencyKey: string;
     reason: string;
     referenceNumber: string;

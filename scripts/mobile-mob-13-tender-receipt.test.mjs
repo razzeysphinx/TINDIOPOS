@@ -28,7 +28,9 @@ test("Slice 11 presents one focused tender surface with explicit received and ch
 });
 
 test("Slice 11 prevents duplicate acceptance and preserves durable checkout identity", () => {
-  assert.match(pos, /if \(onlineIntentLoading \|\| savingOffline\) return/);
+  assert.match(pos, /if \(onlineIntentLoading \|\| savingOffline \|\| ticketSaveActive\.current[\s\S]*?\) return/);
+  assert.match(pos, /if\(approvalGate\.current\|\|ticketSaveActive\.current\)return/);
+  assert.ok(pos.indexOf("approvalGate.current=true") < pos.indexOf("prepareOnlineCheckoutIntent({"));
   assert.match(pos, /onlineCheckoutPending[\s\S]*onlineIntentLoading/);
   assert.ok(pos.indexOf("prepareOnlineCheckoutIntent({") < pos.indexOf("checkoutPosV2("));
   assert.ok(pos.indexOf("markOnlineCheckoutIntentAcknowledged(") < pos.indexOf('kind: "official"'));
@@ -52,7 +54,10 @@ test("Slice 11 converges provisional and official receipt results without changi
   assert.match(localReceipt, /prepareReceiptCopy/);
   assert.match(onlineReceipt, /<CashierReceiptSummary/);
   assert.match(onlineReceipt, /status="official"/);
-  assert.match(onlineReceipt, /refundPosV2Receipt/);
+  assert.match(onlineReceipt, /await startFinancialAction\(/);
+  assert.match(onlineReceipt, /kind:'REFUND'[\s\S]*?items:selectedRefundItems\.map/);
+  const financialRecovery = read("apps/mobile/src/features/session/financial-action-recovery.tsx");
+  assert.match(financialRecovery, /refundPosV2Receipt\(org,d\.receiptId,\{\.\.\.d\.values/);
   assert.match(onlineReceipt, /deliverPosV2Receipt/);
   for (const source of [tender, summary]) {
     assert.doesNotMatch(source, /checkoutPosV2|createOfflineCashSale|prepareOnlineCheckoutIntent|enqueueSaleCompletedEvent|DELETE FROM/);

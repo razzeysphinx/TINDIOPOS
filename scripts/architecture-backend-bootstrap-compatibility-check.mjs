@@ -20,13 +20,14 @@ test("Backend owns bootstrap authentication and Neon core loading", async () => 
   assert.match(route, /TINDIO_BOOTSTRAP_READ_MODE/);
   assert.match(service, /options\.mode \?\? ["']owned["']/);
   assert.match(owned, /Bearer \(\[\^\\s\]\+\)/);
-  assert.match(posReadRuntime, /authVerifier\.verifyAccessToken\(token\)/);
-  assert.match(posReadRuntime, /createBackendAuthTokenVerifier/);
+  assert.match(posReadRuntime, /const verifyClaims = createBackendClaimsVerifier\(/);
+  assert.match(posReadRuntime, /createBackendClaimsVerifier/);
   assert.match(runtime, /get_pos_bootstrap_core_v2/);
-  assert.match(posReadRuntime, /createNeonDataApiFetch/);
+  assert.match(posReadRuntime, /NeonPostgrestClient/);
   assert.match(environmentExample, /^TINDIO_BOOTSTRAP_READ_MODE=owned$/m);
-  assert.match(environmentExample, /^SUPABASE_URL=/m);
-  assert.match(environmentExample, /^SUPABASE_PUBLISHABLE_KEY=/m);
+  assert.match(environmentExample, /^NEON_AUTH_BASE_URL=/m);
+  assert.match(environmentExample, /^NEON_AUTH_JWKS_URL=/m);
+  assert.doesNotMatch(environmentExample, /^SUPABASE_/m);
   assert.match(environmentExample, /^NEON_DATA_API_URL=/m);
 });
 
@@ -89,9 +90,9 @@ test("compatibility proxy remains an explicit allowlisted rollback", async () =>
 });
 
 test("provider boundary keeps Auth and database credentials separated", async () => {
-  const [runtime, adapter, allBackendSource] = await Promise.all([
+  const [runtime, authProvider, allBackendSource] = await Promise.all([
     read("apps/backend/src/pos/pos-read-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
+    read("apps/backend/src/auth/provider.ts"),
     Promise.all([
       "apps/backend/api/pos/v2/bootstrap.ts",
       "apps/backend/src/pos/bootstrap-runtime.ts",
@@ -99,12 +100,15 @@ test("provider boundary keeps Auth and database credentials separated", async ()
       "apps/backend/src/pos/bootstrap-owned.ts",
       "apps/backend/src/pos/bootstrap-service.ts",
       "apps/backend/src/pos/bootstrap-proxy.ts",
-      "apps/backend/src/database/neon-data-api-fetch.ts",
+      "apps/backend/src/auth/provider.ts",
     ].map(read)).then((files) => files.join("\n")),
   ]);
 
-  assert.match(adapter, /rewritten\.headers\.delete\([\s\S]*["']apikey["']/);
-  assert.match(runtime, /accessToken:\s*async \(\) => token/);
+  assert.match(authProvider, /jwtVerify\(token, keySet/);
+  assert.match(authProvider, /algorithms: \["EdDSA"\]/);
+  assert.match(authProvider, /issuer: configuration\.issuer/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(allBackendSource, /service[_-]?role|DATABASE_URL|SUPABASE_SECRET/i);
   assert.doesNotMatch(allBackendSource, /@\/|src\/app|src\/features/);
 });

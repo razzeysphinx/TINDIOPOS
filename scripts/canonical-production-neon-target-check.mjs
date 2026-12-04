@@ -7,7 +7,7 @@ import {
 } from "./lib/canonical-production-neon-target.mjs";
 
 const canonicalUrl =
-  "postgresql://tindio_r6_recovery_owner:non-secret-test-value@ep-wandering-voice-b5w9m9db.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery?sslmode=require";
+  "postgresql://tindio_r6_recovery_owner:non-secret-test-value@ep-autumn-grass-b5cnwmz5.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery?sslmode=require";
 
 test("canonical production hosted commands accept only the canonical direct target", () => {
   const actual = requireCanonicalProductionNeonTarget(canonicalUrl);
@@ -25,8 +25,10 @@ test("canonical production hosted commands fail closed for retained old or poole
   );
   assert.throws(
     () => requireCanonicalProductionNeonTarget(
-      "postgresql://owner:non-secret-test-value@ep-wandering-voice-b5w9m9db-pooler.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery?sslmode=require",
+      "postgresql://owner:non-secret-test-value@ep-autumn-grass-b5cnwmz5-pooler.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery?sslmode=require",
     ),
     /canonical direct\/unpooled Neon endpoint/,
   );
 });
+
+ test("retired application endpoint is rejected after the main transition",()=>{assert.throws(()=>requireCanonicalProductionNeonTarget("postgresql://owner:fixture@ep-wandering-voice-b5w9m9db.c-7.us-east-2.aws.neon.tech/tindio_r6_recovery?sslmode=require"),/not the canonical Neon branch/);});

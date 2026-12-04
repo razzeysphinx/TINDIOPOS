@@ -6,7 +6,7 @@ Android package ID is locked as `com.tindio.pos`.
 
 ## Authority boundaries
 
-- Supabase Auth authenticates the employee and issues the session.
+- Neon Auth authenticates the employee and issues the session.
 - The TINDIO API enforces tenant, store, employee, register, and device scope.
 - Neon is authoritative for business data and accepted cloud transactions.
 - SQLite holds local catalogue/reference snapshots, receipts, sync metadata,
@@ -22,12 +22,13 @@ retained in `apps/store-hub` but deferred from v1.
 ## Environment
 
 Copy `.env.example` to `.env.local` and provide only the approved public origins
-and Supabase publishable key:
+and managed Neon Auth endpoint:
 
 ```text
 EXPO_PUBLIC_TINDIO_API_URL=https://your-tindio-api.example.com
-EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+EXPO_PUBLIC_TINDIO_AUTH_PROVIDER=neon
+EXPO_PUBLIC_NEON_AUTH_BASE_URL=https://YOUR-ENDPOINT.neonauth.REGION.aws.neon.tech/neondb/auth
+EXPO_PUBLIC_TINDIO_AUTH_ORIGIN=https://mobile.example.com
 ```
 
 Never commit `.env.local`, service-role keys, database credentials, device

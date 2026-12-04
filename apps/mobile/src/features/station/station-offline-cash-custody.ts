@@ -1,23 +1,13 @@
-import * as Crypto from "expo-crypto";
+import type {SQLiteDatabase} from "expo-sqlite";
+import {stationOfflineWorkspaceSchema,type StationOfflineWorkspace} from "@tindio/contracts/station-offline-workspace";
 import type { PosCartLine } from "@tindio/contracts";
 
 import {
   consumeOfflineTrustedTimeProof,
   type OfflineVerifierScope,
 } from "../../../modules/tindio-offline-verifier";
-import { enqueueSaleCompletedEvent } from "../../db/outbox";
-import { getBusinessContextSnapshot } from "../../db/business-context-cache";
-import { getActiveShiftSnapshot } from "../../db/shift-cache";
-import {
-  calculateLocalCartTotals,
-  localCartLineTotalMinor,
-  type LocalCartTotals,
-} from "../local-first/local-cart";
-import {
-  getLocalDiscounts,
-  getLocalPaymentMethods,
-  getLocalTaxRates,
-} from "../local-first/local-reference";
+import { enqueueSaleCompletedEvent,readOutboxEventForKey } from "../../db/outbox";
+import {calculateLocalCartTotals,localCartLineTotalMinor,type LocalCartTotals} from "../local-first/local-cart";
 import type {
   DurableOutboxEvent,
   DurableSaleSnapshot,
@@ -34,6 +24,9 @@ type PreparedInventoryBoundary = OfflineCashSaleBoundary["inventory"];
 
 export type StationOfflineCashAcceptanceInput = {
   session: OfflineStationSession;
+  workspace:StationOfflineWorkspace;
+  acceptance:{eventId:string;idempotencyKey:string};
+  onEnqueue:(transaction:SQLiteDatabase)=>Promise<void>;
   verifierScope: OfflineVerifierScope;
   shift: PreparedShiftBoundary;
   inventory: PreparedInventoryBoundary;
@@ -52,7 +45,7 @@ const money = (minor: number) => (minor / 100).toFixed(2);
 
 function validCartLine(line: PosCartLine) {
   return Number.isFinite(line.quantity) && line.quantity > 0
-    && Number.isInteger(line.quantity)
+    && Number.isInteger(line.quantity) && line.quantity<=9999 && !line.allowFractionalQuantity
     && !line.isVariablePrice && line.manualPriceMinor === null
     && (line.modifierOptionIds?.length ?? 0) === 0
     && (line.modifiers?.length ?? 0) === 0
@@ -82,54 +75,37 @@ export async function acceptStationOfflineCashSale(
   if (input.cart.length === 0 || input.cart.length > 100 || !input.cart.every(validCartLine)) {
     return { ok: false, reason: "UNSUPPORTED_OFFLINE_CART" };
   }
-  if (!Number.isInteger(input.totals.totalMinor) || input.totals.totalMinor <= 0
-    || !Number.isInteger(input.tenderedMinor)
+  if (!Number.isSafeInteger(input.totals.totalMinor) || input.totals.totalMinor>9_999_999_999_999 || input.totals.totalMinor <= 0
+    || !Number.isSafeInteger(input.tenderedMinor) || input.tenderedMinor>9_999_999_999_999
     || input.tenderedMinor < input.totals.totalMinor) {
     return { ok: false, reason: "VALID_CASH_TENDER_REQUIRED" };
   }
 
-  const [context, shiftSnapshot, paymentMethods, discounts, taxRates] = await Promise.all([
-    getBusinessContextSnapshot(session.organizationId),
-    getActiveShiftSnapshot(session.organizationId, session.storeId, session.registerId),
-    getLocalPaymentMethods(session.organizationId, session.storeId),
-    getLocalDiscounts(session.organizationId),
-    getLocalTaxRates(session.organizationId),
-  ]);
-  if (!context || context.core.organization.id !== session.organizationId) {
-    return { ok: false, reason: "CACHED_BUSINESS_CONTEXT_REQUIRED" };
+  const parsedWorkspace=stationOfflineWorkspaceSchema.safeParse(input.workspace);
+  if(!parsedWorkspace.success||!input.acceptance||typeof input.onEnqueue!=="function"
+   ||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(input.acceptance.eventId)
+   ||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(input.acceptance.idempotencyKey))return {ok:false,reason:"CUSTODY_NOT_PREPARED"};
+  const w=parsedWorkspace.data;
+  if(w.organizationId!==session.organizationId||w.deviceId!==session.deviceId||w.storeId!==session.storeId||w.registerId!==session.registerId||w.employeeId!==session.employeeId||w.policyId!==session.policyId||w.policyVersion!==session.policyVersion||w.permissionVersion!==session.permissionVersion||w.shiftId!==input.shift.shiftId)return {ok:false,reason:"OFFLINE_VERIFIER_SCOPE_MISMATCH"};
+  if(input.discountId!==null||input.taxRateId!==null)return {ok:false,reason:"UNSUPPORTED_OFFLINE_CART"};
+  const unique=new Set<string>();
+  for(const line of input.cart){
+   const key=line.productId+":"+(line.variantId??"simple"),item=w.items.find(i=>i.productId===line.productId&&i.variantId===line.variantId);
+   if(!item||unique.has(key)||line.priceMinor!==item.priceMinor||line.productName!==item.name||line.unit!==item.unit)return {ok:false,reason:"CACHED_TOTALS_MISMATCH"};
+   unique.add(key);
   }
-  if (!shiftSnapshot || shiftSnapshot.shift.id !== input.shift.shiftId
-    || shiftSnapshot.shift.storeId !== session.storeId
-    || shiftSnapshot.shift.registerId !== session.registerId) {
-    return { ok: false, reason: "ACTIVE_SHIFT_REQUIRED" };
+  const cashMethod=w.cashPaymentMethods[0];
+  const store={id:w.storeId,name:w.storeName},register={id:w.registerId,storeId:w.storeId,name:w.registerName};
+  const context={core:{organization:{id:w.organizationId,name:w.organizationName,currencyCode:w.currencyCode}}};
+  const verifiedTotals=calculateLocalCartTotals(input.cart,null,null);
+  if(verifiedTotals.subtotalMinor!==input.totals.subtotalMinor||verifiedTotals.discountMinor!==input.totals.discountMinor||verifiedTotals.taxMinor!==input.totals.taxMinor||verifiedTotals.totalMinor!==input.totals.totalMinor)return {ok:false,reason:"CACHED_TOTALS_MISMATCH"};
+  const existing=await readOutboxEventForKey(session.organizationId,input.acceptance.idempotencyKey);
+  if(existing){
+   const payloadItems=existing.payload.checkout.items;
+   if(existing.eventId!==input.acceptance.eventId||existing.deviceId!==session.deviceId||existing.storeId!==session.storeId||existing.registerId!==session.registerId||existing.snapshot.employeeId!==session.employeeId||existing.snapshot.tenderedMinor!==input.tenderedMinor||existing.payload.offline.operatorManifest?.manifestId!==session.manifestId||existing.payload.offline.operatorManifest?.verifierId!==input.verifierScope.verifierId||existing.snapshot.totalMinor!==input.totals.totalMinor||existing.snapshot.currencyCode!==w.currencyCode
+     ||JSON.stringify(payloadItems.map(i=>[i.productId,i.variantId,i.quantity]))!==JSON.stringify(input.cart.map(i=>[i.productId,i.variantId,i.quantity])))return {ok:false,reason:"CUSTODY_NOT_PREPARED"};
+   return {ok:true,event:existing};
   }
-  const store = context.core.stores.find((candidate) => candidate.id === session.storeId);
-  const register = context.core.registers.find((candidate) => candidate.id === session.registerId);
-  if (!store || !register || register.storeId !== store.id) {
-    return { ok: false, reason: "CACHED_TERMINAL_CONTEXT_REQUIRED" };
-  }
-  const cashMethod = paymentMethods.find((method) =>
-    method.type === "CASH" && method.offlinePolicy === "cash" && !method.requiresReference,
-  );
-  if (!cashMethod) return { ok: false, reason: "ELIGIBLE_CASH_PAYMENT_METHOD_REQUIRED" };
-  const discount = input.discountId === null
-    ? null : discounts.find((candidate) => candidate.id === input.discountId) ?? null;
-  const tax = input.taxRateId === null
-    ? null : taxRates.find((candidate) => candidate.id === input.taxRateId) ?? null;
-  if (input.discountId !== null && !discount) {
-    return { ok: false, reason: "CACHED_DISCOUNT_REQUIRED" };
-  }
-  if (input.taxRateId !== null && !tax) {
-    return { ok: false, reason: "CACHED_TAX_RATE_REQUIRED" };
-  }
-  const verifiedTotals = calculateLocalCartTotals(input.cart, discount, tax);
-  if (verifiedTotals.subtotalMinor !== input.totals.subtotalMinor
-    || verifiedTotals.discountMinor !== input.totals.discountMinor
-    || verifiedTotals.taxMinor !== input.totals.taxMinor
-    || verifiedTotals.totalMinor !== input.totals.totalMinor) {
-    return { ok: false, reason: "CACHED_TOTALS_MISMATCH" };
-  }
-
   let proof;
   try {
     proof = await consumeOfflineTrustedTimeProof(input.verifierScope);
@@ -139,8 +115,7 @@ export async function acceptStationOfflineCashSale(
   if (proof.attestationId !== input.verifierScope.trustedTimeAttestationId) {
     return { ok: false, reason: "OFFLINE_TRUSTED_TIME_INVALID" };
   }
-  const eventId = Crypto.randomUUID();
-  const idempotencyKey = Crypto.randomUUID();
+  const {eventId,idempotencyKey}=input.acceptance;
   const authorization = authorizeOfflineCashSale(session, {
     organizationId: session.organizationId,
     storeId: session.storeId,
@@ -225,10 +200,8 @@ export async function acceptStationOfflineCashSale(
     tenderedMinor: input.tenderedMinor,
     changeMinor,
     itemCount: input.cart.reduce((count, line) => count + line.quantity, 0),
-    discount: discount ? { id: discount.id, name: discount.name } : null,
-    tax: tax ? {
-      id: tax.id, name: tax.name, rateBps: tax.rateBps, isInclusive: tax.isInclusive,
-    } : null,
+    discount: null,
+    tax: null,
     payment: { methodId: cashMethod.id, methodName: cashMethod.name, methodType: "CASH" },
     lines: input.cart.map((line, index) => ({
       lineNumber: index + 1,
@@ -258,7 +231,7 @@ export async function acceptStationOfflineCashSale(
       payload,
       snapshot,
       createdAt,
-    });
+    },input.onEnqueue);
     return event ? { ok: true, event } : { ok: false, reason: "DURABLE_ENQUEUE_FAILED" };
   } catch {
     return { ok: false, reason: "DURABLE_ENQUEUE_FAILED" };

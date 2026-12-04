@@ -2,7 +2,7 @@ import "server-only";
 
 import type {
   createClient,
-} from "@/lib/supabase/server";
+} from "@/lib/database/server";
 
 type ServerClient =
   Awaited<

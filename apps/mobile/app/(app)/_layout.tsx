@@ -21,8 +21,9 @@ import {
 } from "../../src/features/sync/sync-telemetry-reporter";
 import { ProductionResponsivenessMonitor } from "../../src/features/observability/production-responsiveness-monitor";
 import { TindioProgressIndicator } from "../../src/ui/tindio-progress-indicator";
-import { loadActiveMobileDeviceIdentity } from "../../src/features/device/device-store";
+import { inspectActiveMobileDeviceIdentity } from "../../src/features/device/device-store";
 import { mobileEnvironment } from "../../src/lib/env";
+import { FinancialActionRecovery } from "../../src/features/session/financial-action-recovery";
 
 const authorizedSupportPaths = new Set([
   "/a45-certification",
@@ -74,16 +75,18 @@ export default function AppLayout() {
     loading,
     accessMode,
     managerAccess,
+    accountOrganizationId,
   } = useSession();
   const [stationEnrolled, setStationEnrolled] = useState<boolean | null>(
     mobileEnvironment.stationAccessEnabled && Platform.OS === "android" ? null : false,
   );
+  const [stationUnreadable, setStationUnreadable] = useState(false);
   useEffect(() => {
     if (!mobileEnvironment.stationAccessEnabled || Platform.OS !== "android") return;
     let active = true;
-    void loadActiveMobileDeviceIdentity()
-      .then((identity) => { if (active) setStationEnrolled(Boolean(identity)); })
-      .catch(() => { if (active) setStationEnrolled(false); });
+    void inspectActiveMobileDeviceIdentity()
+      .then((result) => { if (active) { setStationUnreadable(result.kind === "UNAVAILABLE"); setStationEnrolled(result.kind === "PRESENT"); } })
+      .catch(() => { if (active) { setStationUnreadable(true); setStationEnrolled(false); } });
     return () => { active = false; };
   }, []);
 
@@ -101,6 +104,8 @@ export default function AppLayout() {
     );
   }
 
+  if (stationUnreadable) return <Redirect href="/" />;
+
   if (stationEnrolled && !managerAccess) {
     return <Redirect href={"/station" as never} />;
   }
@@ -114,12 +119,16 @@ export default function AppLayout() {
     );
   }
 
+  if (mobileEnvironment.accountOnboardingEnabled && accessMode === "online" && !accountOrganizationId) {
+    return <Redirect href={"/account" as never} />;
+  }
+
   return (
     <BusinessContextProvider>
       <ProductionResponsivenessMonitor />
       <SyncTelemetryReporter />
       <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1 }}>
-        <AuthorizedAppStack />
+        <FinancialActionRecovery><AuthorizedAppStack /></FinancialActionRecovery>
       </SafeAreaView>
     </BusinessContextProvider>
   );

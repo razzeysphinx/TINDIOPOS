@@ -163,7 +163,6 @@ test(
     const privacy = read("src/app/privacy/page.tsx");
     const support = read("src/app/support/page.tsx");
     const deletion = read("src/app/account-deletion/page.tsx");
-    const signup = read("src/app/(auth)/signup/page.tsx");
     const mobileLinks = read("apps/mobile/src/features/support/public-policy-links.tsx");
     const signedOut = read("apps/mobile/app/sign-in.tsx");
     const signedIn = read("apps/mobile/app/(app)/settings.tsx");
@@ -186,7 +185,7 @@ test(
       }
       assert.match(evidence.publicPolicyAccess.publicHttpsOrigin, /^https:\/\//u);
     }
-    assert.match(signup, /Create account/);
+    // Existing accounts still require public policy and deletion access when signup is closed.
     assert.match(privacy, /Organization archival is not account deletion/);
     assert.match(privacy, /sales, payment, receipt, inventory, shift, approval, and audit records/);
     assert.match(deletion, /Temporary deactivation, suspension, or organization archival is not treated as completed account deletion/);

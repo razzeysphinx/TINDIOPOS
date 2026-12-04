@@ -8,7 +8,7 @@ import {
   type KitchenOrder,
 } from "@/features/kitchen/kitchen-types";
 import { hasPermission, type BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export type KitchenWorkspace = {
   orders: KitchenOrder[];

@@ -87,14 +87,8 @@ if (withDatabase) {
   commands.push({
     name:
       "offline-sync-database-regression",
-    command: "pnpm",
-    args: [
-      "exec",
-      "supabase",
-      "test",
-      "db",
-      "supabase/tests/database/improvement_13_offline_sync_foundation.test.sql",
-    ],
+    command: "node",
+    args: ["scripts/database/test-local.mjs", "database/tests/improvement_13_offline_sync_foundation.test.sql"],
     required: true,
   });
 }

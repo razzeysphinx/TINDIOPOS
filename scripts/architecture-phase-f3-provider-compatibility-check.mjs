@@ -27,14 +27,14 @@ const backendProofEnvironment = {
   NEON_AUTH_JWKS_URL: `${managedBaseUrl}/.well-known/jwks.json`,
 };
 
-test("F3 keeps Supabase as the default and Neon behind every proof guard", () => {
-  assert.equal(TINDIO_DEFAULT_AUTH_PROVIDER, "supabase");
-  assert.equal(resolveTindioAuthProvider(undefined), "supabase");
+test("F3 selects Neon by default and preserves the separate local-proof guard", () => {
+  assert.equal(TINDIO_DEFAULT_AUTH_PROVIDER, "neon");
+  assert.equal(resolveTindioAuthProvider(undefined), "neon");
   assert.throws(() => resolveTindioAuthProvider("unexpected"));
-  assert.equal(resolveWebAuthProvider(undefined), "supabase");
-  assert.equal(resolveBackendAuthProvider(undefined), "supabase");
-  assert.throws(() => resolveWebAuthProvider("neon"));
-  assert.throws(() => resolveBackendAuthProvider("neon"));
+  assert.equal(resolveWebAuthProvider(undefined), "neon");
+  assert.equal(resolveBackendAuthProvider(undefined), "neon");
+  assert.throws(() => resolveWebAuthProvider("supabase"));
+  assert.throws(() => resolveBackendAuthProvider("supabase"));
   assert.equal(resolveBackendAuthProvider("neon", backendProofEnvironment), "neon");
   assert.equal(neonMobileProofEnabled({
     provider: "neon",
@@ -146,19 +146,22 @@ test("F3 Mobile returns the same session contract and bounded lifecycle events",
 });
 
 test("F3 integration surfaces consume provider-neutral adapters", async () => {
-  const [contracts, webServer, webBrowser, backend, mobileSession, mobileApi] =
+  const [contracts, webServer, webDatabase, backend, mobileSession, mobileApi] =
     await Promise.all([
       read("packages/contracts/src/auth.ts"),
-      read("src/lib/supabase/server.ts"),
-      read("src/lib/supabase/client.ts"),
+      read("src/lib/database/server.ts"),
+      read("src/lib/database/client.ts"),
       read("apps/backend/src/pos/pos-read-runtime.ts"),
       read("apps/mobile/src/features/session/session-provider.tsx"),
       read("apps/mobile/src/lib/tindio-api.ts"),
     ]);
   assert.match(contracts, /type AuthSessionAdapter/);
-  assert.match(webServer, /resolveWebAuthProvider/);
-  assert.match(webBrowser, /resolveWebAuthProvider/);
-  assert.match(backend, /authVerifier\.verifyAccessToken/);
+  assert.match(webServer, /getNeonReadOnlyToken/);
+  assert.match(webServer, /if \(!token\) throw/);
+  assert.match(webDatabase, /NeonPostgrestClient/);
+  assert.match(webDatabase, /Authorization = 'Bearer ' \+ accessToken/);
+  assert.match(backend, /createBackendClaimsVerifier/);
+  assert.match(backend, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   assert.match(mobileSession, /mobileAuth\.onAuthStateChange/);
   assert.match(mobileApi, /mobileAuth\.refreshSession/);
 });

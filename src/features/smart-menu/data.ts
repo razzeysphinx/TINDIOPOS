@@ -5,7 +5,7 @@ import type {
   SmartMenuWorkspace,
 } from "@/features/smart-menu/smart-menu-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export async function loadSmartMenuWorkspace(
   context: BusinessContext,

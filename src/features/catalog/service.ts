@@ -26,8 +26,8 @@ import {
   postgresCodeMessage,
   validationFailure,
 } from "@/lib/server/db-errors";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 
 export function validationError(): CatalogActionResult {
   return validationFailure();

@@ -27,7 +27,7 @@ export const customerDisplayStateSchema = z.object({
       name: z.string().min(1).max(160),
       variantName: z.string().max(160).nullable(),
       modifiers: z.array(z.string().min(1).max(100)).max(50),
-      quantity: z.number().int().min(1).max(10_000),
+      quantity: z.number().positive().max(10_000),
       lineTotalMinor: z.number().int().min(0).max(1_000_000_000_000),
     }),
   ).max(100),

@@ -1,6 +1,9 @@
 # TINDIO Repository Cleanup Audit
 
-Status: **COMPLETE — VERIFIED-SAFE CHANGES ONLY**
+Historical checkpoint status: **COMPLETE — VERIFIED-SAFE CHANGES ONLY**.
+This report describes the starting SHA below, not completion of the current master
+directive or Package 3. Current status is tracked in
+[the system audit handover](SYSTEM_AUDIT_HANDOVER.md).
 
 Starting branch: `TINDIO-PREPRODUCTION`
 

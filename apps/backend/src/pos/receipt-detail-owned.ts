@@ -116,6 +116,8 @@ const isString = (value: unknown): value is string => typeof value === "string";
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+const isOptionalNonnegativeInteger = (value: unknown) =>
+  value === undefined || (isNumber(value) && Number.isSafeInteger(value) && value >= 0);
 const isNullableString = (value: unknown): value is string | null =>
   value === null || isString(value);
 const isNullableNumber = (value: unknown): value is number | null =>
@@ -245,6 +247,8 @@ function isRefund(value: unknown): boolean {
     && isString(value.reason)
     && isNullableString(value.paymentName)
     && isNullableString(value.paymentReference)
+    && isOptionalNonnegativeInteger(value.loyaltyPointsRestored)
+    && isOptionalNonnegativeInteger(value.loyaltyValueRestoredMinor)
     && Array.isArray(value.items)
     && value.items.every(isRefundItem);
 }
@@ -284,6 +288,8 @@ export function isReceiptDetail(value: unknown): value is PosReceiptDetail {
     && isNumber(sale.discountMinor)
     && isNumber(sale.taxMinor)
     && isNumber(sale.totalMinor)
+    && isOptionalNonnegativeInteger(sale.loyaltyRedemptionMinor)
+    && isOptionalNonnegativeInteger(sale.loyaltyPointsRedeemed)
     && Array.isArray(value.items)
     && value.items.every(isSaleItem)
     && Array.isArray(value.payments)

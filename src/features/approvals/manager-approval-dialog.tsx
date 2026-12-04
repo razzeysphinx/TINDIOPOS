@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { approveManagerApprovalAction } from "@/features/approvals/actions";
+import { OwnerApprovalPanel } from "./owner-approval-panel";
 
 export function ManagerApprovalDialog({
   approvalRequestId,
@@ -58,6 +59,7 @@ export function ManagerApprovalDialog({
         </DialogHeader>
 
         <DialogBody>
+        {process.env.NEXT_PUBLIC_TINDIO_OWNER_ACCESS_ENABLED === "true" ? <OwnerApprovalPanel key={approvalRequestId} requestId={approvalRequestId} onApproved={onApproved} /> : null}
         {!showPin ? (
           <div className="grid gap-3">
             <Button onClick={() => setShowPin(true)} type="button">

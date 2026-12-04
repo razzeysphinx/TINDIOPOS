@@ -91,7 +91,7 @@ try {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Cash received").fill("2.50");
   await page.getByRole("button", { name: "Complete cash sale" }).click();
-  await page.getByText("Checkout was sent, but its result is unconfirmed.", { exact: false }).waitFor();
+  await page.getByText("The payment result is unconfirmed.", { exact: false }).waitFor();
   assert.equal(checkoutRequests, 1);
   assert.ok(saleKey);
   await page.getByRole("button", { name: "Lock and switch operator" }).click();

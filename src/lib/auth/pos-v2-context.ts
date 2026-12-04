@@ -6,7 +6,7 @@ import {
 
 import {
   createClient,
-} from "@/lib/supabase/server";
+} from "@/lib/database/server";
 import {
   getAccessTokenClaims,
 } from "@/lib/auth/access-token-claims";
@@ -14,7 +14,7 @@ import {
 import {
   createPosV2DatabaseClient,
   retryPosV2IdentityUnmapped,
-} from "@/lib/supabase/pos-v2-database-client";
+} from "@/lib/database/client";
 
 export const POS_V2_ORGANIZATION_HEADER =
   "x-tindio-organization-id";

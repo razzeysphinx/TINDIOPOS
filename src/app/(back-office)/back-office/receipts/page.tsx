@@ -13,7 +13,7 @@ import {
   resolveBackOfficeStoreScope,
 } from "@/lib/server/back-office-store-scope";
 import { hasPermission, hasStoreAccess, requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Receipts" };
 

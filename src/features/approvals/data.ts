@@ -7,7 +7,7 @@ import type { SecurityOverview } from "@/features/approvals/approval-types";
 import { operatorAttributionKindSchema, operatorAttributionSchema, type OperatorAttributionKind } from
   "@/features/audit/operator-attribution";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export async function loadSecurityOverview(
   context: BusinessContext,

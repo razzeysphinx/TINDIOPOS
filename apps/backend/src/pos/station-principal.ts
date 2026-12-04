@@ -47,13 +47,14 @@ export type AuthoritativeOperator = {
   verificationMethod: "ONLINE_PIN" | "OFFLINE_PIN";
   employeeActive: boolean | null;
   employeeAssignedToStore: boolean | null;
+  employeeIsOwner?: boolean;
   permissions: readonly string[];
 };
 export type AuthoritativePolicy = {
   id: string;
   organizationId: string;
   storeId: string | null;
-  mode: "INDIVIDUAL_OPERATOR_PIN" | "SHARED_LOCATION_PIN";
+  mode: "INDIVIDUAL_OPERATOR_PIN" | "SHARED_LOCATION_PIN" | "OWNER_QUICK_ACCESS";
   version: number;
   permissionVersion: number;
   autoLockSeconds: number;
@@ -109,7 +110,8 @@ export function resolveOperatorPrincipal(input: PrincipalResolutionInput): Princ
   if (shift && (shift.organizationId !== grant.organizationId || shift.storeId !== grant.storeId || shift.registerId !== grant.registerId)) return denied("SHIFT_CONFLICT");
   if (shift && !shift.open) return denied("SHIFT_CLOSED");
   if (grant.kind === "INDIVIDUAL_OPERATOR") {
-    if (policy.mode !== "INDIVIDUAL_OPERATOR_PIN") return denied("ACCESS_MODE_MISMATCH");
+    if (policy.mode !== "INDIVIDUAL_OPERATOR_PIN" && policy.mode !== "OWNER_QUICK_ACCESS") return denied("ACCESS_MODE_MISMATCH");
+    if (policy.mode === "OWNER_QUICK_ACCESS" && session.employeeIsOwner !== true) return denied("OPERATOR_UNAUTHORIZED");
     if (!grant.employeeId || !session.employeeActive || !session.employeeAssignedToStore) return denied("OPERATOR_UNAUTHORIZED");
     if (!session.permissions.includes("pos.access") || (input.requiredPermission && !session.permissions.includes(input.requiredPermission))) return denied("OPERATOR_UNAUTHORIZED");
     return { ok: true, principal: {

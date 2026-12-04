@@ -26,7 +26,7 @@ const [
     ),
 
     source(
-      "src/lib/supabase/context-client.ts",
+      "src/lib/database/context-client.ts",
     ),
   ]);
 

@@ -10,7 +10,7 @@ import type {
   TimeClockWorkspace,
 } from "@/features/time-clock/time-clock-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 import { loadTimeClockWorkspaceBundle } from "@/features/time-clock/time-clock-read-model";
 
 function mapCurrentEntry(

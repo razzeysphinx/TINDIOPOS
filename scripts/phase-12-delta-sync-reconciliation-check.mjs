@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 
@@ -16,7 +17,8 @@ test("Phase 12 delta sync contract", () => {
   const outboxSync = read("apps/mobile/src/features/outbox/outbox-sync.ts");
   const resnapshot = read("apps/mobile/src/db/sync-resnapshot.ts");
 
-  assert.ok(schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 14") && schema.includes("sync_cursors"));
+  assertLocalSchemaEvolution(schema, 17);
+  assert.ok(schema.includes("sync_cursors"));
   for (const text of [
     "pos_sync_changes",
     "bigint generated always as identity",

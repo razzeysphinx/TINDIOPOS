@@ -8,7 +8,7 @@ const [migration, actions, workflows, schema, sqlTest, concurrency] = await Prom
   read("../src/features/inventory/advanced-inventory-actions.ts"),
   read("../src/features/inventory/advanced-inventory-workflows.tsx"),
   read("../src/features/inventory/advanced-inventory-schema.ts"),
-  read("../supabase/tests/database/canonical_purchasing_receiving.test.sql"),
+  read("../database/tests/canonical_purchasing_receiving.test.sql"),
   read("./purchase-order-receipt-concurrency-certification.mjs"),
 ]);
 

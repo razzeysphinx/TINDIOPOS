@@ -104,3 +104,22 @@ test("unlock tolerates bounded database clock skew but rejects an extended sessi
     })));
   assert.equal(overlong.status, 503);
 });
+
+test("PIN-only unlock signs the actual database-resolved employee without a requested identity", async () => {
+ const {employeeId:ignored,...base}=input;let called;
+ const resolvedEmployee=store;
+ const response=await handleOwnedStationUnlock(request({...base,pin:"1234"}),"pin",deps(async(name,args)=>{called={name,args};return {...session,employeeId:resolvedEmployee};}));
+ const result=await response.json();assert.equal(response.status,200);
+ assert.deepEqual(called,{name:"unlock_pos_station_pin_v1",args:{target_organization_id:org,target_device_id:deviceId,target_secret:secret,target_app_version:"1.0.0",target_pin:"1234"}});
+ assert.equal(result.operator.employeeId,resolvedEmployee);
+ assert.equal((await verifyOperatorGrant(result.grant,key,nowMs)).employeeId,resolvedEmployee);
+ assert.equal(result.pin,undefined);
+});
+test("PIN-only request rejects caller-selected employee and wrong station binding", async () => {
+ let calls=0;const dependencies=deps(async()=>{calls++;return session;});
+ const spoofed=await handleOwnedStationUnlock(request({...input,pin:"1234"}),"pin",dependencies);
+ assert.equal(spoofed.status,400);assert.equal(calls,0);
+ const {employeeId:ignored,...base}=input;
+ const wrong=await handleOwnedStationUnlock(request({...base,pin:"1234"}),"pin",deps(async()=>({...session,deviceId:store})));
+ assert.equal(wrong.status,503);assert.equal((await wrong.json()).grant,undefined);
+});

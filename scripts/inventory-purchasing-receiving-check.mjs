@@ -12,7 +12,7 @@ async function source(relativePath) {
 
 const [phaseTwoMigration, phaseTwoDatabaseTest] = await Promise.all([
   source("archive/database/supabase-migrations/20260906070329_purchase_order_receiving_operation_integrity.sql"),
-  source("supabase/tests/database/inventory_purchase_order_receiving_integrity.test.sql"),
+  source("database/tests/inventory_purchase_order_receiving_integrity.test.sql"),
 ]);
 
 test("Phase 2 gives purchase orders and goods receipts durable operation identity", () => {

@@ -66,21 +66,14 @@ const steps = [
 if (resetLocal) {
   steps.push(
     {
-      name: "LOCAL Supabase database rebuild",
-      command: "pnpm",
-      args: ["exec", "supabase", "db", "reset", "--local"],
+      name: "Canonical disposable PostgreSQL rebuild (requires TINDIO_DATABASE_INSTALL=YES)",
+      command: "node",
+      args: ["scripts/database/install-local.mjs"],
     },
     {
       name: "Provider-neutral application identity runtime",
-      command: "pnpm",
-      args: [
-        "exec",
-        "supabase",
-        "test",
-        "db",
-        "supabase/tests/database/provider_neutral_application_identity.test.sql",
-        "--local",
-      ],
+      command: "node",
+      args: ["scripts/database/test-local.mjs", "database/tests/provider_neutral_application_identity.test.sql"],
     },
     {
       name: "Inventory transfer chain",
@@ -160,7 +153,7 @@ function run(step) {
 console.log("TINDIO database foundation verification");
 console.log(`Mode: ${resetLocal ? "LOCAL RESET + FULL VERIFICATION" : "STATIC / NON-DESTRUCTIVE"}`);
 if (!resetLocal) {
-  console.log("No database reset will be performed. Pass --reset-local only when the target is confirmed local Docker/Supabase.");
+  console.log("No database reset will be performed. Pass --reset-local only when the target is confirmed a disposable PostgreSQL database.");
 }
 
 for (const step of steps) run(step);

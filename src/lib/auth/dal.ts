@@ -1,4 +1,6 @@
 import "server-only";
+import { getNeonReadOnlyToken } from "@/lib/auth/neon-read-only-token";
+import { getAccessTokenClaims } from "@/lib/auth/access-token-claims";
 
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -11,8 +13,8 @@ import {
   type FeatureKey,
   type OrganizationFeatureSettings,
 } from "@/features/business-profile/business-features";
-import type { TableRow } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { TableRow } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
 import { getNeonProofIdentity } from "@/lib/auth/neon-proof-context";
 import {
@@ -123,64 +125,20 @@ export async function resolveVerifiedUser(
   supabase: Awaited<ReturnType<typeof createClient>>,
   accessToken?: string,
 ): Promise<VerifiedUser | null> {
-  let claimsResult:
-    | Awaited<
-        ReturnType<
-          typeof supabase.auth.getClaims
-        >
-      >
-    | null = null;
-
-  try {
-    claimsResult = accessToken
-      ? await supabase.auth.getClaims(
-          accessToken,
-        )
-      : await supabase.auth.getClaims();
-  } catch {
-    return null;
-  }
-
-  const {
-    data,
-    error,
-  } = claimsResult;
-
-  if (
-    error
-    || !data?.claims
-  ) {
-    return null;
-  }
-
-  const claims = data.claims as Record<string, unknown>;
-  const subject =
-    typeof claims.sub === "string" && claims.sub.length > 0
-      ? claims.sub
-      : null;
-
-  if (!subject) return null;
-
+  const token = accessToken ?? await getNeonReadOnlyToken();
+  if (!token) return null;
+  const { data, error } = await getAccessTokenClaims(supabase, token);
+  if (error || !data?.claims || typeof data.claims.sub !== "string") return null;
   const id = await resolveCurrentProfileId(supabase);
-
-  if (!id) return null;
-
-  return {
-    id,
-    subject,
-    email: typeof claims.email === "string" ? claims.email : null,
-  };
+  return id ? { id, subject: data.claims.sub, email: typeof data.claims.email === "string" ? data.claims.email : null } : null;
 }
 
 export const getVerifiedUser = cache(
   async (): Promise<VerifiedUser | null> => {
-    if (process.env.TINDIO_AUTH_PROVIDER === "neon") {
       getNeonWebProofConfiguration();
       return (await getNeonProofIdentity())?.user ?? null;
-    }
-    const supabase = await createClient();
-    return resolveVerifiedUser(supabase);
-  },
+
+},
 );
 
 export async function loadBusinessContext({
@@ -451,7 +409,6 @@ export async function loadBusinessContext({
 
 export const getBusinessContext = cache(
   async (): Promise<BusinessContext | null> => {
-    if (process.env.TINDIO_AUTH_PROVIDER === "neon") {
       getNeonWebProofConfiguration();
       const identity = await getNeonProofIdentity();
       if (!identity) return null;
@@ -466,72 +423,8 @@ export const getBusinessContext = cache(
           authorizationHeader: `Bearer ${identity.token}`,
         },
       });
-    }
-    const userPromise =
-      getVerifiedUser();
 
-    const cookieClient =
-      await createClient();
-
-    const sessionPromise =
-      cookieClient.auth
-        .getSession();
-
-    const [
-      user,
-      {
-        data: sessionData,
-        error: sessionError,
-      },
-    ] = await Promise.all([
-      userPromise,
-      sessionPromise,
-    ]);
-
-    const accessToken =
-      sessionData
-        .session
-        ?.access_token
-        ?.trim();
-
-    if (
-      sessionError
-      || !accessToken
-      || !user
-    ) {
-      return null;
-    }
-
-    const authorizationHeader =
-      `Bearer ${accessToken}`;
-
-    const supabase =
-      await createClient({
-        headers: {
-          Authorization:
-            authorizationHeader,
-        },
-      });
-
-    const cookieStore =
-      await cookies();
-
-    return loadBusinessContext({
-      supabase,
-      user,
-      requestedOrganizationId:
-        cookieStore.get(
-          "tindio-active-organization",
-        )?.value,
-      strictRequestedOrganization: false,
-      requestAuth: {
-        transport:
-          "cookie",
-
-        authorizationHeader,
-      },
-    });
-  },
+},
 );
 
 export async function requireUser() {

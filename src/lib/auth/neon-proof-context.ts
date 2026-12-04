@@ -5,7 +5,7 @@ import { cache } from "react";
 import { getNeonReadOnlyToken } from "@/lib/auth/neon-read-only-token";
 import { getNeonWebProofConfiguration, isNeonWebCutoverEnabled, isSyntheticNeonProofEmail } from "@/lib/auth/neon-web-proof";
 import { resolveCurrentProfileId } from "@/lib/auth/identity";
-import { createPosV2DatabaseClient } from "@/lib/supabase/pos-v2-database-client";
+import { createAccountDatabaseClient } from "@/lib/database/account-client";
 
 export const getNeonProofIdentity = cache(async () => {
   const configuration = getNeonWebProofConfiguration();
@@ -23,9 +23,9 @@ export const getNeonProofIdentity = cache(async () => {
     || (!isNeonWebCutoverEnabled() && !isSyntheticNeonProofEmail(email))
     || claims.role !== "authenticated") return null;
 
-  const database = createPosV2DatabaseClient(token);
-  // This RPC is the trust boundary: the Data API validates the JWT signature
-  // before its provider-specific identity link can resolve a profile.
+  const database = createAccountDatabaseClient(token);
+  // The native account transport verifies the JWT signature before entering
+  // the restricted transaction that resolves this provider-specific profile.
   const profileId = await resolveCurrentProfileId(database);
   if (!profileId) return null;
   return {

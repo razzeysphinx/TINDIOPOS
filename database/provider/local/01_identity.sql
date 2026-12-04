@@ -3,11 +3,11 @@ begin;
 do $$
 begin
   if to_regprocedure('auth.uid()') is null then
-    raise exception 'Local/Supabase auth.uid() is unavailable.';
+    raise exception 'Local PostgreSQL fixture auth.uid() is unavailable.';
   end if;
 
   if to_regprocedure('auth.jwt()') is null then
-    raise exception 'Local/Supabase auth.jwt() is unavailable.';
+    raise exception 'Local PostgreSQL fixture auth.jwt() is unavailable.';
   end if;
 end;
 $$;
@@ -41,10 +41,8 @@ from public, anon, authenticated, service_role;
 revoke execute on function private.current_identity_email()
 from public, anon, authenticated, service_role;
 
--- The canonical business function is provider-neutral, while the Supabase
--- local runtime owns auth.users. Recreate this provider bridge after every
--- canonical local installation so auth-user creation provisions the TINDIO
--- profile and stable identity link used by RLS and pgTAP fixtures.
+-- Test-only auth.users compatibility fixture provisions the historical identity
+-- links expected by preserved pgTAP tests. No hosted Auth runtime is required.
 drop trigger if exists auth_user_profile_sync on auth.users;
 
 create trigger auth_user_profile_sync

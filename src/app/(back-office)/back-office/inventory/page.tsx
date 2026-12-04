@@ -96,8 +96,8 @@ import {
   requireBackOfficeContext,
 } from "@/lib/auth/dal";
 import { hasInventoryBackOfficeResponsibility } from "@/lib/auth/inventory-capabilities";
-import type { TableRow } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { TableRow } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Stock Control" };
@@ -1765,7 +1765,7 @@ export async function InventoryWorkspacePage({
         activity: detailMovements.map((movement) => {
           const sourceReference = sourceReferenceForMovement(movement);
           return {
-            actorName: actorNames.get(movement.actor_employee_id) ?? null,
+            actorName: (movement.actor_employee_id ? actorNames.get(movement.actor_employee_id) : null) ?? null,
             createdAt: movement.created_at,
             id: movement.id,
             movementType: movement.movement_type,

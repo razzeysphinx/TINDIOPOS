@@ -1,23 +1,7 @@
 import assert from "node:assert/strict";
-import { runCommand } from "../lib/run-command.mjs";
-import { restoreSql } from "../lib/phase-04-postgres-docker.mjs";
-import { parseAndValidateLocalSupabaseStatus } from "../lib/certification-safety.mjs";
+import { readFile } from "node:fs/promises";
+import { connectLocalDatabase, localDatabaseUrl } from "./local-postgres.mjs";
 import { loadCanonicalInstall, providerSql } from "./canonical-install-core.mjs";
-
-function localDatabaseUrl() {
-  const result = runCommand(
-    "pnpm",
-    ["exec", "supabase", "status", "--output", "json"],
-    { cwd: process.cwd(), env: process.env, capture: true },
-  );
-  if (result.error || result.status !== 0) {
-    throw new Error(result.stderr || "Local Supabase is not running.");
-  }
-
-  const status = JSON.parse(String(result.stdout));
-  parseAndValidateLocalSupabaseStatus(String(result.stdout));
-  return status.DB_URL;
-}
 
 async function main() {
   assert.equal(
@@ -35,18 +19,21 @@ async function main() {
 
   const install = await loadCanonicalInstall();
 
-  // Supabase supplies auth, extension, and provider runtime infrastructure.
-  // TINDIO owns only these disposable application schemas on the local target.
-  restoreSql(url, `
+  // Guarded disposable PostgreSQL test fixture only.
+  const client = await connectLocalDatabase();
+  try {
+  await client.query( `
     drop schema if exists private cascade;
     drop schema if exists public cascade;
+    drop schema if exists auth cascade;
     create schema public;
   `);
-  restoreSql(url, await providerSql("local", "00_extensions.sql"));
-  restoreSql(url, install.baseline);
-  restoreSql(url, await providerSql("local", "00_roles.sql"));
-  for (const migration of install.migrations) restoreSql(url, migration.sql);
-  restoreSql(url, await providerSql("local", "01_identity.sql"));
+  await client.query(await readFile(new URL("./local-fixture.sql", import.meta.url), "utf8"));
+  await client.query( await providerSql("local", "00_extensions.sql"));
+  await client.query( install.baseline);
+  await client.query( await providerSql("local", "00_roles.sql"));
+  for (const migration of install.migrations) await client.query( migration.sql);
+  await client.query( await providerSql("local", "01_identity.sql"));
 
   console.log(JSON.stringify({
     provider: "local",
@@ -55,6 +42,7 @@ async function main() {
     migrations: install.migrations.map(({ name }) => name),
   }, null, 2));
   console.log("TINDIO CANONICAL LOCAL INSTALL: PASS");
+  } finally { await client.end(); }
 }
 
 main().catch((error) => {

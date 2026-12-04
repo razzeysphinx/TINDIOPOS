@@ -28,7 +28,7 @@ test("refund has a focused platform-neutral shared contract", async () => {
     "posRefundReceiptIdSchema", "refundSaleSchema", "posRefundPath",
     "RefundSaleValues", "RefundSaleResult", "RefundDatabaseRow",
   ]) assert.match(contract, new RegExp(`\\b${value}\\b`));
-  assert.match(contract, /quantity: z\.number\(\)\.int\(\)\.min\(1\)\.max\(10_000\)/);
+  assert.match(contract, /quantity: z\.number\(\)\.refine\(isPosQuantity/);
   assert.match(contract, /returnToStock: z\.boolean\(\)\.optional\(\)\.default\(true\)/);
   assert.doesNotMatch(
     contract,

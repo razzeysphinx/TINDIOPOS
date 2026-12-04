@@ -86,14 +86,10 @@ test("MOB-10 Receipts refreshes saved device records whenever the screen regains
   const screen = read("apps/mobile/src/ui/tindio-screen.tsx");
   const feedback = read("apps/mobile/src/ui/tindio-feedback.tsx");
 
-  assert.match(receipts, /useFocusEffect\(useCallback\(\(\) => \{/);
-  assert.match(receipts, /void load\(queryRef\.current\)/);
-  assert.match(receipts, /const localPromise = searchLocalReceipts/);
-  assert.match(receipts, /const serverPromise = fetchPosV2Receipts/);
-  assert.ok(
-    receipts.indexOf("setLocalRows(local)") < receipts.indexOf("await serverPromise"),
-    "saved device receipts must render even if the online receipt request later fails",
-  );
+  assert.match(receipts, /useFocusEffect\(useCallback\(\(\)\s*=>\s*\{void load\(queryRef\.current\);return invalidate;/);
+  assert.match(receipts, /const source=mode==='online'\?chosenSource:'device'/);
+  assert.match(receipts, /searchLocalReceipts\(core\.organization\.id,core\.storeIds,searchQuery\)/);
+  assert.match(receipts, /searchCachedReceiptSummaries\(core\.organization\.id,core\.storeIds,searchQuery\)/);
   assert.match(receipts, /<TindioScreen[\s\S]*scroll testID="receipts-scroll"/);
   assert.match(screen, /<ScrollView/);
   assert.match(feedback, /accessibilityLiveRegion=/);

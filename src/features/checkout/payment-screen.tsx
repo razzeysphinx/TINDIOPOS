@@ -1,4 +1,5 @@
 "use client";
+import {reviewLoyaltyRedemption} from '@tindio/contracts/cart';
 
 import {
   AlertTriangle,
@@ -18,8 +19,12 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { POS_CHECKOUT_PATH } from "@tindio/contracts/checkout";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {discountApprovalMatchesCheckout,type DiscountApprovalReview} from '@tindio/contracts/approval-control';
+import {WebDiscountApproval} from '@/features/pos/web-station-discount-approval';
+import {resolveAccountCheckout,accountDiscountApproval} from './account-discount-api';
+import {readAccountApprovedCheckout,saveAccountApprovedCheckout,releaseAccountApprovedCheckout,withAccountApprovedCheckoutLock} from './account-discount-custody';
+import { isConfirmedAccountCheckout, POS_CHECKOUT_PATH } from "@tindio/contracts/checkout";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -210,6 +215,14 @@ export function PaymentScreen({
   onComplete: (checkout: CompletedCheckout) => void;
   onNewSale: () => void;
 }) {
+  const [approvalReview,setApprovalReview]=useState<{payload:CheckoutSaleValues;initial:DiscountApprovalReview|null}|null>(null);
+  const [custodyLoaded,setCustodyLoaded]=useState(false),[custodyError,setCustodyError]=useState<string|null>(null);
+  const [frozenCheckout,setFrozenCheckout]=useState<CheckoutSaleValues|null>(null);
+  const reviewRef=useRef<typeof approvalReview>(null),submissionGate=useRef(false),live=useRef(false);
+  const scope=organizationId+':'+offlineScope+':'+register.id+':'+activeShift.id+':'+(device?.deviceId??'');
+  const scopeRef=useRef(scope);
+  useEffect(()=>{scopeRef.current=scope;live.current=true;return()=>{live.current=false;reviewRef.current=null;};},[scope]);
+  useEffect(()=>{let alive=true;queueMicrotask(()=>{if(!alive)return;try{const saved=readAccountApprovedCheckout();if(saved){if(saved.scope!==scope)throw Error('An approved sale belongs to another account, shift or register. Return to its original context to recover it.');setFrozenCheckout(saved.checkout);}setCustodyLoaded(true);}catch(error){setCustodyError(error instanceof Error?error.message:'Saved checkout unavailable.');}});return()=>{alive=false;};},[scope]);
   const [activeMethodId, setActiveMethodId] = useState<string | null>(
     () => paymentMethods.find((method) => method.type === "CASH")?.id ?? null,
   );
@@ -226,27 +239,11 @@ export function PaymentScreen({
   const [isOnline, setIsOnline] = useState(true);
   const [isCheckoutPending, startCheckoutTransition] = useTransition();
 
-  const requestedLoyaltyPoints = /^\d+$/.test(loyaltyPointsInput.trim())
-    ? Number(loyaltyPointsInput.trim())
-    : loyaltyPointsInput.trim() === "" ? 0 : null;
-  const maximumLoyaltyPoints = customer && loyaltyProgram && loyaltyProgram.isEnabled
-    ? Math.min(
-        customer.loyaltyPoints,
-        Math.floor(totalMinor / loyaltyProgram.redemptionValueMinor),
-      )
-    : 0;
-  const loyaltyInputIsValid =
-    requestedLoyaltyPoints !== null &&
-    (requestedLoyaltyPoints === 0 || (
-      customer !== null &&
-      loyaltyProgram !== null &&
-      loyaltyProgram.isEnabled &&
-      requestedLoyaltyPoints >= loyaltyProgram.minimumRedemptionPoints &&
-      requestedLoyaltyPoints <= maximumLoyaltyPoints
-    ));
-  const loyaltyRedemptionMinor = loyaltyInputIsValid && requestedLoyaltyPoints
-    ? requestedLoyaltyPoints * (loyaltyProgram?.redemptionValueMinor ?? 0)
-    : 0;
+  const loyaltyReview=reviewLoyaltyRedemption(totalMinor,loyaltyPointsInput,customer?.loyaltyPoints??null,loyaltyProgram);
+  const requestedLoyaltyPoints=loyaltyReview.points;
+  const maximumLoyaltyPoints=loyaltyReview.maximumPoints;
+  const loyaltyInputIsValid=loyaltyReview.valid;
+  const loyaltyRedemptionMinor=loyaltyReview.redemptionMinor;
   const appliedPaymentMinor = useMemo(
     () => draftPayments.reduce((total, payment) => total + payment.amountMinor, 0),
     [draftPayments],
@@ -264,6 +261,7 @@ export function PaymentScreen({
   const cashSuggestions = cashTenderSuggestions(remainingMinor);
 
   const offlineQueueEligible =
+    !discountId &&
     draftPayments.length === 1 &&
     draftPayments[0]?.method.type === "CASH" &&
     draftPayments[0]?.method.offlinePolicy === "cash" &&
@@ -287,7 +285,7 @@ export function PaymentScreen({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isCheckoutPending && !completedCheckout) {
+      if (event.key === "Escape" && !isCheckoutPending && !completedCheckout && !approvalReview && !frozenCheckout) {
         event.preventDefault();
         onCancel();
       }
@@ -295,7 +293,7 @@ export function PaymentScreen({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [completedCheckout, isCheckoutPending, onCancel]);
+  }, [completedCheckout, isCheckoutPending, onCancel, approvalReview, frozenCheckout]);
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -379,7 +377,8 @@ export function PaymentScreen({
     setMessage(null);
   };
 
-  const completeSale = () => {
+  const completeSale = (approvedPayload?:CheckoutSaleValues) => {
+    if(submissionGate.current||!custodyLoaded||custodyError)return;
     if (process.env.NODE_ENV === "development") {
       console.info("TINDIO checkout completion diagnostic", {
         saleTotal: totalMinor,
@@ -397,15 +396,15 @@ export function PaymentScreen({
       });
     }
 
-    if (!canCompleteSale) {
+    if (!canCompleteSale && !approvedPayload && !frozenCheckout) {
       setMessage(completionBlockMessage ?? "This sale cannot be completed yet.");
       return;
     }
 
-    const payload: CheckoutSaleValues = {
+    const payload: CheckoutSaleValues = approvedPayload ?? frozenCheckout ?? {
       storeId,
       registerId: register.id,
-      idempotencyKey,
+      idempotencyKey:discountId?crypto.randomUUID():idempotencyKey,
       customerId: customer?.id ?? null,
       loyaltyRedemptionPoints: requestedLoyaltyPoints ?? 0,
       discountId,
@@ -413,6 +412,7 @@ export function PaymentScreen({
       diningOptionId,
       openTicketId,
       offlineExpectedTotalMinor: totalMinor,
+      ...(discountId?{discountApproval:{version:1 as const,requestId:null,expectedTotalMinor:totalMinor}}:{}),
       items: cart.map((line) => ({
         productId: line.productId,
         variantId: line.variantId,
@@ -533,16 +533,40 @@ export function PaymentScreen({
     }
 
     setMessage(null);
+    submissionGate.current=true;
+    const startedScope=scope;
     startCheckoutTransition(async () => {
+      try {
+      if(payload.discountApproval&&!approvedPayload&&!frozenCheckout){
+        const pending={payload,initial:null};reviewRef.current=pending;
+        try{
+          const review=await accountDiscountApproval(organizationId,payload,{action:'approval-prepare'});
+          if(!live.current||scopeRef.current!==startedScope)return;
+          if(!discountApprovalMatchesCheckout(review,payload.idempotencyKey,payload.discountApproval.expectedTotalMinor))throw Error('Approval does not match this sale.');
+          if(review.decision==='DENIED')throw Error('Discount denied by current policy.');
+          if(review.decision!=='ALLOWED'){const next={payload,initial:review};reviewRef.current=next;setApprovalReview(next);return;}
+          reviewRef.current=null;
+        }catch(error){if(live.current&&scopeRef.current===startedScope){setApprovalReview(pending);setMessage(error instanceof Error?error.message:'Approval unavailable.');}return;}
+      }
+      if(!live.current||scopeRef.current!==startedScope)return;
       if (!navigator.onLine) {
         await queueCashSale();
         return;
       }
 
       try {
-        const result = await submitOnlineCheckout(organizationId, payload, device);
+        const result = payload.discountApproval?await withAccountApprovedCheckoutLock(async()=>{
+          if(!live.current||scopeRef.current!==startedScope)throw Error("Checkout context changed while waiting. Payment was not sent.");
+          saveAccountApprovedCheckout({version:1,scope,accountScope:offlineScope,organizationId,deviceId:device?.deviceId??null,checkout:payload});setFrozenCheckout(payload);
+          const answer=await submitOnlineCheckout(organizationId,payload,device);
+          if(!live.current||scopeRef.current!==startedScope)throw Error("Original checkout context changed. Keep its saved recovery.");
+          if(answer.ok){if(!isConfirmedAccountCheckout(answer,payload))throw Error("The checkout response did not confirm the original sale. Keep its saved recovery.");releaseAccountApprovedCheckout(payload.idempotencyKey);}
+          return answer;
+        }):await submitOnlineCheckout(organizationId,payload,device);
 
+        if(!live.current||scopeRef.current!==startedScope)return;
         if (!result.ok) {
+          if(!result.retryable&&!payload.discountApproval)setFrozenCheckout(null);
           setMessage(result.message);
           return;
         }
@@ -566,8 +590,28 @@ export function PaymentScreen({
           "TINDIO could not confirm this sale. Check Recent receipts before retrying.",
         );
       }
+      } finally {submissionGate.current=false;}
     });
   };
+
+  const resolveFrozenCheckout=(action:'check'|'cancel')=>{
+    if(!frozenCheckout||submissionGate.current||isCheckoutPending)return;submissionGate.current=true;const startedScope=scope;
+    startCheckoutTransition(async()=>{try{await withAccountApprovedCheckoutLock(async()=>{
+      if(!live.current||scopeRef.current!==startedScope)throw Error('Checkout context changed. Keep its recovery.');
+      const current=readAccountApprovedCheckout();if(!current||JSON.stringify(current.checkout)!==JSON.stringify(frozenCheckout))throw Error('Saved sale changed in another tab. Reload its recovery.');
+      const result=await resolveAccountCheckout(organizationId,frozenCheckout,action);
+      if(!live.current||scopeRef.current!==startedScope)return;
+      if(result.decision==='UNRESOLVED'){setMessage('Sale is not confirmed. Retry the original sale or cancel it to block delayed requests.');return;}
+      releaseAccountApprovedCheckout(frozenCheckout.idempotencyKey);
+      if(result.decision==='COMPLETED'){const checkout=result.checkoutResult.data;setCompletedCheckout(checkout);onComplete(checkout);}else{setFrozenCheckout(null);onCancel();}
+    });}catch(error){if(live.current&&scopeRef.current===startedScope)setMessage(error instanceof Error?error.message:'Original sale could not be resolved.');}finally{submissionGate.current=false;}});
+  };
+  if(!custodyLoaded||custodyError)return <section className="fixed inset-0 z-50 grid place-content-center gap-4 bg-background p-6"><h1>{custodyError?'Recover the original sale':'Checking saved checkout…'}</h1>{custodyError?<p role="alert">{custodyError}</p>:null}</section>;
+  if(approvalReview)return <WebDiscountApproval candidate={{idempotencyKey:approvalReview.payload.idempotencyKey,expectedTotalMinor:approvalReview.payload.discountApproval!.expectedTotalMinor}} initial={approvalReview.initial}
+    send={command=>accountDiscountApproval(organizationId,approvalReview.payload,command)}
+    onCancel={()=>{reviewRef.current=null;setApprovalReview(null);}}
+    onReady={review=>{if(reviewRef.current!==approvalReview||!discountApprovalMatchesCheckout(review,approvalReview.payload.idempotencyKey,approvalReview.payload.discountApproval!.expectedTotalMinor))return;const payload={...approvalReview.payload,discountApproval:{...approvalReview.payload.discountApproval!,requestId:review.decision==='APPROVED'?review.requestId:null}};reviewRef.current=null;setApprovalReview(null);completeSale(payload);}}/>;
+  if(frozenCheckout&&!completedCheckout)return <section className="fixed inset-0 z-50 grid place-content-center gap-4 bg-background p-6"><h1>Confirm the original sale</h1><p>{message??'Submitting the approved sale…'}</p><Button disabled={isCheckoutPending} onClick={()=>resolveFrozenCheckout('check')}>Check original sale</Button><Button disabled={isCheckoutPending} onClick={()=>completeSale()}>Retry original sale</Button><Button variant="outline" disabled={isCheckoutPending} onClick={()=>resolveFrozenCheckout('cancel')}>Cancel uncompleted sale</Button><p>Keep this page open. Retry uses the original approved cart, payment and checkout key.</p></section>;
 
   if (queuedCheckout) {
     return (
@@ -1026,7 +1070,7 @@ export function PaymentScreen({
             <Button
               className="mt-5 h-11 w-full"
               disabled={!canCompleteSale}
-              onClick={completeSale}
+              onClick={() => completeSale()}
               type="button"
             >
               {isCheckoutPending ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}

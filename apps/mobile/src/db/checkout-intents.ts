@@ -1,3 +1,4 @@
+import {accountCheckoutResolutionMatches,type AccountCheckoutResolution} from "@tindio/contracts/approval-control";
 import type { CheckoutSaleValues } from "@tindio/contracts";
 import { getTindioDatabase } from "./database";
 
@@ -295,4 +296,18 @@ export async function markOnlineCheckoutIntentRejected(
     organizationId,
     intentId,
   );
+}
+
+export async function applyAccountCheckoutResolution(intent:DurableOnlineCheckoutIntent,result:AccountCheckoutResolution){
+ if(result.decision==='UNRESOLVED'||!accountCheckoutResolutionMatches(result,intent.organizationId,intent.payload,intent.employeeId))throw Error('Original checkout resolution does not match its saved custody.');
+ const db=await getTindioDatabase();
+ await db.withExclusiveTransactionAsync(async tx=>{
+   const row=await tx.getFirstAsync<IntentRow>('SELECT * FROM checkout_intents WHERE organization_id=? AND intent_id=?',intent.organizationId,intent.intentId);
+   if(!row||row.payload_json!==JSON.stringify(intent.payload)||row.device_id!==intent.deviceId||row.employee_id!==intent.employeeId||row.idempotency_key!==intent.idempotencyKey)throw Error('Original checkout custody changed.');
+   const target=result.decision==='COMPLETED'?'ACKNOWLEDGED':'REJECTED';
+   if(row.state===target){if(result.decision==='COMPLETED'&&(row.server_sale_id!==result.checkoutResult.data.saleId||row.official_receipt_number!==result.checkoutResult.data.receiptNumber))throw Error('Original receipt already resolved differently.');return;}
+   if(!['PREPARED','SUBMITTING','UNKNOWN'].includes(row.state))throw Error('Original checkout is already resolved differently.');
+   if(result.decision==='COMPLETED')await tx.runAsync(MARK_CHECKOUT_INTENT_ACKNOWLEDGED_SQL,result.checkoutResult.data.saleId,result.checkoutResult.data.receiptNumber,new Date().toISOString(),intent.organizationId,intent.intentId);
+   else await tx.runAsync(MARK_CHECKOUT_INTENT_REJECTED_SQL,'Canonical cancellation blocks delayed checkout requests.',new Date().toISOString(),intent.organizationId,intent.intentId);
+ });
 }

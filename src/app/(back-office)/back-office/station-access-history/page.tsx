@@ -7,7 +7,7 @@ import { stationAccessHistoryResponseSchema } from "@/features/devices/station-a
 import { operatorAttributionKindSchema } from "@/features/audit/operator-attribution";
 import { requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores } from "@/lib/server/back-office-store-scope";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Station Access History" };
 

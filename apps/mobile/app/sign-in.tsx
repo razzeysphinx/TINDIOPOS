@@ -1,3 +1,5 @@
+import {PreparedStationReturn} from "../src/features/session/prepared-station-return";
+import { mobileEnvironment } from "../src/lib/env";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
@@ -16,9 +18,11 @@ import {
 import { useSession } from "../src/features/session/session-provider";
 import { PublicPolicyLinks } from "../src/features/support/public-policy-links";
 import { TindioProgressIndicator } from "../src/ui/tindio-progress-indicator";
+import { EmailCodeSignIn } from "../src/features/session/email-code-sign-in";
 
 export default function SignInScreen() {
-  const { signIn, offlineRestrictionReason, offlineAuthorizationState } = useSession();
+  const { signIn, emailCodeSignInEnabled, offlineRestrictionReason, offlineAuthorizationState } = useSession();
+  const [passwordMode, setPasswordMode] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -35,8 +39,10 @@ export default function SignInScreen() {
     const result = await signIn(email, password);
     setPending(false);
     if (!result.ok) return setError(result.message);
-    router.replace("/(app)");
+    router.replace(mobileEnvironment.accountOnboardingEnabled ? "/account" as never : "/(app)");
   };
+
+  if (emailCodeSignInEnabled && !passwordMode) return <EmailCodeSignIn onUsePassword={() => setPasswordMode(true)} />;
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1 }}>
@@ -60,7 +66,7 @@ export default function SignInScreen() {
           <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: "800" }}>
             TINDIO POS
           </Text>
-          <Text>Sign in with your TINDIO employee account.</Text>
+          <Text>Sign in with an existing TINDIO account to set up a business or review your team access.</Text>
           <Text accessibilityRole={readinessState === "READY_OFFLINE" ? undefined : "alert"}>
             Terminal readiness: {cashierReadinessLabel(readinessState)}
           </Text>
@@ -106,6 +112,9 @@ export default function SignInScreen() {
             <Text>{pending ? "Signing in…" : "Sign in"}</Text>
             {pending ? <TindioProgressIndicator label="Signing in" /> : null}
           </Pressable>
+          {emailCodeSignInEnabled ? <Pressable accessibilityRole="button" disabled={pending}
+            onPress={() => setPasswordMode(false)} style={{ minHeight: 48, justifyContent: "center" }}><Text>Use an email code</Text></Pressable> : null}
+          <PreparedStationReturn />
           <PublicPolicyLinks />
         </ScrollView>
       </KeyboardAvoidingView>

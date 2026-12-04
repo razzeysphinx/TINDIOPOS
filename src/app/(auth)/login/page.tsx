@@ -4,9 +4,11 @@ import { connection } from "next/server";
 
 import { TindioMark } from "@/components/brand/tindio-mark";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AccountTransitionGuard } from "@/features/auth/account-transition-guard";
 import { AuthForm } from "@/features/auth/auth-form";
+import { EmailCodeForm } from "@/features/auth/email-code-form";
+import { isEmailCodeSignInEnabled } from "@/lib/auth/email-code";
 import { getVerifiedUser } from "@/lib/auth/dal";
-import { isNeonWebCutoverEnabled } from "@/lib/auth/neon-web-proof";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export const metadata = { title: "Sign in" };
@@ -18,7 +20,7 @@ export default async function LoginPage({
 }) {
   await connection();
   const { confirmed, email, next, reset, session } = await searchParams;
-  const nextPath = getSafeRedirectPath(next, "/workspace");
+  const nextPath = getSafeRedirectPath(next, process.env.TINDIO_ACCOUNT_ONBOARDING_ENABLED === "true" ? "/account" : "/workspace");
   const user = await getVerifiedUser();
 
   if (user) {
@@ -27,7 +29,6 @@ export default async function LoginPage({
 
   const isInvitationFlow = nextPath.startsWith("/join?");
   const defaultEmail = typeof email === "string" && email.length <= 254 ? email : "";
-  const neonCutoverEnabled = isNeonWebCutoverEnabled();
 
   return (
     <>
@@ -47,12 +48,16 @@ export default async function LoginPage({
           </p>
         </CardHeader>
         <CardContent>
-          <AuthForm
+          <AccountTransitionGuard>
+          {isEmailCodeSignInEnabled() ? <EmailCodeForm
+            defaultEmail={defaultEmail} lockEmail={isInvitationFlow && Boolean(defaultEmail)} nextPath={nextPath}
+          /> : <AuthForm
             defaultEmail={defaultEmail}
             lockEmail={isInvitationFlow && Boolean(defaultEmail)}
             mode="login"
             nextPath={nextPath}
-          />
+          />}
+          </AccountTransitionGuard>
           <p className="mt-4 text-center text-sm">
             <Link className="font-semibold text-primary hover:underline" href="/forgot-password">
               Forgot your password?
@@ -80,17 +85,8 @@ export default async function LoginPage({
               Check your email for the confirmation link, then return here to sign in.
             </p>
           ) : null}
-          {!neonCutoverEnabled ? (
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              New to TINDIO?{" "}
-              <Link
-                className="font-semibold text-primary hover:underline"
-                href={`/signup?next=${encodeURIComponent(nextPath)}`}
-              >
-                Create an account
-              </Link>
-            </p>
-          ) : null}
+          <p className="mt-6 text-sm text-muted-foreground">Use an existing account. Team members can use their assigned permissions; business ownership is not required to sell.</p>
+
         </CardContent>
       </Card>
     </>

@@ -3,14 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./account": {
+      "types": "./dist/src/account-entry.d.ts",
+      "default": "./dist/src/account-entry.js"
+    }
+  },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.112.3",
     "@tindio/contracts": "workspace:*",
     "jose": "6.2.5",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "@neondatabase/postgrest-js": "0.2.0-beta"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

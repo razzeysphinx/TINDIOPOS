@@ -1,3 +1,4 @@
+import {posLineTotalMinor,calculatePosTotals} from "@tindio/contracts/cart";
 import type {
   PosCartLine,
   PosDiscount,
@@ -9,9 +10,8 @@ export type LocalCartTotals = {
   discountMinor: number;
   taxMinor: number;
   totalMinor: number;
+  taxInclusive?:boolean;
 };
-
-const roundMinor = (value: number) => Math.round(value);
 
 export function localCartLineTotalMinor(line: PosCartLine) {
   const baseMinor = line.manualPriceMinor ?? line.priceMinor;
@@ -20,7 +20,7 @@ export function localCartLineTotalMinor(line: PosCartLine) {
     0,
   );
 
-  return roundMinor((baseMinor + modifierMinor) * line.quantity);
+  return posLineTotalMinor(baseMinor+modifierMinor,line.quantity);
 }
 
 export function calculateLocalCartTotals(
@@ -33,33 +33,5 @@ export function calculateLocalCartTotals(
     0,
   );
 
-  let discountMinor = 0;
-
-  if (discount?.discountType === "percentage" && discount.percentageBps !== null) {
-    discountMinor = roundMinor(subtotalMinor * discount.percentageBps / 10_000);
-  }
-
-  if (discount?.discountType === "fixed_amount" && discount.amountMinor !== null) {
-    discountMinor = Math.min(subtotalMinor, discount.amountMinor);
-  }
-
-  const discountedMinor = Math.max(0, subtotalMinor - discountMinor);
-
-  let taxMinor = 0;
-  let totalMinor = discountedMinor;
-
-  if (tax) {
-    taxMinor = roundMinor(
-      discountedMinor * tax.rateBps / (tax.isInclusive ? 10_000 + tax.rateBps : 10_000),
-    );
-
-    if (!tax.isInclusive) totalMinor += taxMinor;
-  }
-
-  return {
-    subtotalMinor,
-    discountMinor,
-    taxMinor,
-    totalMinor,
-  };
+  return calculatePosTotals(subtotalMinor,discount,tax);
 }

@@ -4,9 +4,11 @@ import test from "node:test";
 
 const script = readFileSync("scripts/recovery/refresh-local-database-types-contract.mjs", "utf8");
 
-test("database type refresh is pinned to local Supabase", () => {
-  assert.match(script, /parseAndValidateLocalSupabaseStatus/);
-  assert.match(script, /supabase[\s\S]*status[\s\S]*--output[\s\S]*json/);
+test("database type refresh uses the guarded disposable PostgreSQL connection", () => {
+  assert.match(script, /connectLocalDatabase/);
+  assert.match(script, /await assertLocalDatabaseTarget\(\)/);
+  assert.doesNotMatch(script, /parseAndValidateLocalSupabaseStatus|exec.*supabase/);
+  assert.match(script, /"lib", "database", "database.types.ts"/);
 });
 
 test("database type refresh uses the canonical generator", () => {
@@ -26,4 +28,8 @@ test("database type refresh preserves key TINDIO contracts", () => {
 test("database type refresh does not bypass certification", () => {
   assert.doesNotMatch(script, /certification-contract\.mjs/);
   assert.doesNotMatch(script, /verifyGeneratedTextContract/);
+});
+
+test("failed generation or validation restores the previous type file", () => {
+  assert.match(script, /catch \(error\)\s*\{\s*await writeFile\(TYPE_FILE, before, "utf8"\);\s*throw error;/);
 });

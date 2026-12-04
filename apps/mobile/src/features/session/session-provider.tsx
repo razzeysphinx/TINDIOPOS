@@ -1,4 +1,7 @@
+import {requestAccountAccess} from "./account-access-api";
 import type { AuthSession } from "@tindio/contracts/auth";
+import { AUTH_EMAIL_CODE_REJECTED_MESSAGE, AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE } from "@tindio/contracts/auth-email-code";
+import { mobileEnvironment } from "../../lib/env";
 import {
   createContext,
   useCallback,
@@ -20,7 +23,7 @@ import {
   type MobileAuthTransitionState,
 } from "./auth-transition";
 import { secureStorage } from "../../lib/secure-storage";
-import { SUPABASE_MOBILE_AUTH_STORAGE_KEY } from "../../lib/supabase";
+import { SUPABASE_MOBILE_AUTH_STORAGE_KEY } from "./auth-storage-keys";
 import { NEON_MOBILE_AUTH_COOKIE_KEY } from "./auth-storage-keys";
 import {
   clearOfflineAuthorizationGrant,
@@ -36,7 +39,7 @@ import {
   type OfflineAuthorizationLifecycleState,
 } from "../offline/cashier-readiness-policy";
 import {
-  canReleaseTransactionCustody,
+  canReleaseTransactionCustody,canResumeAccountPosCustody,
 } from "../offline/transaction-custody";
 
 type Result =
@@ -49,6 +52,9 @@ export type AccessMode =
   | "signed-out";
 
 type Value = {
+  emailCodeSignInEnabled: boolean;
+  requestEmailCode(email: string): Promise<Result>;
+  signInWithEmailCode(email: string, otp: string): Promise<Result>;
   session: AuthSession | null;
   loading: boolean;
   accessMode: AccessMode;
@@ -57,6 +63,8 @@ type Value = {
   offlineAuthorizationState: OfflineAuthorizationLifecycleState;
   authTransitionState: MobileAuthTransitionState;
   managerAccess: boolean;
+  accountOrganizationId: string | null;
+  enterAccountWorkspace(organizationId: string,options?:{resumePos:true;deviceId:string}): Promise<Result>;
   leaveManagerAccess(): void;
   signIn(
     email: string,
@@ -101,6 +109,7 @@ export function SessionProvider({
   const [authTransitionState, setAuthTransitionState] =
     useState<MobileAuthTransitionState>("SIGN_IN_REQUIRED");
   const [managerAccess, setManagerAccess] = useState(false);
+  const [accountOrganizationId, setAccountOrganizationId] = useState<string | null>(null);
   const leaveManagerAccess = useCallback(() => setManagerAccess(false), []);
 
   const refreshAuthTransition = useCallback(async () => {
@@ -214,7 +223,8 @@ export function SessionProvider({
 
     const unsubscribe =
       mobileAuth.onAuthStateChange(
-        (_event, next) => {
+        (event, next) => {
+          if (event === "SIGNED_IN" || event === "SIGNED_OUT") setAccountOrganizationId(null);
           setSession(next);
 
           if (isUnexpired(next)) {
@@ -259,9 +269,20 @@ export function SessionProvider({
     async (
       email: string,
       password: string,
+      emailCode?: string,
     ): Promise<Result> => {
+      if (mobileEnvironment.accountOnboardingEnabled || emailCode !== undefined) {
+        const custody = await canReleaseTransactionCustody();
+        if (!custody.ok) return { ok: false, message: custody.message };
+      }
+      if (emailCode !== undefined) {
+        if (!mobileEnvironment.emailCodeSignInEnabled || !mobileAuth.signInWithEmailCode) {
+          return { ok: false, message: AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE };
+        }
+      }
       const result =
-        await mobileAuth.signInWithPassword({
+        emailCode !== undefined ? await mobileAuth.signInWithEmailCode!({ email: email.trim(), otp: emailCode })
+        : await mobileAuth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -270,12 +291,14 @@ export function SessionProvider({
         return {
           ok: false,
           message:
-            "Email or password is incorrect.",
+            emailCode !== undefined ? AUTH_EMAIL_CODE_REJECTED_MESSAGE : "Email or password is incorrect.",
         };
       }
 
       try {
-        await fetchPosV2Core();
+        if (mobileEnvironment.accountOnboardingEnabled) await requestAccountAccess(result.value.identity.subject);
+        else await fetchPosV2Core();
+        setAccountOrganizationId(null);
         await recordVerifiedMobileAuthProvider({
           provider: mobileAuth.provider,
           storage: secureStorage,
@@ -307,6 +330,15 @@ export function SessionProvider({
     [applyOfflineReadiness, refreshAuthTransition],
   );
 
+  const requestEmailCode = useCallback(async (email: string): Promise<Result> => {
+    if (!mobileEnvironment.emailCodeSignInEnabled || !mobileAuth.requestEmailCode) {
+      return { ok: false, message: AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE };
+    }
+    const result = await mobileAuth.requestEmailCode(email);
+    return result.ok ? { ok: true } : { ok: false, message: result.error.message };
+  }, []);
+  const signInWithEmailCode = useCallback((email: string, otp: string) => signIn(email, "", otp), [signIn]);
+
   const signOut =
     useCallback(async (): Promise<Result> => {
       const custody =
@@ -329,6 +361,7 @@ export function SessionProvider({
       setOfflineRestrictionReason(null);
       setOfflineAuthorizationState("PREPARATION_REQUIRED");
       setManagerAccess(false);
+      setAccountOrganizationId(null);
 
       return { ok: true };
     }, [refreshAuthTransition]);
@@ -381,8 +414,28 @@ export function SessionProvider({
     [applyOfflineReadiness, refreshAuthTransition],
   );
 
+  const enterAccountWorkspace = useCallback(async (organizationId: string,options?:{resumePos:true;deviceId:string}): Promise<Result> => {
+    if(!options?.resumePos){const custody = await canReleaseTransactionCustody();
+    if (!custody.ok) return { ok: false, message: custody.message };}
+    if (!session || accessMode !== "online") return { ok: false, message: "Sign in online before choosing a business." };
+    try {
+      const access = await requestAccountAccess(session.identity.subject);
+      if (!access.memberships.some(item => item.organizationId === organizationId && item.status === "active" && item.canUsePos)) {
+        return { ok: false, message: "This account does not have current POS access to that business." };
+      }
+      const next = await fetchPosV2Core(organizationId);
+      if (next.core.organization.id !== organizationId) throw new Error("Scope changed");
+      if(options?.resumePos){const custody=await canResumeAccountPosCustody(organizationId,next.core.employee.id,options.deviceId);if(!custody.ok)return custody;}
+      setAccountOrganizationId(organizationId); setManagerAccess(true);
+      return { ok: true };
+    } catch { return { ok: false, message: "Business access could not be verified. Retry online. Saved work is retained." }; }
+  }, [session, accessMode]);
+
   const value = useMemo(
     () => ({
+      emailCodeSignInEnabled: mobileEnvironment.emailCodeSignInEnabled,
+      requestEmailCode,
+      signInWithEmailCode,
       session,
       loading,
       accessMode,
@@ -391,6 +444,8 @@ export function SessionProvider({
       offlineAuthorizationState,
       authTransitionState,
       managerAccess,
+      accountOrganizationId,
+      enterAccountWorkspace,
       leaveManagerAccess,
       signIn,
       reauthenticate,
@@ -398,6 +453,8 @@ export function SessionProvider({
       refreshOfflineAccess,
     }),
     [
+      requestEmailCode,
+      signInWithEmailCode,
       session,
       loading,
       accessMode,
@@ -406,6 +463,8 @@ export function SessionProvider({
       offlineAuthorizationState,
       authTransitionState,
       managerAccess,
+      accountOrganizationId,
+      enterAccountWorkspace,
       leaveManagerAccess,
       signIn,
       reauthenticate,

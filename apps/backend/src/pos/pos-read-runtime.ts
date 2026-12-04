@@ -1,12 +1,9 @@
-import { createClient } from "@supabase/supabase-js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 
-import { createBackendAuthTokenVerifier } from "../auth/provider.js";
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
 
-export type PosReadEnvironment = {
+export type PosReadEnvironment = BackendAuthEnvironment & {
   TINDIO_AUTH_PROVIDER?: string;
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
   NEON_DATA_API_URL?: string;
 };
 
@@ -16,6 +13,7 @@ type PosReadRuntimeOptions = {
 };
 
 export type PosReadRpcName =
+  | "account_access_v1"
   | "get_pos_bootstrap_core_v2"
   | "get_pos_reference_bundle_v2"
   | "get_pos_catalog_v2"
@@ -58,64 +56,25 @@ export function createPosReadRuntime({
   environment,
   fetchImpl = fetch,
 }: PosReadRuntimeOptions) {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl(
     "NEON_DATA_API_URL",
     environment.NEON_DATA_API_URL,
   );
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
 
-  if (!publishableKey) {
-    throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
-  }
 
-  const authVerifier = createBackendAuthTokenVerifier({
+  const verifyClaims = createBackendClaimsVerifier({
     environment,
     fetchImpl,
   });
-  const databaseFetch = createNeonDataApiFetch({
-    supabaseUrl,
-    neonDataApiUrl,
-    fetchImpl,
-  });
 
-  const createDatabaseClient = (token: string) => createClient(
-    supabaseUrl,
-    publishableKey,
-    {
-      accessToken: async () => token,
-      auth: {
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        persistSession: false,
-      },
+  const createDatabaseClient = (token: string) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
       global: {
-        fetch: databaseFetch,
+        fetch: fetchWithToken(async () => token, fetchImpl),
       },
-    },
-  );
+    } });
 
   return {
-    verifyClaims: async (token: string) => {
-      const result = await authVerifier.verifyAccessToken(token);
-
-      if (!result.ok) {
-        return {
-          data: null,
-          error: Object.assign(
-            new Error(result.error.message),
-            result.error.status === null
-              ? {}
-              : { status: result.error.status },
-          ),
-        };
-      }
-
-      return {
-        data: { claims: result.value.raw },
-        error: null,
-      };
-    },
+    verifyClaims,
     findOpenShift: async (
       token: string,
       organizationId: string,

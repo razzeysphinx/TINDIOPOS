@@ -1,5 +1,5 @@
 import { getBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const dynamic = "force-dynamic";
 

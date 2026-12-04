@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/back-office/page-header";
 import { DeviceManager, type DeviceFleetItem } from "@/features/devices/device-manager";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores, resolveBackOfficeStoreScope } from "@/lib/server/back-office-store-scope";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export const metadata = { title: "POS Device Fleet" };
 

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import ts from "typescript";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const schemaSource = read("apps/mobile/src/db/schema.ts");
@@ -182,7 +183,7 @@ test("MOB-04 corrupt rows remain visible and non-retryable without a database re
   assert.match(outboxSource, /listOutboxRecoveryItems/);
   assert.match(outboxSource, /corrupt: event === null/);
   assert.match(outboxSource, /state <> 'SYNCED'/);
-  assert.match(schemaSource, /TINDIO_LOCAL_SCHEMA_VERSION = 14/);
+  assertLocalSchemaEvolution(schemaSource, 17);
   assert.match(schemaSource, /ON DELETE RESTRICT/);
   assert.doesNotMatch(schemaSource, /DROP TABLE|DELETE FROM outbox_events/i);
 });

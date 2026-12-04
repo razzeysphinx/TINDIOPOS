@@ -1,8 +1,12 @@
 import {
+  accountCheckoutResolutionInputSchema,accountCheckoutResolutionMatches,toAccountCheckoutResolutionRpcArguments,
+  accountDiscountApprovalInputSchema, discountApprovalReviewSchema,
   POS_APPROVAL_APPROVE_RPC,
   POS_APPROVAL_REQUEST_RPC,
 } from "@tindio/contracts/approval-control";
+import { ownerAccessInputSchema, ownerAccessResultSchema, OWNER_ACCESS_RPC } from "@tindio/contracts/owner-access";
 
+import {toCheckoutRpcArguments} from "./checkout-compatibility.js";
 import { authErrorStatus, POS_V2_ORGANIZATION_HEADER } from "./bootstrap-owned.js";
 import {
   approvalRequestIdFromPath,
@@ -133,6 +137,39 @@ export async function handleOwnedApprovalControl(
   catch { return json({ ok: false, message: "The request data is invalid." }, 400); }
 
   if (action === "request") {
+    if(record(body)&&'accountCheckoutResolution' in body){
+      const parsed=accountCheckoutResolutionInputSchema.safeParse(body);
+      if(!parsed.success)return json({ok:false,reason:'INVALID_REQUEST'},400);
+      try{
+        const result=await dependencies.rpc(context.token,'account_checkout_resolution_v1',toAccountCheckoutResolutionRpcArguments(organizationId,parsed.data));
+        if(result.error||!record(context.core.employee)||!string(context.core.employee.id)||!accountCheckoutResolutionMatches(result.data,organizationId,parsed.data.checkout,context.core.employee.id))return json({ok:false,reason:'RESOLUTION_UNAVAILABLE'},503);
+        return json(result.data);
+      }catch{return json({ok:false,reason:'RESOLUTION_UNAVAILABLE'},503);}
+    }
+    if(record(body)&&'accountDiscountAction' in body){
+      const parsed=accountDiscountApprovalInputSchema.safeParse(body);
+      if(!parsed.success)return json({ok:false,reason:'INVALID_REQUEST'},400);
+      const c=parsed.data.checkout, permissions=context.core.permissions;
+      if(!Array.isArray(permissions)||!['pos.access','sales.create','payments.accept','discounts.apply'].every(p=>permissions.includes(p))||!Array.isArray(context.core.storeIds)||!context.core.storeIds.includes(c.storeId))return json({ok:false,reason:'OPERATOR_UNAUTHORIZED'},403);
+      try{
+        const answer=await dependencies.rpc(context.token,'account_discount_approval_v1',{target_organization_id:organizationId,input:{...parsed.data.accountDiscountAction,checkout:toCheckoutRpcArguments(organizationId,c),expectedTotalMinor:c.discountApproval!.expectedTotalMinor}});
+        const value=discountApprovalReviewSchema.safeParse(answer.data);
+        if(answer.error||!value.success||value.data.checkoutKey!==c.idempotencyKey||value.data.quote.totalMinor!==c.discountApproval!.expectedTotalMinor)return json({ok:false,reason:'APPROVAL_UNAVAILABLE'},503);
+        return json(value.data);
+      }catch{return json({ok:false,reason:'APPROVAL_UNAVAILABLE'},503);}
+    }
+    if (record(body) && "ownerAction" in body) {
+      if (process.env.TINDIO_OWNER_ACCESS_ENABLED !== "true") return json({ ok: false, reason: "OWNER_ACCESS_UNAVAILABLE" }, 503);
+      const input = ownerAccessInputSchema.safeParse(body);
+      if (!input.success) return json({ ok: false, reason: "INVALID_REQUEST" }, 400);
+      try {
+        const result = await dependencies.rpc(context.token, OWNER_ACCESS_RPC,
+          { target_organization_id: organizationId, input: input.data });
+        const parsed = ownerAccessResultSchema.safeParse(result.data);
+        return !result.error && parsed.success ? json(parsed.data)
+          : json({ ok: false, reason: "OWNER_ACCESS_UNAVAILABLE" }, 503);
+      } catch { return json({ ok: false, reason: "OWNER_ACCESS_UNAVAILABLE" }, 503); }
+    }
     const validation = validateApprovalRequest(body);
     if (!validation.ok) return json(validation.body);
     try {

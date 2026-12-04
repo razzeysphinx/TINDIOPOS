@@ -7,7 +7,7 @@ import {
 } from "@tindio/contracts/sync-control";
 import { posDeviceRequestHeaders } from "@/features/devices/device-schema";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 export const syncDeviceBodySchema=posSyncDeviceRequestSchema;
 export const syncPullBodySchema=posSyncPullRequestSchema;
 export const syncPushBodySchema=posSyncPushRequestSchema;

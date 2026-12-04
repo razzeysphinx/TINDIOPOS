@@ -56,6 +56,10 @@ export type OfflineTrustedTimeProof = {
 };
 
 type NativeOfflineVerifier = {
+  beginOutageRequestAsync(): Promise<string>;
+  installOutagePermitAsync(token: string, key: string, keyId: string, workspace: string): Promise<string>;
+  readOutageAcceptanceAsync(permitId: string): Promise<{ permitId: string; processNonce: string; elapsedMs: number; claimsJson: string }>;
+  invalidateOutagePermit(): void;
   getSecurityCapabilitiesAsync(): Promise<OfflineVerifierCapabilities>;
   prepareVerifierAsync(scope: OfflineVerifierScope, pin: string): Promise<void>;
   prepareSignedManifestVerifierAsync(
@@ -80,6 +84,20 @@ type NativeOfflineVerifier = {
 const nativeModule = requireOptionalNativeModule<NativeOfflineVerifier>(
   "TindioOfflineVerifier",
 );
+
+export async function beginStationOutageRequest() {
+  if (!nativeModule?.beginOutageRequestAsync) throw new Error("OUTAGE_AUTHORITY_UNAVAILABLE");
+  return nativeModule.beginOutageRequestAsync();
+}
+export async function installStationOutagePermit(token: string, key: string, keyId: string, workspace: string) {
+  if (!nativeModule?.installOutagePermitAsync) throw new Error("OUTAGE_AUTHORITY_UNAVAILABLE");
+  return nativeModule.installOutagePermitAsync(token, key, keyId, workspace);
+}
+export async function readStationOutageAcceptance(permitId: string) {
+  if (!nativeModule?.readOutageAcceptanceAsync) throw new Error("OUTAGE_AUTHORITY_UNAVAILABLE");
+  return nativeModule.readOutageAcceptanceAsync(permitId);
+}
+export function invalidateStationOutagePermit() { nativeModule?.invalidateOutagePermit?.(); }
 
 const unavailable: OfflineVerifierCapabilities = {
   androidKeystoreAvailable: false,

@@ -21,9 +21,11 @@ test("Backend owns the immutable POS receipt-detail read", async () => {
   assert.match(owned, /handleOwnedPosReceiptDetail/);
   assert.match(runtime, /get_pos_bootstrap_core_v2/);
   assert.match(runtime, /get_pos_receipt_detail/);
-  assert.match(sharedRuntime, /authVerifier\.verifyAccessToken\(token\)/);
-  assert.match(sharedRuntime, /createBackendAuthTokenVerifier/);
-  assert.match(sharedRuntime, /createNeonDataApiFetch/);
+  assert.match(sharedRuntime, /const verifyClaims = createBackendClaimsVerifier\(/);
+  assert.match(sharedRuntime, /createBackendClaimsVerifier/);
+  assert.match(sharedRuntime, /new NeonPostgrestClient\(/);
+  assert.match(sharedRuntime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(sharedRuntime, /@supabase\/|apikey/i);
   assert.match(environment, /^TINDIO_RECEIPT_DETAIL_READ_MODE=owned$/m);
 });
 

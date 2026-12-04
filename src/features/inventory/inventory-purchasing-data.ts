@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { TableRow } from "@/lib/supabase/database.types";
+import type { TableRow } from "@/lib/database/database.types";
 
 export type InventoryPurchasingBundleNeed =
   | "stores" | "products" | "variants" | "productUnits" | "productStoreSettings"

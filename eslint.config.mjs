@@ -11,12 +11,24 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
-    "supabase/.temp/**",
+    ".tmp/**",
+    ".audit/**",
+    "apps/backend/dist/**",
+    "apps/mobile/.expo/**",
+    "apps/mobile/dist/**",
     "next-env.d.ts",
   ]),
   {
+    files: ["apps/mobile/plugins/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": ["error", {
+        allow: ["^node:", "^expo/config-plugins$"],
+      }],
+    },
+  },
+  {
     // Client-side boundary: UI/client modules must not import backend-only
-    // internals (server Supabase client, DAL, feature data/service layers,
+    // internals (server database client, DAL, feature data/service layers,
     // and other privileged server helpers). Approved client boundaries are
     // "use server" action modules, client-safe facades, and shared types/
     // schema/constant modules.
@@ -30,6 +42,14 @@ const eslintConfig = defineConfig([
       // Backend service/data layers ("use server" entry points and
       // server-only read/command modules):
       "src/features/**/actions.ts",
+      // Existing explicit "use server" station policy entry point.
+      "src/features/pos/station-access-policy-actions.ts",
+      "src/features/pos/station-outage-settings-actions.ts",
+      "src/features/devices/station-sessions-actions.ts",
+      "src/features/pos/shared-access-policy-actions.ts",
+      "src/features/pos/shared-mode-control-actions.ts",
+      "src/features/pos/shared-profile-actions.ts",
+      "src/features/pos/station-checkout-reconciliation-actions.ts",
       "src/features/**/ticket-actions.ts",
       "src/features/**/improvement-6-actions.ts",
       "src/features/**/supply-chain-actions.ts",
@@ -52,10 +72,10 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               group: [
-                "@/lib/supabase/server",
-                "@/lib/supabase/proxy",
-                // Browser Supabase access goes through the realtime facade:
-                "@/lib/supabase/client",
+                "@/lib/database/server",
+                "@/lib/auth/neon-web-proof",
+                // Browser database access goes through the realtime facade:
+                "@/lib/database/client",
                 "@/lib/auth/dal",
                 "@/features/*/data",
                 "@/features/*/service",

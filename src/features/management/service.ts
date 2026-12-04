@@ -22,8 +22,8 @@ import {
   postgresCodeMessage,
   validationFailure,
 } from "@/lib/server/db-errors";
-import { getPublicEnvironment } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/server";
+import { getPublicEnvironment } from "@/lib/public-env";
+import { createClient } from "@/lib/database/server";
 
 export function validationError() {
   return validationFailure();

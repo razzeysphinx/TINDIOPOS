@@ -36,7 +36,7 @@ const [
   source("src/lib/auth/pos-v2-context.ts"),
   source("src/lib/auth/pos-v2-business-context.ts"),
   source(
-    "src/lib/supabase/context-client.ts",
+    "src/lib/database/context-client.ts",
   ),
   source(
     "src/app/api/pos/v2/bootstrap/route.ts",
@@ -259,7 +259,7 @@ test(
     const paths = [
       "src/lib/auth/pos-v2-context.ts",
       "src/lib/auth/pos-v2-business-context.ts",
-      "src/lib/supabase/context-client.ts",
+      "src/lib/database/context-client.ts",
       "src/app/api/pos/v2/bootstrap/route.ts",
       ...contextClientFiles,
     ];
@@ -306,7 +306,7 @@ test(
           "--name-only",
           `${BASE_SHA}...${PHASE_FINAL_SHA}`,
           "--",
-          "src/lib/supabase/database.types.ts",
+          "src/lib/database/database.types.ts",
         ],
         {
           encoding: "utf8",

@@ -26,12 +26,14 @@ test("owned approval control preserves context-first authorization and frozen ma
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("approval-control runtime keeps Auth at Supabase and database work at Neon", async () => {
+test("approval-control runtime uses configured provider verification and database work at Neon", async () => {
   const [source, owned] = await Promise.all([
     read("apps/backend/src/pos/approval-control-runtime.ts"),
     read("apps/backend/src/pos/approval-control-owned.ts"),
   ]);
-  assert.match(source, /auth\.auth\.getClaims\(token\)/); assert.match(source, /createNeonDataApiFetch/);
+  assert.match(source, /createBackendClaimsVerifier/); assert.match(source, /new NeonPostgrestClient\(/);
+  assert.match(source, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(source, /@supabase\/|apikey/i);
   for (const marker of ["get_pos_bootstrap_core_v2", '.from("approval_requests")', '.select("status, expires_at")', ".maybeSingle()"]) assert.ok(source.includes(marker), `missing ${marker}`);
   for (const marker of ["POS_APPROVAL_REQUEST_RPC", "POS_APPROVAL_APPROVE_RPC"]) assert.ok(owned.includes(marker), `missing ${marker}`);
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);

@@ -9,7 +9,7 @@ const [migration, actions, workspace, batchMigration, reconciliationMigration, s
   read("../src/features/inventory/inventory-count-workspace.tsx"),
   read("../archive/database/supabase-migrations/20260911014827_inventory_count_batches_and_roundtrip_import.sql"),
   read("../archive/database/supabase-migrations/20260906121112_inventory_count_concurrent_reconciliation.sql"),
-  read("../supabase/tests/database/canonical_inventory_counts_stocktake.test.sql"),
+  read("../database/tests/canonical_inventory_counts_stocktake.test.sql"),
   read("./inventory-count-concurrency-certification.mjs"),
 ]);
 

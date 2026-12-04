@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
+import { stationOutageSettingsResponseSchema, type StationOutageSettings } from "@tindio/contracts/station-outage-settings";
 
 import { PageHeader } from "@/components/back-office/page-header";
 import { StationAccessPolicyManager } from "@/features/pos/station-access-policy-manager";
+import { StationOutageSettingsControl } from "@/features/pos/station-outage-settings-control";
 import { stationAccessConfigurationSchema } from "@/features/pos/station-access-policy-schema";
 import { SharedModeControl } from "@/features/pos/shared-mode-control";
 import { sharedModeControlResponseSchema } from "@/features/pos/shared-mode-control-schema";
@@ -11,7 +13,7 @@ import { SharedPinControl } from "@/features/pos/shared-pin-control";
 import { sharedPinStatusSchema } from "@/features/pos/shared-pin-schema";
 import { requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores } from "@/lib/server/back-office-store-scope";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Station Access Settings" };
 
@@ -75,6 +77,20 @@ export default async function StationAccessPage({
     }
     sharedPinStatus = parsedPin.data;
   }
+  let outageSettings: StationOutageSettings | null = null;
+  if (process.env.TINDIO_STATION_OUTAGE_SETTINGS_ENABLED === "true") {
+    const result = await database.rpc("get_pos_outage_settings_v1", {
+      target_organization_id: context.organization.id, target_store_id: selectedStoreId,
+    });
+    const denied = result.data && typeof result.data === "object" && "reason" in result.data
+      && result.data.reason === "ACCESS_FORBIDDEN";
+    if (!denied) {
+      const settings = stationOutageSettingsResponseSchema.safeParse(result.data);
+      if (result.error || !settings.success || settings.data.organizationId !== context.organization.id
+        || settings.data.storeId !== selectedStoreId) throw new Error("Unable to load short-outage limits.");
+      outageSettings = settings.data;
+    }
+  }
   return <div className="space-y-8">
     <PageHeader eyebrow="Settings" title="Station Access"
       description="Configure operator PIN rules and organization shared-access policy for trusted POS stations." />
@@ -87,7 +103,12 @@ export default async function StationAccessPage({
       selectedStoreId={selectedStoreId} stores={stores}
       sharedModeAllowed={sharedControl.data.allowed}
       sharedProfileConfigured={sharedProfile.data.profile !== null}
+      ownerModeEnabled={process.env.TINDIO_OWNER_ACCESS_ENABLED === "true" && process.env.NEXT_PUBLIC_TINDIO_OWNER_ACCESS_ENABLED === "true"}
       canManageOrganizationDefault={context.permissions.includes("stores.manage")} />
+    {outageSettings ? <StationOutageSettingsControl
+      key={`${selectedStoreId ?? "organization"}:${outageSettings.policy?.version ?? 0}:${outageSettings.configuration?.configVersion ?? 0}`}
+      settings={outageSettings}
+      locationName={selectedStoreId ? stores.find(store => store.id === selectedStoreId)?.name ?? "This location" : "Organization default"} /> : null}
     {sharedPinStatus && selectedStoreId ? <SharedPinControl
       key={`${selectedStoreId}:${sharedPinStatus.credentialVersion}:${sharedPinStatus.isSet}`}
       status={sharedPinStatus}

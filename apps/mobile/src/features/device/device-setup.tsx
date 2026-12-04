@@ -1,3 +1,5 @@
+import {canReleaseTransactionCustody} from "../offline/transaction-custody";
+import {Platform} from "react-native";
 import type { PosBootstrapV2CoreResponse } from "@tindio/contracts";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -39,6 +41,8 @@ export function DeviceSetup({
   const [registerId, setRegisterId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [verificationBlocked, setVerificationBlocked] = useState(false);
 
   const registers = useMemo(
     () => core.registers.filter((register) => register.storeId === storeId),
@@ -61,7 +65,7 @@ export function DeviceSetup({
 
         setLoading(true);
         setIdentity(null);
-        setError(null);
+        setError(null); setVerificationBlocked(false);
 
         const stored = await loadMobileDeviceIdentity(organizationId);
 
@@ -74,6 +78,7 @@ export function DeviceSetup({
           return;
         }
 
+        setVerificationBlocked(true);
         try {
           const result = await validatePosV2Device(
             organizationId,
@@ -94,7 +99,7 @@ export function DeviceSetup({
             await saveMobileDeviceIdentity(next);
 
             if (active) {
-              setIdentity(next);
+              setIdentity(next); setVerificationBlocked(false);
             }
           } else {
             setError(result.message);
@@ -108,14 +113,14 @@ export function DeviceSetup({
             setLoading(false);
           }
         }
-      })();
+      })().catch(() => { if (active) { setError("Saved device access could not be read. Retry without clearing this device."); setVerificationBlocked(true); setLoading(false); } });
     }, 0);
 
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [organizationId]);
+  }, [organizationId, loadAttempt]);
 
   const enroll = async () => {
     if (enrolling) return;
@@ -130,6 +135,8 @@ export function DeviceSetup({
     setEnrolling(true);
     setError(null);
     try {
+      const custody = await canReleaseTransactionCustody();
+      if (!custody.ok) { setError(custody.message); return; }
       const credential = await createMobileDeviceCredential();
       const result = await enrollPosV2Device(organizationId, {
         ...credential,
@@ -165,6 +172,8 @@ export function DeviceSetup({
     }
   };
 
+  if (Platform.OS !== "android" && mobileEnvironment.stationAccessEnabled) return <View><Text>Station enrollment is not yet available on this platform. Use an authorized supported station.</Text></View>;
+
   if (loading) {
     return (
       <View>
@@ -172,6 +181,8 @@ export function DeviceSetup({
       </View>
     );
   }
+
+  if (verificationBlocked) return <View style={{ gap: 8 }}><Text accessibilityRole="header">Device verification paused</Text><Text accessibilityRole="alert">{error ?? "Reconnect and verify this saved device before another enrollment."}</Text><Pressable accessibilityRole="button" onPress={() => setLoadAttempt(value => value + 1)} style={{ minHeight: 48, justifyContent: "center" }}><Text>Retry device verification</Text></Pressable></View>;
 
   if (identity?.binding) {
     return (

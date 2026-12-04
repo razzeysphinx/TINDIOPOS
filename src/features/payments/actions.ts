@@ -14,7 +14,7 @@ import {
   isTindioPaymentPresetCode,
 } from "@/features/payments/payment-presets";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export type PaymentMethodActionResult =
   | { ok: true; message: string }

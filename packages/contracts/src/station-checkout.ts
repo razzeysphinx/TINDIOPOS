@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {stationQuantitySchema,stationCartLineKey,stationPricingSchema} from "@tindio/contracts/station-cash-catalog";
 
 import { posOperatorGrantRequestSchema, posOperatorKindSchema } from "@tindio/contracts/station-operator";
 
@@ -7,19 +8,33 @@ export const POS_STATION_CASH_CHECKOUT_PATH = "/api/pos/v2/station/checkout/cash
 const cashItemSchema = z.strictObject({
   productId: z.uuid(),
   variantId: z.uuid().nullable(),
-  quantity: z.number().int().min(1).max(10_000),
+  quantity:z.number().positive().max(10_000),
+  unitPriceMinor:z.number().int().positive().max(9_999_999_999).nullable().optional(),
+  modifierOptionIds:z.array(z.uuid()).max(50).optional(),
 });
 
 export const posStationCashCheckoutRequestSchema = posOperatorGrantRequestSchema.extend({
   checkout: z.strictObject({
     idempotencyKey: z.uuid(),
+    configurationVersion:z.union([z.literal(2),z.literal(3),z.literal(4)]).optional(),
+    expectedTotalMinor:z.number().int().positive().safe().max(1_000_000_000_000).optional(),
+    pricing:stationPricingSchema.optional(),
+    approvalRequestId:z.uuid().optional(),
     items: z.array(cashItemSchema).min(1).max(100),
     cash: z.strictObject({
       paymentMethodId: z.uuid(),
       tenderedMinor: z.number().int().positive().safe().max(1_000_000_000_000),
     }),
   }).superRefine((checkout, context) => {
-    const keys = checkout.items.map((item) => `${item.productId}:${item.variantId ?? "simple"}`);
+    if(checkout.configurationVersion!==undefined&&!checkout.expectedTotalMinor)context.addIssue({code:"custom",message:"Configured checkout needs its expected total."});
+    for(const item of checkout.items){
+      if(checkout.configurationVersion!==undefined){if(!stationQuantitySchema.safeParse(item.quantity).success)context.addIssue({code:"custom",message:"Invalid configured quantity."});}
+      else if(!Number.isInteger(item.quantity)||item.unitPriceMinor!==undefined||item.modifierOptionIds!==undefined)context.addIssue({code:"custom",message:"This item needs configured checkout version 2."});
+      if(item.modifierOptionIds&&new Set(item.modifierOptionIds).size!==item.modifierOptionIds.length)context.addIssue({code:"custom",message:"Duplicate modifier choice."});
+    }
+    if((checkout.configurationVersion===3||checkout.configurationVersion===4)?!checkout.pricing:checkout.pricing!==undefined)context.addIssue({code:'custom',message:'Pricing needs checkout version 3.'});
+    if(checkout.approvalRequestId&&checkout.configurationVersion!==4)context.addIssue({code:'custom',message:'Action approval needs checkout version4.'});
+    const keys = checkout.items.map(stationCartLineKey);
     if (new Set(keys).size !== keys.length) {
       context.addIssue({ code: "custom", path: ["items"], message: "Duplicate cart item" });
     }

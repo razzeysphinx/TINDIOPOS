@@ -11,7 +11,7 @@ const [migration, readerFacade, reader, replenishmentLoader, readModelMigration,
   read("../src/features/inventory/replenishment-data.ts"),
   read("../database/migrations/0004_inventory_replenishment_read_models.sql"),
   read("../src/features/pos/pos-incoming-transfer-inbox.tsx"),
-  read("../supabase/tests/database/canonical_inventory_transfer_foundation.test.sql"),
+  read("../database/tests/canonical_inventory_transfer_foundation.test.sql"),
 ]);
 
 test("request adapters share private canonical physical cores", () => {

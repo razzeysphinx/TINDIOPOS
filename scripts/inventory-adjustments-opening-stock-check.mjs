@@ -11,7 +11,7 @@ const [migration, actions, schema, workflow, advancedWorkflows, catalogActions, 
   read("../src/features/inventory/advanced-inventory-workflows.tsx"),
   read("../src/features/catalog/actions.ts"),
   read("../src/features/catalog/catalog-forms.tsx"),
-  read("../supabase/tests/database/canonical_inventory_adjustments_opening_stock.test.sql"),
+  read("../database/tests/canonical_inventory_adjustments_opening_stock.test.sql"),
   read("./inventory-adjustment-concurrency-certification.mjs"),
 ]);
 

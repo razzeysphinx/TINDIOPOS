@@ -1,0 +1,88 @@
+{
+  "updatedOn": "2026-11-30",
+  "scope": "Prepared station paths. Native cached cash flow is implemented behind default-off client/server workspace flags and an unavailable certified security provider. This is not enabled offline acceptance.",
+  "offlineAcceptanceEnabled": false,
+  "operations": [
+    {
+      "operation": "PIN unlock",
+      "web": "ONLINE_REQUIRED",
+      "android": "ONLINE_REQUIRED_CURRENTLY; PREPARED_INDIVIDUAL_OFFLINE_FLOW_IMPLEMENTED_BUT_GATED",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "New cash sale",
+      "web": "ONLINE_REQUIRED",
+      "android": "ONLINE_REQUIRED_CURRENTLY; UNTRACKED_FIXED_PRICE_CASH_FLOW_IMPLEMENTED_BUT_GATED",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Card/electronic payment offline",
+      "web": "UNAVAILABLE",
+      "android": "UNAVAILABLE",
+      "ios": "UNAVAILABLE"
+    },
+    {
+      "operation": "Saved cart and unknown sale preservation",
+      "web": "LOCAL_DURABLE_CUSTODY",
+      "android": "LOCAL_DURABLE_CUSTODY",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Unknown online sale recovery",
+      "web": "ONLINE_ORIGINAL_OPERATOR_OUTCOME_LOOKUP",
+      "android": "ONLINE_ORIGINAL_OPERATOR_OUTCOME_LOOKUP",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Previously accepted station offline-event delivery",
+      "web": "NOT_CREATED_BY_WEB_STATION",
+      "android": "ORDERED_ORIGINAL_EVIDENCE_REPLAY_WITH_CHECKED_AMOUNT_CURRENCY_PAYMENT_ITEMS",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Receipt history",
+      "web": "ONLINE_CURRENT_AUTHORITY",
+      "android": "ONLINE_CURRENT_AUTHORITY",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Shift open/close and cash addition",
+      "web": "ONLINE_NO_UNRESOLVED_LEGACY_DELIVERY",
+      "android": "ONLINE_NO_UNRESOLVED_LEGACY_DELIVERY",
+      "ios": "IMPLEMENTATION_PENDING"
+    },
+    {
+      "operation": "Owner/shared offline unlock",
+      "web": "UNAVAILABLE",
+      "android": "UNAVAILABLE",
+      "ios": "UNAVAILABLE"
+    },
+    {
+      "operation": "Strong owner approval",
+      "web": "EXISTING_ONLINE_ACTION_BOUND_POLICY",
+      "android": "EXISTING_ONLINE_ACTION_BOUND_POLICY",
+      "ios": "IMPLEMENTATION_PENDING"
+    }
+  ],
+  "preserved": [
+    "Existing same-key transaction/outbox engine and canonical server replay",
+    "Original employee, station binding, receipt reference and sequence",
+    "SQLite schema 18 and browser schemas 3/5",
+    "Public signup disabled and C02 account/email activation gate"
+  ],
+  "openGates": [
+    "Certified hardware-backed post-reboot trusted time and rollback-resistant attempt counter are absent in the Android provider.",
+    "Four-digit offline eligibility requires an explicit contract decision; current offline verifier and issuance policy retain six-digit minimum.",
+    "iOS native adapters and physical/release evidence remain Batch E.",
+    "Concurrency, real ledger, hardware, reboot/theft/rollback and exact-artifact certification remain Batch G/H.",
+    "Native client UI has focused storage/backend proof but no real signed offline acceptance or physical secure-provider proof. Web station acceptance remains online-only.",
+    "Schema 18 cannot be opened by the older schema-17 production loader; original financial rows and shadow custody are retained, but supported rollback requires an explicit adapter/release proof."
+  ],
+  "implementation": {
+    "workspaceReader": "Owned station endpoint and migration 0068; canonical cash catalog plus original open shift; complete up to 10,000 supported saleables; tracked inventory excluded.",
+    "custody": "Existing cart, local totals, verifier, outbox, receipt and canonical writer reused. Stable intent and legacy-readable shadow; atomic acceptance; no implicit discard.",
+    "replay": "Migration 0067 v2 checks actual sale amount, currency, payment and items in a subtransaction around existing v1 writer.",
+    "activation": "TINDIO_STATION_OFFLINE_WORKSPACE_ENABLED=false and EXPO_PUBLIC_TINDIO_STATION_OFFLINE_WORKSPACE_ENABLED=false",
+    "limits": "Fixed-price integer quantities 1..9999; no discounts/taxes/modifiers/notes/variable-price/fractional/tracked-stock/electronic/offline-owner/shared flows."
+  }
+}

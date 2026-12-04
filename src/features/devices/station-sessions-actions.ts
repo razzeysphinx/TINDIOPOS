@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireBackOfficePermission } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 import { revokeStationSessionResponseSchema } from "./station-sessions-schema";
 
 export async function revokeStationSessionAction(

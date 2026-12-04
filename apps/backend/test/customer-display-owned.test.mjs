@@ -81,6 +81,23 @@ function dependencies(overrides = {}) {
   };
 }
 
+test("owned customer display preserves positive fractional item quantities", async () => {
+  for (const [quantity, expectedStatus] of [[0.5, 204], [1.5, 204], [0, 400], [-1, 400], [10_001, 400]]) {
+    let persistedQuantity = null;
+    const response = await handleOwnedCustomerDisplayUpdate(
+      request({ sessionId: SESSION_ID, state: state({ items: [{
+        name: "Weighted product", variantName: null, modifiers: [], quantity, lineTotalMinor: 100,
+      }] }) }),
+      dependencies({ updateDisplay: async (_token, _organizationId, update) => {
+        persistedQuantity = update.state.items[0].quantity;
+        return { data: null, error: null };
+      } }),
+    );
+    assert.equal(response.status, expectedStatus);
+    assert.equal(persistedQuantity, expectedStatus === 204 ? quantity : null);
+  }
+});
+
 async function assertJson(response, status, body, cacheControl = null) {
   assert.equal(response.status, status);
   assert.equal(response.headers.get("cache-control"), cacheControl);

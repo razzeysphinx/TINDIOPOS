@@ -8,7 +8,7 @@ import {
 } from "@/features/kitchen/kitchen-schema";
 import type { KitchenOrderActionResult } from "@/features/kitchen/kitchen-types";
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 function getKitchenActionErrorMessage(errorCode: string | undefined, fallback: string) {
   if (errorCode === "42501") return "You are not assigned to this kitchen order store.";

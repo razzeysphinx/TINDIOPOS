@@ -1,12 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 import { POS_FAVORITE_TILE_RPC } from "@tindio/contracts/favorite-tile";
 
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
 import type { OwnedFavoriteTileDependencies } from "./favorite-tile-owned.js";
 
-export type FavoriteTileEnvironment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+export type FavoriteTileEnvironment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 
@@ -32,43 +30,18 @@ export function createOwnedFavoriteTileDependencies({
   environment,
   fetchImpl = fetch,
 }: RuntimeOptions): OwnedFavoriteTileDependencies {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl(
     "NEON_DATA_API_URL",
     environment.NEON_DATA_API_URL,
   );
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!publishableKey) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
 
-  const authClient = createClient(supabaseUrl, publishableKey, {
-    auth: {
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      persistSession: false,
-    },
-    global: { fetch: fetchImpl },
-  });
-  const databaseFetch = createNeonDataApiFetch({
-    supabaseUrl,
-    neonDataApiUrl,
-    fetchImpl,
-  });
-  const createDatabaseClient = (token: string) => createClient(
-    supabaseUrl,
-    publishableKey,
-    {
-      accessToken: async () => token,
-      auth: {
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        persistSession: false,
-      },
-      global: { fetch: databaseFetch },
-    },
-  );
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
+  const createDatabaseClient = (token: string) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
+      global: { fetch: fetchWithToken(async () => token, fetchImpl) },
+    } });
 
   return {
-    verifyClaims: async (token) => authClient.auth.getClaims(token),
+    verifyClaims,
     loadCore: async (token, organizationId) =>
       createDatabaseClient(token).rpc(
         "get_pos_bootstrap_core_v2",

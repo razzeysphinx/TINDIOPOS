@@ -1,6 +1,6 @@
 # TINDIO unified POS access and UI phase plan
 
-Status: **APPROVED DIRECTION; IMPLEMENTATION NOT STARTED**  
+Status: **APPROVED DIRECTION; LOCAL IMPLEMENTATION IN PROGRESS; FORMAL GATES OPEN**
 Decision date: 2026-11-28  
 Campaign identifier: **UPX — Unified POS Experience**
 
@@ -372,3 +372,45 @@ Every phase must record:
 Start **UPX-0**. Do not continue the final production AAB workflow until UPX-11
 has produced a new exact candidate and UPX-12 reopens TSO-9 release
 certification.
+
+
+## 2026-11-29 implementation checkpoint — Batch B
+
+Web and native station selling now have a local implementation of complete,
+bounded catalog browsing for the supported fixed-price cash path. The existing
+favorites configuration, camera scanner and financial custody are reused.
+Migration 0063 is isolated-proof only and the browse service defaults off.
+Modifiers, variable-price/fractional workflows and store-price alignment remain
+in Batch F before exposure; offline closure is D, iOS is E and certification is G.
+No APK/device or release certification was performed in this batch.
+
+Evidence and next-phase prerequisites are in the user-adopted workspace handover
+and outputs/TINDIO_CATALOG_WORKSPACE_BATCH_REPORT.html in the Codex workspace.
+Next: Batch C / UPX-3–6 startup and team onboarding, with public signup disabled,
+email-code setup gated by its outstanding session proof, and custody retained.
+Formal UPX gates and TSO-9 NO-GO remain unchanged.
+
+
+## 2026-11-30 implementation checkpoint — Batch C / startup and team access
+
+Prepared, enrolled Web and native stations open to TINDIO branding, “Enter PIN,” masked dots and a flat number pad. Register/employee selection and a separate Unlock action are absent from the normal lock screen. Correct completion opens POS automatically. An explicitly configured four-digit individual policy uses a separate, unique POS-only credential and server-owned employee resolution. Existing stronger approval/attendance PINs and owner quick-access policy remain separate. Legacy unknown-length PIN recovery is behind Help; never guess credential prefixes.
+
+Account/team onboarding is implemented behind default-off flags. Existing identity mapping, invitation acceptance, business bootstrap and assigned permissions remain authoritative; public signup stays disabled. Existing financial custody blocks account/setup changes. Unreadable station storage goes to recovery rather than fresh enrollment. C02 controlled-inbox valid-session proof is pending.
+
+Local proof includes actual Next Web and installed Realme preview execution with synthetic station data, focused backend/native checks, rollback-only isolated SQL and source/privilege checks. This does not certify live auth, concurrent sessions, offline closure, iOS or production readiness. Formal UPX-2/TSO-9 gates remain open; release is NO-GO.
+
+Next implementation batch: D / UPX-10, offline capability and recovery closure. Reuse existing manifests, SQLite/IndexedDB outboxes and same-key reconciliation; preserve unknown results, original employee/device/register custody and current permissions. C02 activation proof remains a separate gate. iOS E; workflow completeness F; comprehensive certification G; approved release H. The full evidence index is TINDIO_STARTUP_ONBOARDING_BATCH_EVIDENCE.json beside the adopted handover.
+
+## 2026-11-30 implementation checkpoint — Batch D recovery
+
+Web/native prepared stations now bound the complete station request and response-body read to 15 seconds. Transport loss locks the local view, preserves saved cart/payment custody and offers a connection check. Browser online/offline hints do not grant authority. Reconnect verifies current station policy and requires a fresh PIN. Normal online startup retains the PIN-only screen.
+
+Android reconnect now calls the existing offline-manifest revalidation path. Policy/permission/revocation mismatches retire authority metadata before native verifier cleanup; a four-digit, owner/shared or disabled-offline policy cannot retain an earlier eligible offline manifest. Uncertain transport preserves the original bounded metadata without extending it. Corrupt storage fails closed. Financial storage inspection failure cannot prevent known authority revocation, and no financial record is deleted by revocation.
+
+Prepared-station replay reuses the existing single-flight outbox, original event/key/employee/sequence and server replay endpoint. It processes at most three consecutive station events per recovery pass, stops at earlier legacy account work, and cannot adopt a replacement device credential. Permanent denials require review; transient/unknown delivery retains the same retry identity and backoff. Unresolved legacy sales block new station payments/drawer changes and local reservations. Native guards share the SQLite transaction for cart/checkout/pay-in reservation; Web retains a read-only IndexedDB inspection, with cross-database/tab atomicity still a certification gate.
+
+**Batch D is not complete for offline selling.** The Android certified post-reboot trusted-time/counter provider remains unavailable; no phone clock substitute, offline card processing, four-digit offline exception or owner/shared offline authority was enabled. Prepared-station offline selling UI and scoped catalog/shift/inventory snapshot handoff are not wired to the retained engine. The capability matrix is TINDIO_PREPARED_STATION_OFFLINE_CAPABILITIES.json in this directory. Current prepared-station sale acceptance remains online-only.
+
+Actual local Next and Realme preview checks cover connection loss, original cart preservation and fresh-PIN recovery. The phone also survives process death while disconnected; it takes no payment. The Web synthetic lost-response sale is recovered by outcome lookup without resubmission. These are focused implementation proofs, not live financial, trusted-hardware, iOS, reboot/theft/rollback or comprehensive certification. SQLite 17 and IndexedDB 3/5 remain unchanged; no database migration, provider change or canonical mutation was made.
+
+Next phase: finish D's offline authorization prerequisites and the cached station-selling bridge. First resolve the unavailable secure-time provider or explicitly approve a revised offline contract, settle four-digit offline eligibility, and reuse the existing scoped catalog/shift/inventory, custody and replay logic. Then continue E / iOS implementation; F / workflow completeness; G / comprehensive certification; H / approved release. C02 account/email session proof and TSO-9 NO-GO remain open.

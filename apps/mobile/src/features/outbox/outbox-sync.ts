@@ -1,3 +1,4 @@
+import {stationReplayDisposition} from "@tindio/contracts/station-connectivity";
 import type { PosDeviceCredential, PosSyncPushAck } from "@tindio/contracts";
 import {
   getOutboxSummary,
@@ -16,6 +17,9 @@ import {
 } from "../../lib/tindio-api";
 import { loadMobileDeviceIdentity } from "../device/device-store";
 import { replayStationOfflineCashSale, StationApiError } from "../station/station-api";
+import { replayStationOutageCashSale } from "../station/station-api";
+import { stationOutageReplayEvent } from "../station/station-outage-event";
+import { assertSavedStationOutageEvent } from "../station/station-outage-store";
 import { recordRecoveryRun } from "../performance/performance-metrics";
 import { refreshDeviceCheckpoint } from "./checkpoint-sync";
 import { nextOutboxRetryAt } from "./retry-policy";
@@ -70,6 +74,10 @@ function stationReplayEvent(event: DurableOutboxEvent) {
     || snapshot.employeeId !== operator.employeeId
     || snapshot.shiftId !== event.shiftId
     || snapshot.payment.methodType !== "CASH"
+    ||!Number.isSafeInteger(snapshot.totalMinor)||snapshot.totalMinor<=0||!/^[A-Z]{3}$/.test(snapshot.currencyCode)
+    ||event.payload.checkout.offlineExpectedTotalMinor!==snapshot.totalMinor
+    ||event.payload.checkout.discountId!==null||event.payload.checkout.taxRateId!==null
+    ||event.payload.checkout.items.some(item=>item.unitPriceMinor!==null||(item.modifierOptionIds?.length??0)>0||!!item.itemNote)
     || !event.payload.checkout.items.every((item) => Number.isInteger(item.quantity))) return null;
   return {
     eventId: event.eventId,
@@ -77,6 +85,7 @@ function stationReplayEvent(event: DurableOutboxEvent) {
     localReceiptReference: event.localReference,
     createdAt: event.payload.offline.createdAt,
     shiftId: event.shiftId,
+    expectedTotalMinor:snapshot.totalMinor,currencyCode:snapshot.currencyCode,
     operator,
     checkout: {
       idempotencyKey: event.idempotencyKey,
@@ -267,6 +276,7 @@ async function synchronize(
   organizationId: string,
   identity: NonNullable<Awaited<ReturnType<typeof loadMobileDeviceIdentity>>>,
   maxBatches: number,
+  stationOnly=false,
 ): Promise<CoordinatorReport> {
   const deviceId = identity.credential.deviceId;
   const recoveryStartedAt = Date.now();
@@ -278,7 +288,7 @@ async function synchronize(
   let stopped = false;
 
   while (batches < maxBatches) {
-    const unresolved = await listUnresolvedOutboxEvents(organizationId, deviceId);
+    const unresolved = await listUnresolvedOutboxEvents(organizationId, deviceId, OUTBOX_BATCH_SIZE);
     if (unresolved.length === 0) break;
 
     let events = selectOrderedOutboxBatch(
@@ -291,11 +301,13 @@ async function synchronize(
       break;
     }
 
+    if(stationOnly&&!isStationOfflineOperatorEvent(events[0])){stopped=true;break;}
     const stationOperatorBoundary = events.findIndex(isStationOfflineOperatorEvent);
     if (stationOperatorBoundary === 0) {
       const event = events[0];
-      const replay = stationReplayEvent(event);
-      if (!replay) {
+      const outageReplay = event.payload.offline.outage ? stationOutageReplayEvent(event) : null;
+      const replay = event.payload.offline.outage ? null : stationReplayEvent(event);
+      if (!replay && !outageReplay) {
         await updateOutboxEvent(event.organizationId, event.eventId, {
           state: "CONFLICT", lastError: "Saved offline operator evidence is incomplete.",
           conflictType: "SERVER_REJECTED", nextRetryAt: null,
@@ -306,7 +318,9 @@ async function synchronize(
       await claimBatch([event]);
       batches += 1;
       try {
-        const result = await replayStationOfflineCashSale(identity, replay);
+        if (outageReplay) await assertSavedStationOutageEvent(outageReplay);
+        const result = outageReplay ? await replayStationOutageCashSale(identity, outageReplay)
+          : await replayStationOfflineCashSale(identity, replay!);
         await markOutboxEventSynced({ organizationId, eventId: event.eventId,
           serverSaleId: result.saleId, officialReceiptNumber: result.receiptNumber,
           syncedAt: new Date().toISOString() });
@@ -315,7 +329,8 @@ async function synchronize(
         completed += 1;
         continue;
       } catch (error) {
-        if (error instanceof StationApiError && error.status === 409) {
+        if ((error instanceof StationApiError && stationReplayDisposition(error.status) === "REVIEW")
+          || (error instanceof Error && error.message === "OUTAGE_EVIDENCE_MISMATCH")) {
           await updateOutboxEvent(event.organizationId, event.eventId, {
             state: "CONFLICT", lastError: "This saved offline sale requires review.",
             conflictType: "SERVER_REJECTED", nextRetryAt: null,
@@ -435,6 +450,7 @@ async function synchronize(
 async function coordinateOutboxSync(
   organizationId: string,
   maxBatches = OUTBOX_MAX_BATCHES,
+  stationDeviceId?:string,
 ): Promise<CoordinatorReport> {
   let identity: Awaited<ReturnType<typeof loadMobileDeviceIdentity>>;
   try {
@@ -448,7 +464,7 @@ async function coordinateOutboxSync(
       stopped: true,
     };
   }
-  if (!identity?.binding) {
+  if (!identity?.binding||(stationDeviceId!==undefined&&identity.credential.deviceId!==stationDeviceId)) {
     return {
       ...(await getOutboxSummary(organizationId)),
       completed: 0,
@@ -464,6 +480,7 @@ async function coordinateOutboxSync(
       organizationId,
       identity,
       Math.max(1, Math.min(OUTBOX_MAX_BATCHES, maxBatches)),
+      stationDeviceId!==undefined,
     )
   );
 }
@@ -483,4 +500,9 @@ export async function syncOutboxBatches(
     batches: report.batches,
     stopped: report.stopped,
   };
+}
+
+/** Prepared-station recovery cannot send an earlier legacy account event or change its actor. */
+export async function syncStationOfflineOutboxBatches(organizationId:string,deviceId:string){
+ return coordinateOutboxSync(organizationId,3,deviceId);
 }

@@ -291,3 +291,24 @@ test("station cash checkout preserves null employee for a shared operator", asyn
   assert.equal(response.status, 200);
   assert.equal((await response.json()).operator.employeeId, null);
 });
+
+test('configured checkout binds expected price and option payload to verified actor',async()=>{
+ const signed=await issueOperatorGrant(grantState,key,nowMs);
+ const allowedState={...state,session:{...state.session,permissions:['pos.access','sales.create','payments.accept']}};
+ const checkout={...cashCheckout,configurationVersion:2,expectedTotalMinor:400,items:[{...cashCheckout.items[0],quantity:1.5,unitPriceMinor:250,modifierOptionIds:[grantState.policyId]}]};let sent;
+ const dependencies={...deps(async()=>allowedState),checkout:async args=>{sent=args;return cashSuccess(grantState);}};
+ assert.equal((await handleOwnedStationCashCheckout(cashRequest(signed,checkout),dependencies)).status,200);
+ assert.equal(sent.target_configuration_version,2);assert.equal(sent.target_expected_total_minor,400);
+ assert.equal(sent.target_session_id,grantState.sessionId);assert.deepEqual(sent.target_items,[{product_id:cashCheckout.items[0].productId,variant_id:null,quantity:1.5,unit_price_minor:250,modifier_option_ids:[grantState.policyId]}]);
+ assert.equal((await handleOwnedStationCashCheckout(cashRequest(signed,{...checkout,expectedTotalMinor:399}),dependencies)).status,503);
+});
+
+test('tax/discount checkout requires current discount permission and binds pricing',async()=>{
+ const signed=await issueOperatorGrant(grantState,key,nowMs);const checkout={...cashCheckout,configurationVersion:3,expectedTotalMinor:400,pricing:{discountId:grantState.policyId,taxRateId:null}};let calls=0,sent;
+ const current=permissions=>({...state,session:{...state.session,permissions}});
+ const dependencies=permissions=>({...deps(async()=>current(permissions)),checkout:async args=>{calls++;sent=args;return cashSuccess(grantState);}});
+ const standard=['pos.access','sales.create','payments.accept'];
+ assert.equal((await handleOwnedStationCashCheckout(cashRequest(signed,checkout),dependencies(standard))).status,403);assert.equal(calls,0);
+ assert.equal((await handleOwnedStationCashCheckout(cashRequest(signed,checkout),dependencies([...standard,'discounts.apply']))).status,200);
+ assert.deepEqual(sent.target_pricing,checkout.pricing);assert.equal(sent.target_configuration_version,3);
+});

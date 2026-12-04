@@ -3,20 +3,10 @@ const tindioApiUrl =
     .EXPO_PUBLIC_TINDIO_API_URL
     ?.trim();
 
-const supabaseUrl =
-  process.env
-    .EXPO_PUBLIC_SUPABASE_URL
-    ?.trim();
-
-const supabasePublishableKey =
-  process.env
-    .EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-    ?.trim();
-
 const authProvider =
   process.env
     .EXPO_PUBLIC_TINDIO_AUTH_PROVIDER
-    ?.trim();
+    ?.trim() || "neon";
 
 const authProofMode =
   process.env
@@ -26,7 +16,7 @@ const authProofMode =
 const authCutoverMode =
   process.env
     .EXPO_PUBLIC_TINDIO_AUTH_CUTOVER_MODE
-    ?.trim();
+    ?.trim() || "enabled";
 
 const neonAuthBaseUrl =
   process.env
@@ -58,11 +48,11 @@ if (!tindioApiUrl) {
   );
 }
 
-if (
-  usesNeonAuth
-    ? (!neonAuthBaseUrl || !(authOrigin ?? authProofOrigin))
-    : (!supabaseUrl || !supabasePublishableKey)
-) {
+if (authProvider !== "neon") {
+  throw new Error("TINDIO Mobile supports only Neon Auth.");
+}
+
+if (!neonAuthBaseUrl || !(authOrigin ?? authProofOrigin)) {
   throw new Error("TINDIO Mobile Auth environment is incomplete.");
 }
 
@@ -93,22 +83,20 @@ function normalizedUrl(
 }
 
 export const mobileEnvironment = {
+  stationOutageEnabled: process.env.EXPO_PUBLIC_TINDIO_STATION_OUTAGE_ENABLED === "true",
+  outageKeyId: process.env.EXPO_PUBLIC_TINDIO_OUTAGE_KEY_ID?.trim(),
+  outagePublicKeySpkiBase64: process.env.EXPO_PUBLIC_TINDIO_OUTAGE_PUBLIC_KEY_SPKI_BASE64?.trim(),
+  accountOnboardingEnabled: process.env.EXPO_PUBLIC_TINDIO_ACCOUNT_ONBOARDING_ENABLED === "true",
+  ownerAccessEnabled: process.env.EXPO_PUBLIC_TINDIO_OWNER_ACCESS_ENABLED === "true",
+  emailCodeSignInEnabled: usesNeonAuth && process.env.EXPO_PUBLIC_TINDIO_EMAIL_CODE_SIGN_IN_ENABLED === "true",
+  stationOfflineWorkspaceEnabled:process.env.EXPO_PUBLIC_TINDIO_STATION_OFFLINE_WORKSPACE_ENABLED==="true",
+  iosStationAccessEnabled: process.env.EXPO_PUBLIC_TINDIO_IOS_STATION_ACCESS_ENABLED === "true",
   stationAccessEnabled: process.env.EXPO_PUBLIC_TINDIO_STATION_ACCESS_ENABLED === "true",
   tindioApiUrl:
     normalizedUrl(
       tindioApiUrl,
       "EXPO_PUBLIC_TINDIO_API_URL",
     ),
-
-  supabaseUrl:
-    supabaseUrl
-      ? normalizedUrl(
-          supabaseUrl,
-          "EXPO_PUBLIC_SUPABASE_URL",
-        )
-      : null,
-
-  supabasePublishableKey,
 
   authProvider,
 

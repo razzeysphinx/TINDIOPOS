@@ -4,9 +4,7 @@ import {
 } from "node:crypto";
 import process from "node:process";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
+import { createNeonCertificationAuth } from "./lib/neon-certification-auth.mjs";
 
 function required(name) {
   const value =
@@ -26,16 +24,6 @@ const deployment =
     required(
       "TINDIO_PHASE_04_DEPLOYMENT_URL",
     ),
-  );
-
-const supabaseUrl =
-  required(
-    "NEXT_PUBLIC_SUPABASE_URL",
-  );
-
-const publishableKey =
-  required(
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   );
 
 const email =
@@ -75,25 +63,13 @@ function addVercelProtectionHeaders(headers) {
   return headers;
 }
 
-const auth =
-  createClient(
-    supabaseUrl,
-    publishableKey,
-    {
-      auth: {
-        persistSession:
-          false,
-        autoRefreshToken:
-          false,
-      },
-    },
-  );
+const auth = createNeonCertificationAuth();
 
 const {
   data,
   error,
 } =
-  await auth.auth
+  await auth
     .signInWithPassword({
       email,
       password,
@@ -211,7 +187,7 @@ assert.equal(
   403,
 );
 
-await auth.auth
+await auth
   .signOut()
   .catch(() => null);
 

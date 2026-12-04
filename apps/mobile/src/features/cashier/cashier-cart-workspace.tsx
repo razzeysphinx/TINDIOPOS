@@ -11,15 +11,18 @@ import { posItemKey } from "@tindio/contracts/cart";
 
 import { TindioButton } from "../../ui/tindio-button";
 import { TindioFeedback } from "../../ui/tindio-feedback";
-import { TindioInput } from "../../ui/tindio-input";
 import { tindioTheme } from "../../ui/theme";
 import { useTindioResponsiveLayout } from "../../ui/tindio-responsive";
 import type { CartInventoryIntelligenceLine } from "../inventory/offline-inventory-intelligence";
 import type { LocalCartTotals } from "../local-first/local-cart";
+import {CashierCustomerPicker as CustomerSection} from "./cashier-customer-picker";
 import { CashierCartLine } from "./cashier-cart-line";
 import { formatMoney } from "./cashier-format";
 
 type CashierCartWorkspaceProps = {
+  customerScopeKey?:string;customerBusy?:boolean;customerMessage?:string|null;customerDisabled?:boolean;
+  defaultTaxOption?:{label:string;onPress:()=>void};
+  customerToolsEnabled?:boolean;lineDetailsEnabled?:boolean;lineNotesEnabled?:boolean;maxQuantity?:number;
   cart: PosCartLine[];
   currencyCode: string;
   totals: LocalCartTotals;
@@ -107,12 +110,15 @@ export function CashierCartWorkspace(props: CashierCartWorkspaceProps) {
 }
 
 function CartContents({
+  customerScopeKey,customerBusy=false,customerMessage=null,customerDisabled=false,
+  customerToolsEnabled=true,lineDetailsEnabled=true,lineNotesEnabled=true,maxQuantity=10_000,
   cart,
   currencyCode,
   totals,
   inventory,
   canEditQuantity,
   canRemove,
+  defaultTaxOption,
   canApplyDiscounts,
   discounts,
   discountId,
@@ -147,6 +153,24 @@ function CartContents({
 }: CashierCartWorkspaceProps) {
   return (
     <View style={styles.contents}>
+      {customerToolsEnabled?<CustomerSection key={customerScopeKey} busy={customerBusy} message={customerMessage} disabled={customerDisabled}
+        canCreate={canCreateCustomers}
+        customerQuery={customerQuery}
+        customerRows={customerRows}
+        newCustomerEmail={newCustomerEmail}
+        newCustomerName={newCustomerName}
+        newCustomerPhone={newCustomerPhone}
+        onCreate={onCreateCustomer}
+        onNewCustomerEmail={onNewCustomerEmail}
+        onNewCustomerName={onNewCustomerName}
+        onNewCustomerPhone={onNewCustomerPhone}
+        onQuery={onCustomerQuery}
+        onSearch={onSearchCustomers}
+        onSelect={onSelectCustomer}
+        online={online}
+        selectedCustomer={selectedCustomer}
+      />:null}
+
       {cart.length === 0 ? (
         <View style={styles.emptyCart}>
           <View accessibilityElementsHidden style={styles.emptyCartMark}><Text style={styles.emptyCartGlyph}>□</Text></View>
@@ -157,6 +181,7 @@ function CartContents({
         <View style={styles.lines}>
           {cart.map((line) => (
             <CashierCartLine
+              lineDetailsEnabled={lineDetailsEnabled} lineNotesEnabled={lineNotesEnabled} maxQuantity={maxQuantity}
               canEditQuantity={canEditQuantity}
               canRemove={canRemove}
               currencyCode={currencyCode}
@@ -182,7 +207,7 @@ function CartContents({
 
       <MoneySummary currencyCode={currencyCode} totals={totals} />
 
-      <View style={styles.section}>
+      {canApplyDiscounts||taxes.length>0||diningEnabled?<View style={styles.section}>
         <SectionHeading description="Choose the sale settings that apply." title="Sale details" />
         {canApplyDiscounts ? (
           <OptionGroup label="Discount">
@@ -199,6 +224,7 @@ function CartContents({
         ) : null}
 
         <OptionGroup label="Tax">
+          {defaultTaxOption?<SelectionChip label={defaultTaxOption.label} onPress={defaultTaxOption.onPress} selected={taxId===null}/>:null}
           {taxes.map((tax) => (
             <SelectionChip key={tax.id} label={tax.name} onPress={() => onTax(tax.id)} selected={taxId === tax.id} />
           ))}
@@ -216,27 +242,11 @@ function CartContents({
             ))}
           </OptionGroup>
         ) : null}
-      </View>
+      </View>:null}
 
-      <CustomerSection
-        canCreate={canCreateCustomers}
-        customerQuery={customerQuery}
-        customerRows={customerRows}
-        newCustomerEmail={newCustomerEmail}
-        newCustomerName={newCustomerName}
-        newCustomerPhone={newCustomerPhone}
-        onCreate={onCreateCustomer}
-        onNewCustomerEmail={onNewCustomerEmail}
-        onNewCustomerName={onNewCustomerName}
-        onNewCustomerPhone={onNewCustomerPhone}
-        onQuery={onCustomerQuery}
-        onSearch={onSearchCustomers}
-        onSelect={onSelectCustomer}
-        online={online}
-        selectedCustomer={selectedCustomer}
-      />
 
-      <InventoryEstimate inventory={inventory} />
+
+      {inventory.length > 0 ? <InventoryEstimate inventory={inventory} /> : null}
     </View>
   );
 }
@@ -245,8 +255,8 @@ function MoneySummary({ currencyCode, totals }: { currencyCode: string; totals: 
   return (
     <View accessibilityLabel="Cart totals" style={styles.moneySummary}>
       <MoneyRow label="Subtotal" value={formatMoney(totals.subtotalMinor, currencyCode)} />
-      <MoneyRow label="Discount" value={`-${formatMoney(totals.discountMinor, currencyCode)}`} />
-      <MoneyRow label="Tax" value={formatMoney(totals.taxMinor, currencyCode)} />
+      {totals.discountMinor > 0 ? <MoneyRow label="Discount" value={`-${formatMoney(totals.discountMinor, currencyCode)}`} /> : null}
+      {totals.taxMinor > 0 ? <MoneyRow label={totals.taxInclusive?"Tax (included)":"Tax"} value={formatMoney(totals.taxMinor, currencyCode)} /> : null}
       <View style={styles.totalDivider} />
       <MoneyRow emphasis label="Total" value={formatMoney(totals.totalMinor, currencyCode)} />
     </View>
@@ -296,99 +306,6 @@ function SelectionChip({ label, onPress, selected }: { label: string; onPress():
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-type CustomerSectionProps = {
-  selectedCustomer: PosCustomer | null;
-  customerQuery: string;
-  customerRows: PosCustomer[];
-  online: boolean;
-  canCreate: boolean;
-  newCustomerName: string;
-  newCustomerEmail: string;
-  newCustomerPhone: string;
-  onQuery(value: string): void;
-  onSearch(): void;
-  onSelect(value: PosCustomer | null): void;
-  onNewCustomerName(value: string): void;
-  onNewCustomerEmail(value: string): void;
-  onNewCustomerPhone(value: string): void;
-  onCreate(): void;
-};
-
-function CustomerSection({
-  selectedCustomer,
-  customerQuery,
-  customerRows,
-  online,
-  canCreate,
-  newCustomerName,
-  newCustomerEmail,
-  newCustomerPhone,
-  onQuery,
-  onSearch,
-  onSelect,
-  onNewCustomerName,
-  onNewCustomerEmail,
-  onNewCustomerPhone,
-  onCreate,
-}: CustomerSectionProps) {
-  return (
-    <View style={styles.section}>
-      <SectionHeading
-        description={online ? "Search TINDIO or add a new customer." : "Only customers saved on this device can be found offline."}
-        title="Customer"
-      />
-
-      {selectedCustomer ? (
-        <View style={styles.selectedCustomer}>
-          <View style={styles.customerCopy}>
-            <Text style={styles.customerName}>{selectedCustomer.fullName}</Text>
-            <Text style={styles.customerMeta}>Customer #{selectedCustomer.customerNumber} / {selectedCustomer.loyaltyPoints} points</Text>
-          </View>
-          <TindioButton onPress={() => onSelect(null)} variant="ghost">Remove</TindioButton>
-        </View>
-      ) : null}
-
-      <TindioInput
-        label="Find customer"
-        onChangeText={onQuery}
-        onSubmitEditing={onSearch}
-        placeholder="Name, email, or phone"
-        returnKeyType="search"
-        value={customerQuery}
-      />
-      <TindioButton onPress={onSearch} variant="secondary">
-        {online ? "Search customers" : "Search saved customers"}
-      </TindioButton>
-
-      {customerRows.length ? (
-        <View style={styles.customerResults}>
-          {customerRows.map((customer) => (
-            <Pressable
-              accessibilityRole="button"
-              key={customer.id}
-              onPress={() => onSelect(customer)}
-              style={({ pressed }) => [styles.customerResult, pressed ? styles.pressed : null]}
-            >
-              <Text style={styles.customerName}>{customer.fullName}</Text>
-              <Text style={styles.customerMeta}>#{customer.customerNumber} / {customer.loyaltyPoints} points</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {canCreate && online ? (
-        <View style={styles.createCustomer}>
-          <Text style={styles.optionLabel}>New customer</Text>
-          <TindioInput label="Name" onChangeText={onNewCustomerName} placeholder="Customer name" value={newCustomerName} />
-          <TindioInput autoCapitalize="none" keyboardType="email-address" label="Email" onChangeText={onNewCustomerEmail} placeholder="Email address" value={newCustomerEmail} />
-          <TindioInput keyboardType="phone-pad" label="Phone" onChangeText={onNewCustomerPhone} placeholder="Phone number" value={newCustomerPhone} />
-          <TindioButton disabled={!newCustomerName.trim()} onPress={onCreate}>Create and select customer</TindioButton>
-        </View>
-      ) : null}
-    </View>
   );
 }
 

@@ -8,7 +8,7 @@ The canonical top-level ownership is:
 | `src/` | root Next.js Web application |
 | `packages/` | platform-neutral shared packages and contracts |
 | `database/` | canonical provider-neutral database source |
-| `supabase/` | active Supabase CLI/migration compatibility surface |
+| `supabase/` | retired historical root; no active runtime or installation ownership |
 | `scripts/` | certification, migration, audit, and operator tooling |
 | `docs/` | current documentation and evidence |
 | `archive/` | immutable historical source/evidence retained for audit |

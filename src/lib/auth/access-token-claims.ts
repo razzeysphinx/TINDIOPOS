@@ -6,28 +6,12 @@ import {
   jwtVerify,
 } from "jose";
 
-import {
-  resolveWebAuthProvider,
-} from "@/lib/auth/provider";
 
 type ClaimsResult = {
   data: {
     claims: Record<string, unknown>;
   } | null;
   error: unknown;
-};
-
-type SupabaseClaimsClient = {
-  auth: {
-    getClaims(
-      token: string,
-    ): Promise<{
-      data?: {
-        claims?: Record<string, unknown>;
-      } | null;
-      error?: unknown;
-    }>;
-  };
 };
 
 const remoteKeySets = new Map<
@@ -85,45 +69,15 @@ function providerUnavailable(
   error: unknown,
 ) {
   return error instanceof TypeError
+    || error instanceof errors.JOSEError && ["ERR_JOSE_GENERIC", "ERR_JWKS_INVALID", "ERR_JWK_INVALID"].includes(error.code)
     || error instanceof errors.JWKSTimeout
     || error instanceof errors.JWKSMultipleMatchingKeys;
 }
 
 export async function getAccessTokenClaims(
-  client: SupabaseClaimsClient,
+  _client: unknown,
   token: string,
 ): Promise<ClaimsResult> {
-  const provider =
-    resolveWebAuthProvider(
-      process.env.TINDIO_AUTH_PROVIDER,
-      {
-        mode: process.env.TINDIO_AUTH_PROOF_MODE,
-        cutoverMode: process.env.TINDIO_AUTH_CUTOVER_MODE,
-        nodeEnvironment: process.env.NODE_ENV,
-        deploymentEnvironment:
-          process.env.VERCEL_ENV
-          ?? process.env.VERCEL,
-        neonAuthBaseUrl:
-          process.env.NEON_AUTH_BASE_URL,
-      },
-    );
-
-  if (provider === "supabase") {
-    const result =
-      await client.auth.getClaims(token);
-
-    return {
-      data:
-        result.data?.claims
-          ? {
-              claims:
-                result.data.claims,
-            }
-          : null,
-      error: result.error ?? null,
-    };
-  }
-
   const configuration =
     neonConfiguration();
 

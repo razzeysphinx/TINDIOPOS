@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { BusinessContext } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export type ShiftOperatorAttribution = {
   kind: "INDIVIDUAL_OPERATOR" | "SHARED_LOCATION_OPERATOR" | "LEGACY_EMPLOYEE" | "LEGACY_UNATTRIBUTED";

@@ -5,47 +5,8 @@ import {
   type Page,
 } from "@playwright/test";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
-
-const apiUrl =
-  process.env
-    .TINDIO_E2E_SUPABASE_URL;
-
-const serviceRoleKey =
-  process.env
-    .TINDIO_E2E_SERVICE_ROLE_KEY;
-
-if (
-  !apiUrl
-  || !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/i
-    .test(apiUrl)
-) {
-  throw new Error(
-    "Phase 14 fixture refuses a non-local Supabase URL.",
-  );
-}
-
-if (
-  !serviceRoleKey
-) {
-  throw new Error(
-    "Phase 14 fixture requires the local service-role key.",
-  );
-}
-
-const admin =
-  createClient(
-    apiUrl,
-    serviceRoleKey,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    },
-  );
+import { createConfirmedNeonFixture, signInNeonFixture } from "../neon-fixtures";
+import { phase14Origin } from "../../../scripts/lib/neon-e2e-target.mjs";
 
 export async function createScopedEmployee(input: {
   email: string;
@@ -58,17 +19,7 @@ export async function createScopedEmployee(input: {
     input.email,
     `Phase 14 scoped employee ${input.storeName}`,
   );
-  const owner = createClient(apiUrl!, serviceRoleKey!, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-  const { error: ownerLoginError } = await owner.auth.signInWithPassword({
-    email: input.ownerEmail,
-    password: phase14Password,
-  });
-  if (ownerLoginError) throw new Error(`Unable to authenticate Phase 14 owner fixture: ${ownerLoginError.message}`);
+  const { client: owner } = await signInNeonFixture(input.ownerEmail, phase14Password);
 
   const { data: organization, error: organizationError } = await owner
     .from("organizations")
@@ -158,34 +109,7 @@ export async function createConfirmedLocalUser(
   email: string,
   fullName: string,
 ) {
-  const {
-    data,
-    error,
-  } =
-    await admin
-      .auth
-      .admin
-      .createUser({
-        email,
-        password:
-          phase14Password,
-        email_confirm: true,
-        user_metadata: {
-          full_name:
-            fullName,
-        },
-      });
-
-  if (
-    error
-    || !data.user
-  ) {
-    throw new Error(
-      `Unable to create local Phase 14 user: ${error?.message ?? "unknown error"}`,
-    );
-  }
-
-  return data.user;
+  return createConfirmedNeonFixture(email, fullName, phase14Password);
 }
 
 export async function loginThroughUi(
@@ -202,7 +126,7 @@ export async function loginThroughUi(
     .fill(email);
 
   await page
-    .getByRole("textbox", { name: "Password", exact: true })
+    .getByLabel("Password", { exact: true })
     .fill(
       phase14Password,
     );
@@ -237,66 +161,27 @@ export async function createOwnerBusiness(
     `${input.businessName} Owner`,
   );
 
-  await loginThroughUi(
-    page,
-    input.email,
-    "/onboarding",
-  );
-
-  await expect(
-    page,
-  ).toHaveURL(
-    /\/onboarding/,
-  );
-
-  await page
-    .getByLabel(
-      "Business name",
-    )
-    .fill(
-      input.businessName,
-    );
-
-  await page
-    .getByLabel(
-      "First store",
-    )
-    .fill(
-      input.storeName,
-    );
-
-  await page
-    .getByLabel(
-      "First register",
-    )
-    .fill(
-      input.registerName,
-    );
-
-  await page
-    .getByRole(
-      "button",
-      {
-        name:
-          "Create business",
-      },
-    )
-    .click();
-
-  await expect(
-    page,
-  ).toHaveURL(
-    /\/back-office/,
-    {
-      timeout: 30_000,
-    },
-  );
+  // Current sign-in requires membership; provisioning is isolated fixture setup.
+  const { client } = await signInNeonFixture(input.email, phase14Password);
+  const { error } = await client.rpc("bootstrap_organization_v2", {
+    organization_name: input.businessName,
+    store_name: input.storeName,
+    register_name: input.registerName,
+    currency_code: "PHP",
+    timezone_name: "Asia/Manila",
+    business_type: "retail",
+  });
+  if (error) throw new Error(`Unable to provision the isolated Phase 14 business fixture (code ${error.code ?? "none"}).`);
+  await loginThroughUi(page, input.email, "/back-office");
+  await expect(page).toHaveURL(/\/back-office/, { timeout: 30_000 });
 }
 
 export async function newContext(
   browser: Browser,
 ) {
   return browser.newContext({
+    baseURL: phase14Origin,
+    ignoreHTTPSErrors: true,
     viewport: {
       width: 1440,
       height: 1000,

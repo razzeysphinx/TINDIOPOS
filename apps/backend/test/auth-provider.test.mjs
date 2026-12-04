@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { generateKeyPair, SignJWT } from "jose";
 
 import {
   createBackendAuthTokenVerifier,
+  createBackendClaimsVerifier,
   resolveBackendAuthProvider,
 } from "../dist/src/auth/provider.js";
 import { serveNeonBackendAuthProof } from "../dist/src/auth/neon-proof-service.js";
@@ -17,28 +19,52 @@ const neonProofEnvironment = {
     "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
 };
 
-test("backend auth remains Supabase by default and gates Neon to local proof", () => {
-  assert.equal(resolveBackendAuthProvider(undefined), "supabase");
-  assert.throws(() => resolveBackendAuthProvider("neon"));
-  assert.equal(
-    resolveBackendAuthProvider("neon", neonProofEnvironment),
-    "neon",
-  );
-
-  for (const rejectedEnvironment of [
-    { ...neonProofEnvironment, TINDIO_AUTH_PROOF_MODE: "off" },
-    { ...neonProofEnvironment, NODE_ENV: "production" },
-    { ...neonProofEnvironment, VERCEL_ENV: "preview" },
-    {
-      ...neonProofEnvironment,
-      NEON_AUTH_JWKS_URL: "https://attacker.invalid/jwks.json",
-    },
+test("Neon key-server failures remain provider outages instead of invalid sessions", async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const { privateKey } = await generateKeyPair("EdDSA");
+  for (const [name, response] of [
+    ["http-failure", () => new Response("unavailable", { status: 500 })],
+    ["invalid-json", () => new Response("not-json", { status: 200 })],
+    ["invalid-keyset", () => Response.json({ wrong: [] })],
   ]) {
-    assert.throws(() => resolveBackendAuthProvider(
-      "neon",
-      rejectedEnvironment,
-    ));
+    const baseUrl = `https://ep-${name}.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth`;
+    const token = await new SignJWT({ role: "authenticated" }).setProtectedHeader({ alg: "EdDSA", kid: "fixture" })
+      .setSubject("fixture-user").setIssuer(new URL(baseUrl).origin).setExpirationTime("1h").sign(privateKey);
+    globalThis.fetch = async () => response();
+    const verifier = createBackendAuthTokenVerifier({ environment: {
+      ...neonProofEnvironment, NEON_AUTH_BASE_URL: baseUrl, NEON_AUTH_JWKS_URL: `${baseUrl}/.well-known/jwks.json`,
+    } });
+    const result = await verifier.verifyAccessToken(token);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, "PROVIDER_UNAVAILABLE", name);
+    assert.equal(result.error.status, null);
   }
+});
+
+test("shared claims adapter preserves verified Neon identity and rejects invalid claims", async () => {
+  const verify = createBackendClaimsVerifier({
+    environment: neonProofEnvironment,
+    verifyNeonToken: async token => ({ sub: "neon-fixture", role: token === "valid" ? "authenticated" : "anon" }),
+  });
+  assert.deepEqual(await verify("valid"), { data: { claims: { sub: "neon-fixture", role: "authenticated" } }, error: null });
+  const invalid = await verify("invalid");
+  assert.equal(invalid.data, null);
+  assert.ok(invalid.error);
+  assert.equal(invalid.error.status, 401);
+});
+
+test("backend defaults to Neon and rejects retired providers and unsafe configuration", () => {
+  assert.equal(resolveBackendAuthProvider(undefined), "neon");
+  assert.equal(resolveBackendAuthProvider("neon"), "neon");
+  assert.throws(() => resolveBackendAuthProvider("supabase"), /Only Neon/);
+  assert.throws(() => createBackendAuthTokenVerifier({ environment: {} }), /configuration is required/);
+  assert.throws(() => createBackendAuthTokenVerifier({ environment: {
+    ...neonProofEnvironment, NEON_AUTH_JWKS_URL: "https://attacker.invalid/jwks.json",
+  } }), /configuration is required/);
+  assert.equal(createBackendAuthTokenVerifier({ environment: {
+    ...neonProofEnvironment, TINDIO_AUTH_PROOF_MODE: "off", NODE_ENV: "production",
+  } }).provider, "neon");
 });
 
 test("Neon verifier normalizes an authenticated JWT and rejects missing role", async () => {

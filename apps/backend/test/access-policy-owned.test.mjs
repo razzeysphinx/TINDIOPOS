@@ -29,6 +29,36 @@ test("policy API requires a verified account token before touching the database"
   assert.equal(calls, 0);
 });
 
+test("owner policy commands require activation and bind only validated server arguments", async () => {
+  const previous = process.env.TINDIO_OWNER_ACCESS_ENABLED;
+  try {
+    process.env.TINDIO_OWNER_ACCESS_ENABLED = "false";
+    let calls = 0;
+    const input = { ...save, ownerQuickAccessEnabled: true, employeeId: "client-owner-claim" };
+    const deps = dependencies(async (_token, name, args) => {
+      calls++;
+      assert.equal(name, "save_pos_owner_access_policy_v1");
+      assert.equal(args.target_organization_id, org);
+      assert.equal(args.target_owner_quick_access_enabled, true);
+      assert.equal("employeeId" in args, false);
+      return { data: { ok: true, policy: { organizationId: org, storeId: store,
+        mode: "OWNER_QUICK_ACCESS", version: 2 } }, error: null };
+    });
+    assert.equal((await handleOwnedAccessPolicy(request(input), deps)).status, 503);
+    assert.equal(calls, 0);
+    process.env.TINDIO_OWNER_ACCESS_ENABLED = "true";
+    assert.equal((await handleOwnedAccessPolicy(request(input), deps)).status, 200);
+    assert.equal(calls, 1);
+    assert.equal((await handleOwnedAccessPolicy(request({ ...input, ownerQuickAccessEnabled: "true" }), deps)).status, 400);
+    const wrongMode = dependencies(async () => ({ data: { ok: true, policy: {
+      organizationId: org, storeId: store, mode: "INDIVIDUAL_OPERATOR_PIN" } }, error: null }));
+    assert.equal((await handleOwnedAccessPolicy(request(input), wrongMode)).status, 503);
+  } finally {
+    if (previous === undefined) delete process.env.TINDIO_OWNER_ACCESS_ENABLED;
+    else process.env.TINDIO_OWNER_ACCESS_ENABLED = previous;
+  }
+});
+
 test("policy API binds the selected organization and rejects malformed saves", async () => {
   let calls = 0;
   const deps = dependencies(async () => { calls++; return { data: {}, error: null }; });
@@ -77,4 +107,26 @@ test("policy API maps forbidden, version conflict, and unavailable responses", a
     data: { ok: true, policy: { organizationId: "16000000-0000-4000-8000-000000000003",
       storeId: store } }, error: null,
   })))).status, 503);
+});
+
+test('optional PIN settings require a verified account and use the scoped v2 RPC',async()=>{
+ let calls=0;
+ const deps=dependencies(async(receivedToken,name,args)=>{
+  calls++;assert.equal(receivedToken,token);assert.equal(name,'save_pos_individual_access_policy_v2');
+  assert.equal(args.target_organization_id,org);assert.equal(args.target_store_id,store);assert.equal(args.target_pin_required,false);assert.equal(args.target_pin_min_length,4);
+  return {data:{ok:true,policy:{organizationId:org,storeId:store,version:3,mode:'INDIVIDUAL_OPERATOR_PIN',pinRequired:false}},error:null};
+ });
+ const body={...save,pinMinLength:4,pinRequired:false};
+ assert.equal((await handleOwnedAccessPolicy(request(body),deps)).status,200);assert.equal(calls,1);
+ assert.equal((await handleOwnedAccessPolicy(request(body,{authorization:'Bearer invalid'}),deps)).status,401);
+ assert.equal((await handleOwnedAccessPolicy(request(body,{'x-tindio-organization-id':store}),deps)).status,403);assert.equal(calls,1);
+});
+test('malformed flags, owner PIN off and mismatched optional policy responses fail closed',async()=>{
+ let calls=0;const deps=dependencies(async()=>{calls++;return {data:{},error:null};});
+ for(const pinRequired of [null,'false',0,[]])assert.equal((await handleOwnedAccessPolicy(request({...save,pinRequired}),deps)).status,400);
+ assert.equal((await handleOwnedAccessPolicy(request({...save,pinRequired:false,ownerQuickAccessEnabled:true}),deps)).status,400);assert.equal(calls,0);
+ for(const policy of [{mode:'INDIVIDUAL_OPERATOR_PIN',pinRequired:true},{mode:'SHARED_LOCATION_PIN',pinRequired:false},{mode:'INDIVIDUAL_OPERATOR_PIN'}]){
+  const response=await handleOwnedAccessPolicy(request({...save,pinRequired:false}),dependencies(async()=>({data:{ok:true,policy:{organizationId:org,storeId:store,...policy}},error:null})));
+  assert.equal(response.status,503);
+ }
 });

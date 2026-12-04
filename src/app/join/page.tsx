@@ -10,7 +10,7 @@ import { AcceptInvitationButton } from "@/features/management/management-forms";
 import { hashInvitationToken } from "@/features/management/invitation-token";
 import { invitationTokenSchema } from "@/features/management/management-schema";
 import { getBusinessContext, getVerifiedUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Join business" };
 
@@ -34,7 +34,6 @@ export default async function JoinBusinessPage({
   const nextPath = `/join?${invitationQuery.toString()}`;
   const authEmail = recipientEmail ? `&email=${encodeURIComponent(recipientEmail)}` : "";
   const signInPath = `/login?next=${encodeURIComponent(nextPath)}${authEmail}`;
-  const signUpPath = `/signup?next=${encodeURIComponent(nextPath)}${authEmail}`;
   const user = await getVerifiedUser();
 
   if (!user) {
@@ -56,12 +55,7 @@ export default async function JoinBusinessPage({
           >
             Sign in
           </Link>
-          <Link
-            className={buttonVariants({ className: "w-full", variant: "outline" })}
-            href={signUpPath}
-          >
-            Create account
-          </Link>
+          <p className="text-sm text-muted-foreground">Public account creation is unavailable. Ask your administrator to arrange access for your invited email.</p>
         </CardContent>
       </InvitationFrame>
     );

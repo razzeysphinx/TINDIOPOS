@@ -1,15 +1,13 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBackendClaimsVerifier, type BackendAuthEnvironment } from "../auth/provider.js";
+import { NeonPostgrestClient, fetchWithToken } from "@neondatabase/postgrest-js";
 
-import { createNeonDataApiFetch } from "../database/neon-data-api-fetch.js";
 import {
   STOCK_OPERATION_RPCS,
   stockOperationRpcArguments,
   type OwnedStockOperationsDependencies,
 } from "./stock-operations-owned.js";
 
-export type StockOperationsEnvironment = {
-  SUPABASE_URL?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
+export type StockOperationsEnvironment = BackendAuthEnvironment & {
   NEON_DATA_API_URL?: string;
 };
 type RuntimeOptions = { environment: StockOperationsEnvironment; fetchImpl?: typeof fetch };
@@ -22,22 +20,13 @@ function requiredHttpUrl(name: string, value: string | undefined): string {
 }
 
 export function createOwnedStockOperationsDependencies({ environment, fetchImpl = fetch }: RuntimeOptions): OwnedStockOperationsDependencies {
-  const supabaseUrl = requiredHttpUrl("SUPABASE_URL", environment.SUPABASE_URL);
   const neonDataApiUrl = requiredHttpUrl("NEON_DATA_API_URL", environment.NEON_DATA_API_URL);
-  const publishableKey = environment.SUPABASE_PUBLISHABLE_KEY;
-  if (!publishableKey) throw new Error("SUPABASE_PUBLISHABLE_KEY is required");
-  const auth = createClient(supabaseUrl, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: fetchImpl },
-  });
-  const databaseFetch = createNeonDataApiFetch({ supabaseUrl, neonDataApiUrl, fetchImpl });
-  const database = (token: string) => createClient(supabaseUrl, publishableKey, {
-    accessToken: async () => token,
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-    global: { fetch: databaseFetch },
-  });
+  const verifyClaims = createBackendClaimsVerifier({ environment, fetchImpl });
+  const database = (token: string) => new NeonPostgrestClient({ dataApiUrl: neonDataApiUrl, options: {
+    global: { fetch: fetchWithToken(async () => token, fetchImpl) },
+  } });
   return {
-    verifyClaims: async (token) => auth.auth.getClaims(token),
+    verifyClaims,
     loadCore: async (token, organizationId) => database(token).rpc("get_pos_bootstrap_core_v2", organizationId ? { target_organization_id: organizationId } : {}),
     validateCart: async (token, organizationId, input) => database(token).rpc(STOCK_OPERATION_RPCS.validateCart, stockOperationRpcArguments.validateCart(organizationId, input)),
     receiveRequest: async (token, organizationId, input) => database(token).rpc(STOCK_OPERATION_RPCS.receiveRequest, stockOperationRpcArguments.receiveRequest(organizationId, input)),

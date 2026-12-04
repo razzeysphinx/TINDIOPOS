@@ -98,3 +98,52 @@ test("station cash catalog runtime uses parameterized station role", async () =>
   assert.equal(seen.sql.includes("sensitive"), false);
   assert.equal(seen.params[2], "sensitive");
 });
+
+const browse = { categoryId: null, favoritesOnly: false, barcode: null, offset: 0, pageSize: 12 };
+const browsed = { ...success, browse: { ...browse, search: "", total: 1,
+  nextOffset: null, categories: [], unsupportedCount: 0 } };
+test("station browsing is disabled by default and retains the legacy adapter", async () => {
+  const grant = await issueOperatorGrant(grantState, key, nowMs); let calls = 0;
+  const response = await handleOwnedStationCashCatalog(request(grant, { browse }),
+    deps(async () => state, async () => { calls++; return browsed; }));
+  assert.equal(response.status, 503); assert.equal(calls, 0);
+});
+test("station browse validates current permissions, scope and complete page echo", async () => {
+  const grant = await issueOperatorGrant(grantState, key, nowMs); let seen;
+  const enabled = raw => ({ ...deps(async () => state, async args => { seen=args; return raw; }), browseEnabled: true });
+  const good = await handleOwnedStationCashCatalog(request(grant, { browse }), enabled(browsed));
+  assert.equal(good.status, 200); assert.deepEqual(seen.target_browse, browse);
+  const invalid = [
+    { ...browsed, storeId: ids.product }, { ...browsed, operatorSessionId: ids.product },
+    success, { ...browsed, items: [] },
+    { ...browsed, browse: { ...browsed.browse, search: "other" } },
+    { ...browsed, browse: { ...browsed.browse, categoryId: ids.product } },
+    { ...browsed, browse: { ...browsed.browse, nextOffset: 12 } },
+    { ...browsed, browse: { ...browsed.browse, total: 2 }, items: [success.items[0],success.items[0]] },
+  ];
+  for (const raw of invalid) assert.equal((await handleOwnedStationCashCatalog(request(grant,{ browse }), enabled(raw))).status,503);
+  let calls=0;
+  const denied = await handleOwnedStationCashCatalog(request(grant,{browse}),
+    {...deps(async()=>({...state,session:{...state.session,permissions:["pos.access"]}}),async()=>{calls++;return browsed;}),browseEnabled:true});
+  assert.equal(denied.status,403);assert.equal(calls,0);
+});
+test("station browse rejects forged pagination, actor scope and filter inputs", async () => {
+  const grant = await issueOperatorGrant(grantState, key, nowMs); let calls = 0;
+  const dependencies = { ...deps(async () => state, async () => { calls++; return browsed; }), browseEnabled: true };
+  for(const patch of [{ offset:-1 },{ offset:0.5 },{ pageSize:1000 },{ storeId:ids.store },{ categoryId:"broken" },{ barcode:"" }]) {
+    assert.equal((await handleOwnedStationCashCatalog(request(grant,{browse:{...browse,...patch}}),dependencies)).status,400);
+  }
+  assert.equal(calls,0);
+});
+test("station browse runtime parameterizes the v2 filters using the station role", async () => {
+  let seen;
+  const runtime=createStationCashCatalogDependencies({
+    connectionString:"postgresql://tindio_station_api:password@ep-example-pooler.neon.tech/neondb?sslmode=require",
+    signingKeyHex:key,browseEnabled:true,createRequestId:()=>"request-id",
+    pool:{query:async(sql,params)=>{seen={sql,params};return{rows:[{result:browsed}]};}},
+  });
+  await runtime.loadCashCatalog({target_secret:"sensitive",target_search:"' OR true --",target_browse:browse});
+  assert.match(seen.sql,/^select public\.get_pos_station_cash_catalog_v2\(/);
+  assert.equal(seen.sql.includes("sensitive"),false);assert.equal(seen.params[5],"' OR true --");
+  assert.deepEqual(JSON.parse(seen.params[6]),browse);
+});

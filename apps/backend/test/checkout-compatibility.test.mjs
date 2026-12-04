@@ -79,7 +79,7 @@ test("checkout freezes route, custody, idempotency, financial effects, and respo
     deviceCustody: "wrapped-device-forwarded-as-rpc-headers;shift-open-enforces-device",
     idempotency: "organization-key-plus-actor-and-canonical-payload",
     itemBounds: { minimum: 1, maximum: 100, quantityScale: 3 },
-    paymentBounds: { minimum: 1, maximum: 10, moneyScale: 2 },
+    paymentBounds: { minimum: 0, minimumWithoutLoyalty: 1, maximum: 10, moneyScale: 2 },
     paymentSemantics: [
       "one-of-applied-or-tendered", "enabled-store-method", "reference-when-required",
       "exact-sale-total", "cash-change-only",

@@ -1,21 +1,23 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const normalize = (path) => path.replaceAll("\\", "/");
 const sourcePattern = /\.(?:ts|tsx|js|mjs)$/;
 
-export function collectPerformanceBaseline() {
-  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+export function collectPerformanceBaseline(repositoryRoot = root) {
+  const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "-z"], { cwd: repositoryRoot, encoding: "utf8" })
     .split("\0")
     .filter(Boolean)
     .map(normalize);
-  const sources = tracked.filter((path) => sourcePattern.test(path));
+  const sources = paths.filter((path) => sourcePattern.test(path)
+    && statSync(join(repositoryRoot, path), { throwIfNoEntry: false })?.isFile());
   const runtimeSources = sources.filter((path) => /^(src|apps\/backend\/src|apps\/mobile\/src)\//.test(path));
-  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const read = (path) => readFileSync(join(repositoryRoot, path), "utf8");
   const sourceBytes = (prefix) => sources.filter((path) => path.startsWith(prefix))
-    .reduce((total, path) => total + statSync(new URL(`../${path}`, import.meta.url)).size, 0);
+    .reduce((total, path) => total + statSync(join(repositoryRoot, path)).size, 0);
   const content = runtimeSources.map(read).join("\n");
 
   return Object.freeze({

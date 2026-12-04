@@ -21,9 +21,11 @@ test("owned device-sync preserves context-first authorization and frozen mapping
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("device-sync runtime keeps Auth at Supabase and database authority at Neon", async () => {
+test("device-sync runtime uses configured provider verification and database authority at Neon", async () => {
   const source = await read("apps/backend/src/pos/device-sync-runtime.ts");
-  assert.match(source, /auth\.auth\.getClaims\(token\)/); assert.match(source, /createNeonDataApiFetch/);
+  assert.match(source, /createBackendClaimsVerifier/); assert.match(source, /new NeonPostgrestClient\(/);
+  assert.match(source, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(source, /@supabase\/|apikey/i);
   assert.match(source, /get_pos_bootstrap_core_v2/); assert.match(source, /x-tindio-device-id/); assert.match(source, /x-tindio-device-secret/);
   assert.doesNotMatch(source, /service[_-]?role|DATABASE_URL/i);
 });

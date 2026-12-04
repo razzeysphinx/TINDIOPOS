@@ -5,7 +5,7 @@ import { StationSessionsManager } from "@/features/devices/station-sessions-mana
 import { stationSessionsResponseSchema } from "@/features/devices/station-sessions-schema";
 import { requireBackOfficePermission } from "@/lib/auth/dal";
 import { loadAuthorizedBackOfficeStores } from "@/lib/server/back-office-store-scope";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 export const metadata = { title: "Station Sessions" };
 

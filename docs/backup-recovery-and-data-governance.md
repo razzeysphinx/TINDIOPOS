@@ -4,7 +4,7 @@
 
 TINDIO retains historical business records rather than offering destructive tenant deletion. It records a completed tenant export delivery, enforces a fresh delivered export before an organization can be archived, preserves a minimum seven-year audit and archived-data retention setting, and keeps immutable recovery-drill evidence.
 
-The application does not automatically restore its authoritative Neon database. Production branch restore or endpoint cutover can affect every connected service, so it must be performed by an authorized platform administrator during an agreed recovery window. Supabase remains the authentication provider and requires its own identity/session recovery procedure; it is not the authoritative business database.
+The application does not automatically restore its authoritative Neon database. Production branch restore or endpoint cutover can affect every connected service, so it must be performed by an authorized platform administrator during an agreed recovery window. Active Web, Backend and Mobile authentication use Neon Auth. The retained legacy source-account export is a separate recovery artifact; its [archive round-trip evidence and limits](repository/ACCOUNT_RECOVERY_EVIDENCE.md) do not establish operational Auth recovery or current-account sign-in.
 
 ## Routine procedure for each business owner
 
@@ -37,11 +37,11 @@ Before a production restore:
 3. Create a non-primary, non-default, expiring recovery branch with a separate endpoint. Prefer read-only compute for verification.
 4. Reconcile financial headers and lines, payments, receipts, refunds, shifts, inventory levels and movements, device sequences, checkpoints, and unresolved custody before considering cutover.
 5. Record the parent branch, LSN/timestamp, recovery time, recoverable-data window, table fingerprints, relationship checks, and branch expiration.
-6. If an actual incident requires cutover, separately approve the production change, pause writes, preserve the original branch, rotate or verify credentials, validate Supabase Auth and all integrations, then run the full TINDIO certification before reopening sales.
+6. If an actual incident requires cutover, separately approve the production change, pause writes, preserve the original branch, rotate or verify credentials, validate Neon Auth identity/account links and all integrations, then perform applicable consolidated certification before reopening sales.
 
 ## Local development only
 
-The local Supabase stack is for development and local recovery drills, not production cloud-restore certification. Keep the local Docker stack running and use a separate local database for local drills. Never run a destructive reset or restore command against the live business database during a drill.
+Use a separate, guarded loopback PostgreSQL database named `tindio_test_*` for local drills. The retired local Supabase stack is not a prerequisite and must not be recreated for these drills. Record the target, provenance, schema/data scope, fingerprints and limitations. Stop only task-owned temporary containers after evidence capture. Local drills do not certify a hosted production restore. Never reset or restore the live business database during a drill.
 
 ## Current limitations
 

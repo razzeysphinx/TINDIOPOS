@@ -4,7 +4,7 @@ import { createOwnedShiftControlDependencies } from "../dist/src/pos/shift-contr
 
 test("shift-control runtime sends context and mutations only to Neon with scoped device custody", async () => {
   const observed = [];
-  const runtime = createOwnedShiftControlDependencies({ environment: { SUPABASE_URL: "https://auth.example.test", SUPABASE_PUBLISHABLE_KEY: "key", NEON_DATA_API_URL: "https://data.example.test/rest/v1" }, fetchImpl: async (request) => { observed.push(request); return Response.json([]); } });
+  const runtime = createOwnedShiftControlDependencies({ environment: { NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth", NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json", NEON_DATA_API_URL: "https://data.example.test/rest/v1" }, fetchImpl: async (input, init) => { const request = new Request(input, init); observed.push(request); return Response.json([]); } });
   const token = "header.payload.signature"; const device = { deviceId: "device", secret: "secret", appVersion: "1" };
   await runtime.loadCore(token, "organization");
   await runtime.rpc(token, "open_register_shift", { target: "open" }, device);

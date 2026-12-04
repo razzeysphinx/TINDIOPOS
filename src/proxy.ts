@@ -3,8 +3,6 @@ import {
   type NextRequest,
 } from "next/server";
 
-import { updateSession } from "@/lib/supabase/proxy";
-import { resolveWebAuthProvider } from "@/lib/auth/provider";
 
 const maintenancePath = "/maintenance";
 
@@ -63,16 +61,7 @@ function maintenanceApiResponse() {
 export async function proxy(request: NextRequest) {
   const pathname =
     request.nextUrl.pathname;
-  const localNeonProof = resolveWebAuthProvider(
-    process.env.TINDIO_AUTH_PROVIDER,
-    {
-      mode: process.env.TINDIO_AUTH_PROOF_MODE,
-      cutoverMode: process.env.TINDIO_AUTH_CUTOVER_MODE,
-      nodeEnvironment: process.env.NODE_ENV,
-      deploymentEnvironment: process.env.VERCEL_ENV ?? process.env.VERCEL,
-      neonAuthBaseUrl: process.env.NEON_AUTH_BASE_URL,
-    },
-  ) === "neon";
+
 
   if (
     isCutoverFrozen()
@@ -101,16 +90,14 @@ export async function proxy(request: NextRequest) {
       "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
     request.headers.set("x-nonce", nonce);
     request.headers.set("Content-Security-Policy", policy);
-    const response = localNeonProof
-      ? NextResponse.next({ request })
-      : await updateSession(request);
+    const response = NextResponse.next({ request });
     response.headers.set("Content-Security-Policy", policy);
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     return response;
   }
 
-  return localNeonProof ? NextResponse.next({ request }) : updateSession(request);
+  return NextResponse.next({ request });
 }
 
 export const config = {

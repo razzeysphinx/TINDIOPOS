@@ -38,7 +38,7 @@ const REQUIRED_TARGETS = [
   "src/features/reports/data.ts",
   "src/lib/database/env.ts",
   "src/lib/database/neon-data-api-fetch.ts",
-  "src/lib/supabase/pos-v2-database-client.ts",
+  "src/lib/database/client.ts",
 ];
 
 const EVIDENCE_DIRECTORY = resolve(ROOT, "docs/recovery/evidence");

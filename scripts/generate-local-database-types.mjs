@@ -1,70 +1,24 @@
-import { writeFile } from "node:fs/promises";
-import process from "node:process";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile, rename, rm } from "node:fs/promises";
+import { connectLocalDatabase } from "./database/local-postgres.mjs";
+import { readDatabaseCatalog, renderDatabaseTypes } from "./database/database-types.mjs";
 
-import { runCommand } from "./lib/run-command.mjs";
-
-const result = runCommand(
-  "pnpm",
-  [
-    "exec",
-    "supabase",
-    "gen",
-    "types",
-    "typescript",
-    "--local",
-  ],
-  {
-    cwd: process.cwd(),
-    env: process.env,
-    capture: true,
-  },
-);
-
-if (result.error) {
-  console.error(result.error.message);
-  process.exit(1);
+const outputFile = new URL("../src/lib/database/database.types.ts", import.meta.url);
+const client = await connectLocalDatabase();
+try {
+  await client.query("begin isolation level repeatable read read only");
+  await client.query("set local statement_timeout = '30s'");
+  const catalog = await readDatabaseCatalog(client);
+  assert.ok(catalog.routines.some((routine) => routine.schema === "public" && routine.name === "current_profile_id"), "Canonical identity routine is missing; no type file was changed.");
+  const generated = renderDatabaseTypes(catalog, await readFile(outputFile, "utf8"));
+  const temporary = new URL(`./database.types.${randomUUID()}.tmp`, outputFile);
+  try {
+    await writeFile(temporary, generated, { encoding: "utf8", flag: "wx" });
+    await rename(temporary, outputFile);
+  } finally { await rm(temporary, { force: true }); }
+  console.log("Generated Database and TableRow contracts from guarded local PostgreSQL catalogs.");
+} finally {
+  await client.query("rollback").catch(() => {});
+  await client.end();
 }
-
-if (result.status !== 0) {
-  if (result.stderr) {
-    process.stderr.write(result.stderr);
-  }
-
-  process.exit(result.status ?? 1);
-}
-
-const generated = result.stdout ?? "";
-
-if (!generated.includes("export type Database")) {
-  console.error(
-    "Generated output does not contain the Database type. No file was written.",
-  );
-  process.exit(1);
-}
-
-if (!generated.includes("current_profile_id")) {
-  console.error(
-    "Local database types do not contain current_profile_id. No file was written.",
-  );
-  process.exit(1);
-}
-
-const output = `${generated.trimEnd()}
-
-// Application convenience alias retained across Supabase CLI type regeneration.
-export type TableRow<TableName extends keyof DefaultSchema["Tables"]> =
-  Tables<TableName>;
-`;
-
-await writeFile(
-  new URL(
-    "../src/lib/supabase/database.types.ts",
-    import.meta.url,
-  ),
-  output,
-  "utf8",
-);
-
-console.log(
-  "Generated local Supabase database types with current_profile_id.",
-);

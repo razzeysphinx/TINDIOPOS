@@ -20,6 +20,7 @@ const [
   checkoutService,
   checkoutRoute,
   authDal,
+  workspaceAuthorization,
   backOfficeStoreScope,
   receiptActions,
   shiftActions,
@@ -67,6 +68,7 @@ const [
   source("../src/features/checkout/checkout-service.ts"),
   source("../src/app/api/pos/v2/checkout/route.ts"),
   source("../src/lib/auth/dal.ts"),
+  source("../database/migrations/0059_tso_neon_workspace_authorization_context.sql"),
   source("../src/lib/server/back-office-store-scope.ts"),
   Promise.all([source("../src/features/receipts/actions.ts"), source("../src/features/receipts/service.ts")]).then((sources) => sources.join("\n")),
   Promise.all([source("../src/features/shifts/actions.ts"), source("../src/features/shifts/service.ts")]).then((sources) => sources.join("\n")),
@@ -100,15 +102,15 @@ const [
   source("../src/app/api/customers/export/route.ts"),
   source("../src/app/api/inventory/suppliers/export/route.ts"),
   source("../src/app/api/organization-export/route.ts"),
-  source("../supabase/tests/database/phase_7_security_boundary_hardening.test.sql"),
-  source("../supabase/tests/database/phase_4_cash_checkout.test.sql"),
-  source("../supabase/tests/database/phase_5_receipts_refunds.test.sql"),
-  source("../supabase/tests/database/phase_6_register_shifts.test.sql"),
-  source("../supabase/tests/database/phase_2_rls.test.sql"),
-  source("../supabase/tests/database/improvement_12_device_register_management.test.sql"),
-  source("../supabase/tests/database/improvement_5_payment_configuration.test.sql"),
-  source("../supabase/tests/database/improvement_11_business_profile_features.test.sql"),
-  source("../supabase/tests/database/phase_1_rls.test.sql"),
+  source("../database/tests/phase_7_security_boundary_hardening.test.sql"),
+  source("../database/tests/phase_4_cash_checkout.test.sql"),
+  source("../database/tests/phase_5_receipts_refunds.test.sql"),
+  source("../database/tests/phase_6_register_shifts.test.sql"),
+  source("../database/tests/phase_2_rls.test.sql"),
+  source("../database/tests/improvement_12_device_register_management.test.sql"),
+  source("../database/tests/improvement_5_payment_configuration.test.sql"),
+  source("../database/tests/improvement_11_business_profile_features.test.sql"),
+  source("../database/tests/phase_1_rls.test.sql"),
 ]);
 
 test("checkout keeps session-derived organization scope and capability-derived store validation on every entry point", () => {
@@ -124,12 +126,24 @@ test("checkout keeps session-derived organization scope and capability-derived s
   assert.match(checkoutService, /data\.openTicketId && !hasPermission\(context, "tickets\.manage"/);
   assert.match(authDal, /export function hasOrganizationWideStoreScope/);
   assert.match(authDal, /context\.permissions\.includes\("stores\.manage"\)/);
-  assert.match(authDal, /\.from\("stores"\)/);
+  assert.match(authDal, /\.rpc\("get_current_workspace_authorization_v1",\s*\{\s*target_organization_id: employee\.organization_id/);
+  assert.match(authDal, /authorizationError\s*\|\| !isWorkspaceAuthorizationResult\(authorizationData\)\s*\|\| authorizationData\.employeeId !== employee\.id/);
+  assert.match(authDal, /isStringArray\(result\.storeIds\)/);
+  assert.match(authDal, /const\s*\{[^}]*storeIds,\s*\}\s*= authorizationData/);
+  assert.match(workspaceAuthorization, /current_profile_id uuid := private\.current_profile_id\(\)/);
+  assert.match(workspaceAuthorization, /organization\.status = 'active'/);
+  assert.match(workspaceAuthorization, /employee\.organization_id = target_organization_id\s*and employee\.profile_id = current_profile_id\s*and employee\.status = 'active'/);
+  assert.match(workspaceAuthorization, /if current_employee_id is null then\s*return jsonb_build_object\('ok', false, 'reason', 'ACTIVE_MEMBERSHIP_REQUIRED'\)/);
   assert.match(
-    authDal,
-    /storeIds\s*=\s*\[\s*\.\.\.new Set\(\s*\(organizationStores\s*\?\?\s*\[\]\)\s*\.map\(/,
+    workspaceAuthorization,
+    /if 'stores\.manage' = any\(permission_codes\) then\s*select coalesce\(array_agg\(store\.id order by store\.id\), '\{\}'::uuid\[\]\)\s*into store_ids\s*from public\.stores store\s*where store\.organization_id = target_organization_id;/,
     "organization-wide store scope remains derived from organization stores",
   );
+  assert.match(workspaceAuthorization, /else\s*select coalesce\(\s*array_agg\(distinct employee_store\.store_id order by employee_store\.store_id\),\s*'\{\}'::uuid\[\]\s*\)\s*into store_ids\s*from public\.employee_stores employee_store\s*where employee_store\.organization_id = target_organization_id\s*and employee_store\.employee_id = current_employee_id;/);
+  assert.match(workspaceAuthorization, /'storeIds', to_jsonb\(store_ids\)/);
+  assert.match(workspaceAuthorization, /security definer\s*set search_path = ''/i);
+  assert.match(workspaceAuthorization, /revoke all on function public\.get_current_workspace_authorization_v1\(uuid\)\s*from public, anon, authenticated, service_role, tindio_anon,\s*tindio_authenticated, tindio_service, tindio_station_api;/);
+  assert.deepEqual([...workspaceAuthorization.matchAll(/grant execute on function public\.get_current_workspace_authorization_v1\(uuid\)\s*to ([^;]+);/g)].map((match) => match[1]), ["tindio_authenticated"]);
   assert.match(backOfficeStoreScope, /hasOrganizationWideStoreScope\(context\)/);
 });
 

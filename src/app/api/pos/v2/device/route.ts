@@ -11,7 +11,7 @@ import {
 import { posDeviceValidationSchema } from "@/features/devices/device-schema";
 import { hasPermission } from "@/lib/auth/dal";
 import { getPosV2BusinessContext } from "@/lib/auth/pos-v2-business-context";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 const headers = { "Cache-Control": "private, no-store" };
 

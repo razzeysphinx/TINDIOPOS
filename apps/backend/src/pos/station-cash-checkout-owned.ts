@@ -54,7 +54,7 @@ export async function handleOwnedStationCashCheckout(
   if (!parsed.success) return failure("INVALID_REQUEST", 400, requestId);
   const input = parsed.data;
   const authorization = await authorizeStationOperator(input,
-    ["sales.create", "payments.accept"], dependencies);
+    ["sales.create", "payments.accept",...(input.checkout.pricing?.discountId?["discounts.apply"]:[])], dependencies);
   if (!authorization.ok) {
     return failure(authorization.reason, statusFor(authorization.reason), requestId);
   }
@@ -70,10 +70,14 @@ export async function handleOwnedStationCashCheckout(
       target_app_version: input.device.appVersion,
       target_session_id: principal.sessionId,
       target_idempotency_key: input.checkout.idempotencyKey,
+      ...(input.checkout.configurationVersion!==undefined?{target_configuration_version:input.checkout.configurationVersion,target_expected_total_minor:input.checkout.expectedTotalMinor}:{}),
+      ...((input.checkout.configurationVersion===3||input.checkout.configurationVersion===4)?{target_pricing:input.checkout.pricing}:{}),
+      ...(input.checkout.configurationVersion===4?{target_approval_request_id:input.checkout.approvalRequestId??null}:{}),
       target_items: input.checkout.items.map((item) => ({
         product_id: item.productId,
         variant_id: item.variantId,
         quantity: item.quantity,
+        ...(input.checkout.configurationVersion!==undefined?{unit_price_minor:item.unitPriceMinor??null,modifier_option_ids:item.modifierOptionIds??[]}:{}),
       })),
       target_cash_method_id: input.checkout.cash.paymentMethodId,
       target_tendered_minor: input.checkout.cash.tenderedMinor,
@@ -94,6 +98,7 @@ export async function handleOwnedStationCashCheckout(
     || sale.operatorKind !== principal.kind
     || sale.employeeId !== principal.employeeId
     || sale.paymentMethodId !== input.checkout.cash.paymentMethodId
+    || (input.checkout.configurationVersion!==undefined&&sale.totalMinor!==input.checkout.expectedTotalMinor)
     || sale.totalMinor > input.checkout.cash.tenderedMinor
     || sale.changeMinor !== input.checkout.cash.tenderedMinor - sale.totalMinor) {
     return unconfirmed(requestId);

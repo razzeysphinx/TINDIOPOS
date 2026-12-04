@@ -40,18 +40,16 @@ test("owned receipt administration preserves context-first authorization and exa
   assert.doesNotMatch(owned, /service[_-]?role|DATABASE_URL/i);
 });
 
-test("receipt-administration runtime verifies Supabase claims and sends database RPCs only to Neon", async () => {
-  const [runtime, adapter] = await Promise.all([
-    read("apps/backend/src/pos/receipt-administration-runtime.ts"),
-    read("apps/backend/src/database/neon-data-api-fetch.ts"),
-  ]);
-  assert.match(runtime, /authClient\.auth\.getClaims\(token\)/);
-  assert.match(runtime, /createNeonDataApiFetch/);
+test("receipt-administration runtime verifies configured provider claims and sends database RPCs only to Neon", async () => {
+  const runtime = await read("apps/backend/src/pos/receipt-administration-runtime.ts");
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /new NeonPostgrestClient\(/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   for (const value of [
     "get_pos_bootstrap_core_v2", "POS_RECEIPT_SETTINGS_RPC", "POS_RECEIPT_DELIVERY_RPC",
     "toReceiptSettingsRpcArguments", "toReceiptDeliveryRpcArguments",
   ]) assert.ok(runtime.includes(value), `missing receipt-administration runtime operation ${value}`);
-  assert.match(adapter, /rewritten\.headers\.delete\(["']apikey["']\)/);
+  assert.doesNotMatch(runtime, /@supabase\/|apikey/i);
   assert.doesNotMatch(runtime, /service[_-]?role|DATABASE_URL/i);
 });
 

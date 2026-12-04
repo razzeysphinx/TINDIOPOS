@@ -8,6 +8,7 @@ export default defineConfig({
   workers: 1,
 
   retries: 0,
+  maxFailures: 1,
 
   timeout: 90_000,
 
@@ -21,7 +22,8 @@ export default defineConfig({
   ],
 
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: "https://127.0.0.1:3100",
+    ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
@@ -41,8 +43,9 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "pnpm exec next start -p 3100",
-    url: "http://127.0.0.1:3100/login",
+    command: "node scripts/phase-14-web-server.mjs",
+    url: "https://127.0.0.1:3100/login",
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     timeout: 120_000,
   },

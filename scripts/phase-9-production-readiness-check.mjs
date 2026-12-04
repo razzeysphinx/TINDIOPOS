@@ -23,13 +23,13 @@ const [
   source("../src/features/pos/pos-terminal.tsx"),
   source("../src/features/checkout/payment-screen.tsx"),
   source("../src/features/offline/offline-queue-status.tsx"),
-  source("../src/lib/supabase/env.ts"),
+  source("../src/lib/public-env.ts"),
   source("../.gitignore"),
   source("./phase-1-workspace-access-check.mjs"),
   source("./phase-7-security-boundary-check.mjs"),
   source("./phase-8-offline-integrity-check.mjs"),
   source("../archive/database/supabase-migrations/20260825034204_improvement_17_backup_recovery_governance.sql"),
-  source("../supabase/tests/database/improvement_17_backup_recovery_governance.test.sql"),
+  source("../database/tests/improvement_17_backup_recovery_governance.test.sql"),
 ]);
 
 test("Back Office retains the responsive, permission-aware navigation boundary", () => {

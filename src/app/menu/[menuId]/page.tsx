@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { parsePublicSmartMenu, PublicSmartMenuView } from "@/features/smart-menu/public-smart-menu";
-import { createClient } from "@/lib/supabase/server";
+import { createPosV2DatabaseClient } from "@/lib/database/client";
 
 const menuIdSchema = z.uuid();
 
@@ -18,7 +18,7 @@ export default async function PublicSmartMenuPage({
   const { menuId } = await params;
   if (!menuIdSchema.safeParse(menuId).success) notFound();
 
-  const supabase = await createClient();
+  const supabase = createPosV2DatabaseClient(null);
   const { data, error } = await supabase.rpc("get_public_smart_menu", {
     target_menu_id: menuId,
   });

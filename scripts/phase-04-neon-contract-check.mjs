@@ -24,6 +24,7 @@ const [
   identityProvider,
   authActions,
   authCallback,
+  authCompletion,
   phase02,
   phase03,
   packageText,
@@ -31,8 +32,8 @@ const [
   await Promise.all([
     source("neon.ts"),
     source("src/lib/database/env.ts"),
-    source("src/lib/database/neon-data-api-fetch.ts"),
-    source("src/lib/supabase/server.ts"),
+    source("src/lib/database/client.ts"),
+    source("src/lib/database/server.ts"),
     source("archive/database/supabase-migrations/20260922180000_neon_portability_foundation.sql"),
     source(
       "database/provider/neon/00_extensions.sql",
@@ -40,6 +41,7 @@ const [
     source("database/provider/neon/01_identity.sql"),
     source("src/features/auth/actions.ts"),
     source("src/app/auth/callback/route.ts"),
+    source("src/app/auth/neon/complete/route.ts"),
     source("scripts/phase-02-mobile-auth-contract-check.mjs"),
     source("scripts/phase-03-shared-contracts-check.mjs"),
     source("package.json"),
@@ -71,7 +73,7 @@ test(
 );
 
 test(
-  "Neon Data API is configured to verify existing Supabase Auth JWTs",
+  "Neon Data API uses managed Neon Auth",
   () => {
     assert.match(
       neonConfig,
@@ -80,12 +82,12 @@ test(
 
     assert.match(
       neonConfig,
-      /authProvider:\s*"external"/,
+      /authProvider:\s*"neon"/,
     );
 
-    assert.match(
+    assert.doesNotMatch(
       neonConfig,
-      /well-known\/jwks\.json/,
+      /NEXT_PUBLIC_SUPABASE_URL|authProvider:\s*"external"/,
     );
 
     assert.match(
@@ -116,32 +118,15 @@ test(
 );
 
 test(
-  "only Supabase REST database traffic is redirected to Neon",
+  "canonical database access uses a verified Neon token without a legacy REST redirect",
   () => {
-    assert.match(
-      dataFetch,
-      /\/rest\/v1/,
-    );
-
-    assert.match(
-      dataFetch,
-      /NEON|neon/i,
-    );
-
-    assert.match(
-      dataFetch,
-      /headers\.delete\(\s*"apikey"/,
-    );
-
-    assert.match(
-      serverClient,
-      /createNeonDataApiFetch/,
-    );
-
-    assert.match(
-      serverClient,
-      /createServerClient/,
-    );
+    assert.match(dataFetch, /NeonPostgrestClient/);
+    assert.match(dataFetch, /getDatabaseEnvironment\(\)\.NEON_DATA_API_URL/);
+    assert.match(dataFetch, /name\.toLowerCase\(\) !== "authorization"/);
+    assert.match(dataFetch, /headers\.Authorization = 'Bearer ' \+ accessToken/);
+    assert.match(serverClient, /getNeonReadOnlyToken/);
+    assert.match(serverClient, /if \(!token\) throw/);
+    assert.match(serverClient, /createPosV2DatabaseClient\(token, options\)/);
   },
 );
 
@@ -191,17 +176,20 @@ test(
 );
 
 test(
-  "authentication lifecycle provisions TINDIO identity explicitly",
+  "Neon login completion requires mapped identity and the legacy callback redirects safely",
   () => {
     assert.match(
       authActions,
-      /ensureCurrentIdentityProfile/,
+      /\/auth\/neon\/complete/,
     );
 
     assert.match(
       authCallback,
-      /ensureCurrentIdentityProfile/,
+      /NextResponse\.redirect\(new URL\("\/login", request\.url\)\)/,
     );
+    assert.match(authCompletion, /"current_profile_id"/);
+    assert.match(authCompletion, /profileError[\s\S]*safelyRevokeIncompleteSession/);
+    assert.match(authCompletion, /\.eq\("profile_id", profileId\)/);
   },
 );
 
@@ -238,7 +226,7 @@ test(
       of [
         "test:phase-04-browser-db-boundary",
         "test:phase-04-neon-baseline",
-        "test:phase-04-supabase-jwks",
+        "test:phase-04-neon-auth",
         "test:phase-04-cookie-neon-auth",
         "test:provider-neutral-time-clock-runtime",
         "db:install:local",

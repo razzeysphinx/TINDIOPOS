@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/back-office/page-header";
 import { CreatePaymentMethodDialog, PaymentMethodsManager } from "@/features/payments/payment-methods-manager";
 import { hasPermission, requireBackOfficePermission } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/database/server";
 
 export const metadata = { title: "Payment Methods" };
 

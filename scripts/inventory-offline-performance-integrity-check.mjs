@@ -21,7 +21,7 @@ const [
   source("../src/app/(back-office)/back-office/inventory/page.tsx"),
   source("../src/features/inventory/inventory-core-data.ts"),
   source("../database/migrations/0005_inventory_core_read_model_extension.sql"),
-  source("../supabase/tests/database/improvement_13_offline_sync_foundation.test.sql"),
+  source("../database/tests/improvement_13_offline_sync_foundation.test.sql"),
 ]);
 
 test("Phase 9 prevents duplicate cross-tab offline delivery attempts", () => {

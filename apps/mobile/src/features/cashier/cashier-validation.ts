@@ -1,4 +1,5 @@
 import type { PosCartLine } from "@tindio/contracts";
+import { isPosQuantity } from "@tindio/contracts/cart";
 
 export function parseMoneyToMinor(value: string) {
   const match = value.trim().match(/^(\d{1,10})(?:\.(\d{1,2}))?$/);
@@ -23,7 +24,7 @@ export function normalizeQuantity(value: string | number, allowFractionalQuantit
   }
 
   const normalized = Math.round(parsed * 1_000) / 1_000;
-  return Number.isInteger(normalized * 1_000) ? normalized : null;
+  return isPosQuantity(normalized) ? normalized : null;
 }
 
 export function sameSaleable(

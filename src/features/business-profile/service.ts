@@ -8,8 +8,8 @@ import { updateBusinessProfileSchema } from "@/features/business-profile/busines
 import type { BusinessProfileActionResult } from "@/features/business-profile/business-profile-types";
 import type { BusinessContext } from "@/lib/auth/dal";
 import { postgresCodeMessage } from "@/lib/server/db-errors";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 
 function isCompleteFeatureSettings(
   values: Record<string, boolean>,

@@ -27,6 +27,12 @@ node_modules/
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
 
 # debug
 npm-debug.log*
@@ -45,9 +51,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Supabase local/temp files
-supabase/.temp/
-supabase/.branches/
+# Neon local metadata
 .neon
 
 # Local TINDIO safety/audit snapshots
@@ -64,3 +68,6 @@ supabase/.branches/
 !apps/mobile/.vscode/settings.json
 # Neon recovery audit evidence
 .audit/
+
+# Local SQL extracts, generators and proof snapshots (preserve on disk)
+/work/

@@ -16,6 +16,12 @@
 
 ## Deprecated operating paths
 
+- Direct Supabase SDK connections are absent from present Web, Backend, Mobile
+  and shared runtime source. Supabase-named local variables and legacy session
+  contracts are not an authorization to restore that provider. Four preserved
+  historical SDK-importing certification/recovery scripts remain classified in
+  [Package 3](WORK_PACKAGES.md); do not treat their existence as current provider
+  support or execute them against production for cleanup verification.
 - Installing TINDIO business migrations from `supabase/migrations/` is retired.
   Use the canonical database installer chain.
 - Expo Go or browser preview is not accepted as Android certification evidence.

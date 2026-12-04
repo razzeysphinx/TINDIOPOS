@@ -1,52 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createNeonDataApiFetch } from "../dist/src/database/neon-data-api-fetch.js";
 import { createOwnedBootstrapDependencies } from "../dist/src/pos/bootstrap-runtime.js";
-
-test("Neon Data API adapter rewrites only database requests", async () => {
-  const observed = [];
-  const adaptedFetch = createNeonDataApiFetch({
-    supabaseUrl: "https://auth.example.test",
-    neonDataApiUrl: "https://data.example.test/rest/v1",
-    fetchImpl: async (request) => {
-      observed.push(request);
-      return new Response(null, { status: 204 });
-    },
-  });
-
-  await adaptedFetch("https://auth.example.test/auth/v1/.well-known/jwks.json", {
-    headers: { apikey: "publishable-key" },
-  });
-  await adaptedFetch("https://auth.example.test/rest/v1/rpc/get_pos_bootstrap_core_v2?select=*", {
-    method: "POST",
-    headers: {
-      apikey: "publishable-key",
-      authorization: "Bearer header.payload.signature",
-    },
-  });
-
-  assert.equal(observed[0].url, "https://auth.example.test/auth/v1/.well-known/jwks.json");
-  assert.equal(observed[0].headers.get("apikey"), "publishable-key");
-  assert.equal(
-    observed[1].url,
-    "https://data.example.test/rest/v1/rpc/get_pos_bootstrap_core_v2?select=*",
-  );
-  assert.equal(observed[1].headers.get("apikey"), null);
-  assert.equal(observed[1].headers.get("authorization"), "Bearer header.payload.signature");
-});
 
 test("owned runtime fails closed when required provider configuration is absent", () => {
   for (const environment of [
     {},
     {
-      SUPABASE_URL: "file:///auth",
-      SUPABASE_PUBLISHABLE_KEY: "key",
+      NEON_AUTH_BASE_URL: "file:///auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
     {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://user:password@data.example.test/rest/v1",
     },
   ]) {
@@ -61,12 +28,12 @@ test("owned runtime sends only bearer-authorized RPC traffic to Neon", async () 
   let observedRequest;
   const runtime = createOwnedBootstrapDependencies({
     environment: {
-      SUPABASE_URL: "https://auth.example.test",
-      SUPABASE_PUBLISHABLE_KEY: "publishable-key",
+      NEON_AUTH_BASE_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth",
+      NEON_AUTH_JWKS_URL: "https://ep-synthetic.neonauth.c-7.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
       NEON_DATA_API_URL: "https://data.example.test/rest/v1",
     },
     createRequestId: () => "id",
-    fetchImpl: async (request) => {
+    fetchImpl: async (input, init) => { const request = new Request(input, init);
       observedRequest = request;
       return Response.json({
         ok: true,

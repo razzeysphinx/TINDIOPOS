@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { formatMinorMoney } from "@/features/catalog/catalog-money";
 import { hashCustomerDisplayToken } from "@/features/customer-display/customer-display-token";
-import { createClient } from "@/lib/supabase/server";
+import { createPosV2DatabaseClient } from "@/lib/database/client";
 
 const displayTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const saleIdSchema = z.uuid();
@@ -23,7 +23,7 @@ const digitalReceiptSchema = z.object({
     name: z.string().min(1).max(160),
     variant_name: z.string().max(160).nullable(),
     modifiers: z.array(z.object({ name: z.string().min(1).max(100) }).passthrough()),
-    quantity: z.number().int().positive(),
+    quantity: z.number().positive(),
     line_total_minor: z.number().int().nonnegative(),
   })),
   payments: z.array(z.object({
@@ -49,7 +49,7 @@ export default async function CustomerDisplayReceiptPage({
   const { token, saleId } = await params;
   if (!displayTokenSchema.safeParse(token).success || !saleIdSchema.safeParse(saleId).success) notFound();
 
-  const supabase = await createClient();
+  const supabase = createPosV2DatabaseClient(null);
   const { data, error } = await supabase.rpc("get_customer_display_receipt", {
     target_access_token_hash: hashCustomerDisplayToken(token),
     target_sale_id: saleId,

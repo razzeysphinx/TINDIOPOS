@@ -5,6 +5,8 @@ import type {
   AuthSessionAdapter,
   AuthStateEvent,
 } from "@tindio/contracts/auth";
+import { authEmailCodeRequestSchema, authEmailCodeVerifySchema,
+  AUTH_EMAIL_CODE_REJECTED_MESSAGE, AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE } from "@tindio/contracts/auth-email-code";
 
 type AuthStorage = {
   getItem(key: string): Promise<string | null>;
@@ -304,6 +306,39 @@ export function createNeonMobileAuth(options: {
           error instanceof Error ? error.message : "Neon Auth sign-in failed.",
         );
       }
+    },
+
+    async requestEmailCode(email) {
+      const parsed = authEmailCodeRequestSchema.safeParse({ email });
+      if (!parsed.success) return failure("INVALID_CREDENTIALS", "Enter a valid email address.");
+      try {
+        const response = await request("email-otp/send-verification-otp", {
+          method: "POST", body: JSON.stringify({ email: parsed.data.email, type: "sign-in" }),
+        });
+        if (response.status === 429 || response.status >= 500) {
+          return failure("PROVIDER_UNAVAILABLE", response.status === 429
+            ? "Too many requests. Wait before requesting another code." : AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE, response.status);
+        }
+        // Keep account-existence and provider rejection details private.
+        return { ok: true, value: null };
+      } catch { return failure("PROVIDER_UNAVAILABLE", AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE); }
+    },
+
+    async signInWithEmailCode(input) {
+      const parsed = authEmailCodeVerifySchema.safeParse(input);
+      if (!parsed.success) return failure("INVALID_CREDENTIALS", AUTH_EMAIL_CODE_REJECTED_MESSAGE);
+      try {
+        const response = await request("sign-in/email-otp", { method: "POST", body: JSON.stringify(parsed.data) });
+        if (!response.ok) return failure("INVALID_CREDENTIALS", AUTH_EMAIL_CODE_REJECTED_MESSAGE, response.status);
+        const result = await sessionFromProvider();
+        if (!result.ok || !result.value || result.value.identity.email?.trim().toLowerCase() !== parsed.data.email) {
+          await request("sign-out", { method: "POST", body: "{}" }).catch(() => undefined);
+          await options.storage.removeItem(COOKIE_STORAGE_KEY);
+          return failure("INVALID_SESSION", AUTH_EMAIL_CODE_REJECTED_MESSAGE);
+        }
+        emit("SIGNED_IN", result.value);
+        return { ok: true, value: result.value };
+      } catch { return failure("PROVIDER_UNAVAILABLE", AUTH_EMAIL_CODE_UNAVAILABLE_MESSAGE); }
     },
 
     async signOut() {

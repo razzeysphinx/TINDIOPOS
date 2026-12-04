@@ -84,14 +84,14 @@ test("G2 wiring verifies online identity before marking it and retains the custo
   const [session, transition, supabase, neon, evidence, packageSource] = await Promise.all([
     read("apps/mobile/src/features/session/session-provider.tsx"),
     read("apps/mobile/src/features/session/auth-transition.ts"),
-    read("apps/mobile/src/lib/supabase.ts"),
+    read("apps/mobile/src/features/session/auth-storage-keys.ts"),
     read("apps/mobile/src/features/session/neon-mobile-auth.ts"),
     read("docs/architecture/TINDIO_PHASE_G_MOBILE_AUTH_TRANSITION_PROOF.json"),
     read("package.json"),
   ]);
   assert.ok(session.indexOf("await fetchPosV2Core()") < session.indexOf("await recordVerifiedMobileAuthProvider"));
   assert.ok(session.indexOf("canReleaseTransactionCustody") < session.indexOf("await mobileAuth.signOut()"));
-  assert.match(supabase, /storageKey: SUPABASE_MOBILE_AUTH_STORAGE_KEY/);
+  assert.match(supabase, /export const SUPABASE_MOBILE_AUTH_STORAGE_KEY/);
   assert.match(neon, new RegExp(NEON_MOBILE_AUTH_COOKIE_KEY.replaceAll(".", "\\.")));
   assert.doesNotMatch(transition, /removeItem|\.\.\/\.\.\/db|device-store|receipt-cache|outbox/);
   const proof = JSON.parse(evidence);

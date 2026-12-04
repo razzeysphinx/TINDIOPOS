@@ -24,9 +24,9 @@ const variableName = `Phase 14 Variable ${runLabel}`;
 const supplierName = `Phase 14 Supplier ${runLabel}`;
 const stockedCompositeName = `Phase 14 Stocked Assembly ${runLabel}`;
 const madeToOrderCompositeName = `Phase 14 Made To Order ${runLabel}`;
-const openingReasonCode = `OPEN${runLabel.slice(-6)}`;
-const damageReasonCode = `DMG${runLabel.slice(-6)}`;
-const countMovementReasonCode = `CNT${runLabel.slice(-6)}`;
+const openingReasonCode = `OPEN${runLabel.slice(-6)}`.toUpperCase();
+const damageReasonCode = `DMG${runLabel.slice(-6)}`.toUpperCase();
+const countMovementReasonCode = `CNT${runLabel.slice(-6)}`.toUpperCase();
 let context: BrowserContext;
 let phasePage: Page;
 let scopedContext: BrowserContext | undefined;
@@ -167,7 +167,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   if (tenantContext) await tenantContext.close();
   if (scopedContext) await scopedContext.close();
-  await context.close();
+  if (context) await context.close();
 });
 
 test("P14-BR-01 product and variant creation + store assignment", async () => {
@@ -203,6 +203,7 @@ test("P14-BR-02 opening stock quantity and activity source", async () => {
   const adjustmentForm = phasePage.locator("form").filter({
     has: phasePage.getByRole("button", { name: "Review adjustment" }),
   });
+  await expect(adjustmentForm).toBeVisible();
   await adjustmentForm.locator("select").nth(0).selectOption({ label: storeAName });
   await adjustmentForm.locator("select").nth(1).selectOption({ label: `Phase 14 opening stock (${openingReasonCode})` });
   await adjustmentForm.locator("select").nth(2).selectOption({ label: simpleName });

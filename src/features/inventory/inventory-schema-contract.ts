@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/database/server";
 
 export const INVENTORY_SCHEMA_CONTRACT_VERSION = 3;
 

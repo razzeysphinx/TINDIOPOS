@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';import test from 'node:test';
+import {registerHooks} from 'node:module';
+const hook=registerHooks({resolve(specifier,ctx,next){if(specifier==='../checkout/account-discount-custody')return{shortCircuit:true,url:new URL(specifier+'.ts',ctx.parentURL).href};return next(specifier,ctx);}});
+const {accountQueueRecordCanResume}=await import('../src/features/offline/browser-custody.ts');hook.deregister();
+const org='org',scope='org:original-profile',device='device';
+const queued={scope,deviceScope:org,deviceId:device,state:'LOCAL_PENDING',idempotencyKey:'original-key',payload:{idempotencyKey:'original-key',storeId:'store',registerId:'register'}};
+const can=row=>accountQueueRecordCanResume(row,scope,org,device);
+test('original account queue can reopen for recovery with the same key and payload',()=>{const before=JSON.stringify(queued);assert.equal(can(queued),true);assert.equal(JSON.stringify(queued),before);});
+test('all unresolved account states can reach their existing recovery controls',()=>{for(const state of ['DRAFT','LOCAL_PENDING','SYNCING','CONFLICT','FAILED','queued','syncing','review',undefined])assert.equal(can({...queued,state}),true);});
+test('foreign account, business or device queue cannot be adopted',()=>{for(const patch of [{scope:'org:other-profile'},{scope:'other:original-profile'},{deviceScope:'other'},{deviceId:'other'}])assert.equal(can({...queued,...patch}),false);});
+test('legacy original-account queue without a device binding remains recoverable',()=>{assert.equal(can({...queued,deviceId:null,deviceScope:null}),true);});
+test('missing or mismatched original keys and malformed queue records fail closed',()=>{for(const value of [null,[],{}, {...queued,idempotencyKey:''},{...queued,payload:{idempotencyKey:'new-key'}},{...queued,payload:null},{...queued,state:'corrupt'}])assert.equal(can(value),false);});
+test('completed foreign receipts do not block recovery of the active account queue',()=>{assert.equal(can({...queued,state:'SYNCED',scope:'other-profile'}),true);});

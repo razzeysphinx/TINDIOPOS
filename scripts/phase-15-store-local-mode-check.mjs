@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { assertLocalSchemaEvolution } from "./lib/local-schema-contract.mjs";
 
 test("Phase 15 Store Local Mode implementation contract", () => {
   const provider = fs.readFileSync(
@@ -68,10 +69,7 @@ test("Phase 15 Store Local Mode implementation contract", () => {
     "Phase 15 must not expand the cloud outbox operation set",
   );
 
-  assert.ok(
-    schema.includes("TINDIO_LOCAL_SCHEMA_VERSION = 14"),
-    "Phase 15 local schema must remain version 7",
-  );
+  assertLocalSchemaEvolution(schema, 17);
 
   assert.ok(
     status.includes("Store Hub ACK never replaces cloud ACK."),

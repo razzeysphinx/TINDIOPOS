@@ -123,6 +123,7 @@ export function BusinessContextProvider({
 }: PropsWithChildren) {
   const {
     accessMode,
+    accountOrganizationId,
     offlineExpiresAt: sessionOfflineExpiresAt,
     offlineRestrictionReason,
     refreshOfflineAccess,
@@ -387,7 +388,7 @@ export function BusinessContextProvider({
         try {
           const next =
             await fetchPosV2Core(
-              organizationId,
+              organizationId ?? accountOrganizationId ?? undefined,
             );
 
           await completeCloudEntry(next);
@@ -412,6 +413,7 @@ export function BusinessContextProvider({
       },
       [
         accessMode,
+        accountOrganizationId,
         completeCloudEntry,
         loadOffline,
       ],
@@ -433,7 +435,7 @@ export function BusinessContextProvider({
 
     return () =>
       clearTimeout(timer);
-  }, [accessMode, reload]);
+  }, [accessMode, reload, accountOrganizationId]);
 
   useEffect(() => {
     let previousState = AppState.currentState;

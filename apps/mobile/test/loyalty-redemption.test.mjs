@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {reviewLoyaltyRedemption} from '@tindio/contracts/cart';
+import {checkoutSaleSchema} from '@tindio/contracts/checkout';
+const program={isEnabled:true,earnSpendMinor:100,earnPoints:1,redemptionValueMinor:100,minimumRedemptionPoints:2};
+test('partial and full redemption use the same bounded whole-point rules',()=>{assert.deepEqual(reviewLoyaltyRedemption(500,'2',8,program),{valid:true,points:2,maximumPoints:5,redemptionMinor:200,remainingMinor:300});assert.equal(reviewLoyaltyRedemption(500,'5',8,program).remainingMinor,0);});
+test('invalid, insufficient, disabled and excessive points cannot reduce the payable amount',()=>{for(const [input,balance,p] of [['1',8,program],['9',8,program],['2.5',8,program],['2',1,program],['2',8,null],['2',8,{...program,isEnabled:false}],['999999999999999999999',8,program]]){const r=reviewLoyaltyRedemption(500,input,balance,p);assert.equal(r.valid,false);assert.equal(r.redemptionMinor,0);assert.equal(r.remainingMinor,500);}assert.equal(reviewLoyaltyRedemption(500,'',null,null).valid,true);});
+test('checkout permits a loyalty-funded request without fabricated zero cash and denies an empty unpaid request',()=>{const id='00000000-0000-4000-8000-000000000001';const base={storeId:id,registerId:id,idempotencyKey:id,customerId:id,loyaltyRedemptionPoints:5,discountId:null,taxRateId:null,diningOptionId:null,openTicketId:null,items:[{productId:id,variantId:null,quantity:1,modifierOptionIds:[]}],payments:[]};assert.equal(checkoutSaleSchema.safeParse(base).success,true);assert.equal(checkoutSaleSchema.safeParse({...base,loyaltyRedemptionPoints:0}).success,false);assert.equal(checkoutSaleSchema.safeParse({...base,customerId:null}).success,false);});

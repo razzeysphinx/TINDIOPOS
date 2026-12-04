@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { requireBackOfficePermission } from "@/lib/auth/dal";
-import { createBusinessContextClient } from "@/lib/supabase/context-client";
+import { createBusinessContextClient } from "@/lib/database/context-client";
 
 const inputSchema = z.strictObject({
   originalSessionId: z.uuid(), idempotencyKey: z.uuid(),

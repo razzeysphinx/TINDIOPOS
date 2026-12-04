@@ -20,9 +20,11 @@ test("Backend owns the POS reference read", async () => {
   assert.match(service, /options\.mode \?\? ["']owned["']/);
   assert.match(owned, /handleOwnedPosReference/);
   assert.match(runtime, /get_pos_reference_bundle_v2/);
-  assert.match(sharedRuntime, /authVerifier\.verifyAccessToken\(token\)/);
-  assert.match(sharedRuntime, /createBackendAuthTokenVerifier/);
-  assert.match(sharedRuntime, /createNeonDataApiFetch/);
+  assert.match(sharedRuntime, /const verifyClaims = createBackendClaimsVerifier\(/);
+  assert.match(sharedRuntime, /createBackendClaimsVerifier/);
+  assert.match(sharedRuntime, /new NeonPostgrestClient\(/);
+  assert.match(sharedRuntime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
+  assert.doesNotMatch(sharedRuntime, /@supabase\/|apikey/i);
   assert.match(environment, /^TINDIO_REFERENCE_READ_MODE=owned$/m);
 });
 

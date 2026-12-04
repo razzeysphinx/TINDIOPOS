@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { localCartLineTotalMinor } from "../apps/mobile/src/features/local-first/local-cart.ts";
 import fs from "node:fs";
 import test from "node:test";
 
@@ -42,10 +43,18 @@ test("Phase 13 native cashier parity implementation contract", () => {
     "itemNote",
     "customerId: selectedCustomer?.id",
     "openTicketId: activeTicketId",
-    "idempotencyKey: checkoutKey",
+    "idempotencyKey: discountId?Crypto.randomUUID():checkoutKey",
   ]) {
     assert.ok(pos.includes(marker), `POS must include ${marker}`);
   }
+
+  const prepare = pos.indexOf("intent = await prepareOnlineCheckoutIntent({");
+  const submit = pos.indexOf("await checkoutPosV2(");
+  assert.ok(prepare >= 0 && submit > prepare, "persist each selected checkout key before dispatch");
+  assert.match(pos.slice(submit, submit + 150), /intent\.payload/);
+  const recovery = read("apps/mobile/src/features/session/financial-action-recovery.tsx");
+  assert.match(recovery, /const key=original\.draft\.values\.idempotencyKey/);
+  assert.match(recovery, /refundPosV2Receipt\(org,d\.receiptId,\{\.\.\.d\.values/);
 
   assert.doesNotMatch(
     pos,
@@ -57,7 +66,8 @@ test("Phase 13 native cashier parity implementation contract", () => {
     receipt.includes("saleItemId")
     && receipt.includes("paymentMethodId")
     && receipt.includes("returnToStock")
-    && receipt.includes("refundKey"),
+    && receipt.includes("await startFinancialAction(")
+    && receipt.includes("items:selectedRefundItems.map"),
     "receipt refund must submit explicit line selections with stable identity",
   );
 
@@ -114,10 +124,10 @@ test("Phase 13 native cashier parity implementation contract", () => {
     "time clock must use employee discovery and canonical request identity",
   );
 
-  assert.ok(
-    cart.includes("(baseMinor + modifierMinor) * line.quantity"),
-    "local cart preview must multiply the complete configured unit price by quantity",
-  );
+  assert.match(cart, /posLineTotalMinor\(baseMinor\+modifierMinor,line\.quantity\)/);
+  const line = {priceMinor:200,manualPriceMinor:null,modifiers:[{priceMinor:75}],quantity:2};
+  assert.equal(localCartLineTotalMinor(line),550, "multiply the full configured unit price");
+  assert.equal(localCartLineTotalMinor({...line,manualPriceMinor:250,modifiers:[{priceMinor:25}],quantity:1.5}),413, "manual prices and fractional quantities retain canonical half-up rounding");
 
   for (const marker of [
     "createPosV2Customer",

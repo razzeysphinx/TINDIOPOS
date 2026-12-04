@@ -8,7 +8,6 @@ import {
   customerDisplayStateSchema,
   type CustomerDisplayState,
 } from "@/features/customer-display/customer-display-types";
-import { customerDisplayChannel, getRealtimeClient } from "@/lib/supabase/realtime-client";
 
 function formatDisplayTime(value: string) {
   return new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit" }).format(
@@ -20,14 +19,14 @@ export function CustomerDisplay({
   businessName,
   storeName,
   registerName,
-  realtimeTopic,
+  stateUrl,
   initialState,
   digitalReceiptBaseUrl,
 }: {
   businessName: string;
   storeName: string;
   registerName: string;
-  realtimeTopic: string;
+  stateUrl: string;
   initialState: CustomerDisplayState;
   digitalReceiptBaseUrl: string;
 }) {
@@ -35,26 +34,41 @@ export function CustomerDisplay({
   const [connectionStatus, setConnectionStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
   useEffect(() => {
-    const supabase = getRealtimeClient();
-    const channel = customerDisplayChannel(realtimeTopic)
-      .on("broadcast", { event: "display-state" }, ({ payload }) => {
-        const parsed = customerDisplayStateSchema.safeParse(payload);
-        if (parsed.success) setState(parsed.data);
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          setConnectionStatus("live");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setConnectionStatus("offline");
-        } else {
-          setConnectionStatus("connecting");
-        }
-      });
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
 
-    return () => {
-      void supabase.removeChannel(channel);
+    const poll = async () => {
+      controller = new AbortController();
+      const timeout = setTimeout(() => controller?.abort(), 5_000);
+      try {
+        const response = await fetch(stateUrl, {
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Display state unavailable.");
+        const parsed = customerDisplayStateSchema.safeParse(await response.json());
+        if (!parsed.success) throw new Error("Display state invalid.");
+        if (!stopped) {
+          setState(parsed.data);
+          setConnectionStatus("live");
+        }
+      } catch {
+        if (!stopped) setConnectionStatus("offline");
+      } finally {
+        clearTimeout(timeout);
+        if (!stopped) timer = setTimeout(() => void poll(), 1_000);
+      }
     };
-  }, [realtimeTopic]);
+
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      controller?.abort();
+    };
+  }, [stateUrl]);
 
   const currencyCode = state.currencyCode ?? "PHP";
   const hasItems = state.items.length > 0;

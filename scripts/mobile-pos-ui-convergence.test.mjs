@@ -27,8 +27,8 @@ test("native POS presents responsive register, catalogue, and cart chrome", () =
   assert.match(catalogue, /No saleable products yet/);
   assert.match(cart, /Current cart/);
   assert.match(cart, /Cart is ready/);
-  assert.match(pos, /usesTabletCartPane \? renderTenderPanel\(\) : null/);
-  assert.match(pos, /!usesTabletCartPane \? renderTenderPanel\(\) : null/);
+  assert.match(pos, /<StationOverlay visible=\{paymentOpen\|\|!!saleResult\}/);
+  assert.match(pos, /\{renderTenderPanel\(\)\}<\/TindioScreen><\/StationOverlay>/);
 });
 
 test("visual convergence leaves protected transaction handlers in the controller", () => {

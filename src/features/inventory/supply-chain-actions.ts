@@ -17,8 +17,8 @@ import {
 } from "@/features/inventory/inventory-permissions";
 import { hasPermission, requireBusinessContext } from "@/lib/auth/dal";
 import { postgresCodeMessage } from "@/lib/server/db-errors";
-import type { Json } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database/database.types";
+import { createClient } from "@/lib/database/server";
 import { receivePosStockRequest } from "@/features/inventory/pos-transfer-service";
 
 export type SupplyChainActionResult<T = undefined> =

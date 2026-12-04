@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { resolveWebAuthProvider } from "../src/lib/auth/provider.ts";
 
 import {
   AuthProviderSelectionError,
@@ -14,7 +15,7 @@ const matrix = JSON.parse(await read("docs/architecture/TINDIO_PHASE_E_AUTH_PROO
 
 test("E3 owns the complete provider-neutral Auth vocabulary", async () => {
   assert.deepEqual(TINDIO_AUTH_PROVIDERS, ["supabase", "neon"]);
-  assert.equal(TINDIO_DEFAULT_AUTH_PROVIDER, "supabase");
+  assert.equal(TINDIO_DEFAULT_AUTH_PROVIDER, "neon");
   const source = await read("packages/contracts/src/auth.ts");
   for (const marker of [
     "AuthIdentity",
@@ -27,9 +28,10 @@ test("E3 owns the complete provider-neutral Auth vocabulary", async () => {
   ]) assert.match(source, new RegExp(`type ${marker}`));
 });
 
-test("E3 provider selection defaults to Supabase and fails closed", () => {
-  assert.equal(resolveTindioAuthProvider(undefined), "supabase");
+test("E3 provider selection defaults to Neon and rejects disabled or unknown providers", () => {
+  assert.equal(resolveTindioAuthProvider(undefined), "neon");
   assert.equal(resolveTindioAuthProvider("supabase", ["supabase"]), "supabase");
+  assert.throws(() => resolveTindioAuthProvider("supabase"), AuthProviderSelectionError);
   assert.throws(
     () => resolveTindioAuthProvider("neon", ["supabase"]),
     (error) => error instanceof AuthProviderSelectionError
@@ -41,45 +43,51 @@ test("E3 provider selection defaults to Supabase and fails closed", () => {
   );
 });
 
-test("E3 Web clients retain the Supabase default after the guarded E4 extension", async () => {
-  const [provider, server, browser] = await Promise.all([
+test("E3 Web database access requires a verified Neon session and the canonical client", async () => {
+  const [provider, server, database] = await Promise.all([
     read("src/lib/auth/provider.ts"),
-    read("src/lib/supabase/server.ts"),
-    read("src/lib/supabase/client.ts"),
+    read("src/lib/database/server.ts"),
+    read("src/lib/database/client.ts"),
   ]);
-  assert.match(provider, /neonProofEnabled \? \["supabase", "neon"\] : \["supabase"\]/);
-  assert.match(server, /process\.env\.TINDIO_AUTH_PROVIDER/);
-  assert.match(browser, /process\.env\.NEXT_PUBLIC_TINDIO_AUTH_PROVIDER/);
+  assert.match(provider, /resolveTindioAuthProvider/);
+  assert.equal(resolveWebAuthProvider(undefined), "neon");
+  assert.equal(resolveWebAuthProvider("neon"), "neon");
+  assert.throws(() => resolveWebAuthProvider("supabase"), AuthProviderSelectionError);
+  assert.throws(() => resolveWebAuthProvider("unexpected"), AuthProviderSelectionError);
+  assert.match(server, /getNeonReadOnlyToken/);
+  assert.match(server, /if \(!token\) throw/);
+  assert.match(server, /createPosV2DatabaseClient\(token, options\)/);
+  assert.match(database, /NeonPostgrestClient/);
+  assert.match(database, /Authorization = 'Bearer ' \+ accessToken/);
 });
 
-test("E3 Backend reads retain the normalized adapter after the guarded E5 extension", async () => {
+test("E3 Backend reads retain verified claims and token-scoped Neon access", async () => {
   const [provider, runtime] = await Promise.all([
     read("apps/backend/src/auth/provider.ts"),
     read("apps/backend/src/pos/pos-read-runtime.ts"),
   ]);
   assert.match(provider, /createBackendAuthTokenVerifier/);
-  assert.match(provider, /client\.auth\.getClaims\(token\)/);
-  assert.match(provider, /neonProofEnabled\(environment\)/);
-  assert.match(provider, /\? \["supabase", "neon"\]/);
-  assert.match(provider, /: \["supabase"\]/);
-  assert.match(runtime, /authVerifier\.verifyAccessToken\(token\)/);
+  assert.match(provider, /jwtVerify\(token, keySet/);
+  assert.match(runtime, /createBackendClaimsVerifier/);
+  assert.match(runtime, /verifyClaims/);
+  assert.match(runtime, /fetchWithToken\(async \(\) => token, fetchImpl\)/);
   assert.doesNotMatch(runtime, /authClient\.auth\.getClaims/);
 });
 
 test("E3 Mobile session and API token paths use the adapter", async () => {
-  const [adapter, session, api, supabase] = await Promise.all([
+  const [adapter, session, api] = await Promise.all([
     read("apps/mobile/src/features/session/auth-provider.ts"),
     read("apps/mobile/src/features/session/session-provider.tsx"),
     read("apps/mobile/src/lib/tindio-api.ts"),
-    read("apps/mobile/src/lib/supabase.ts"),
   ]);
   assert.match(adapter, /AuthSessionAdapter/);
-  assert.match(adapter, /resolveTindioAuthProvider/);
+  assert.match(adapter, /createNeonMobileAuth/);
+  assert.match(adapter, /neonMobileAuthEnabled/);
   assert.match(session, /mobileAuth\.onAuthStateChange/);
   assert.match(session, /mobileAuth\.signInWithPassword/);
   assert.match(api, /mobileAuth\.refreshSession/);
   assert.match(api, /result\.value\.accessToken/);
-  assert.match(supabase, /storage:\s*secureStorage/);
+  assert.match(adapter, /storage:\s*secureStorage/);
 });
 
 test("E3 changes no endpoint and promotes no proof flow", async () => {

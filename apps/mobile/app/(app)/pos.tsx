@@ -1,3 +1,7 @@
+import {CashierOnlinePayment,type OnlineTender} from '../../src/features/cashier/cashier-online-payment';
+import {CashierTicketWorkspace} from "../../src/features/cashier/cashier-ticket-workspace";
+import {AccountCheckoutRecovery} from "../../src/features/cashier/account-checkout-recovery";
+import {isConfirmedAccountCheckout} from "@tindio/contracts/checkout";
 import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,8 +22,11 @@ import type {
   PosModifierGroup,
   PosModifierOption,
   PosOpenTicket,
+  PosTicketAssignee,
+  PosTicketTemplate,
+  PosLoyaltyProgram,
 } from "@tindio/contracts";
-import { posItemKey } from "@tindio/contracts/cart";
+import { reviewLoyaltyRedemption,posItemKey } from "@tindio/contracts/cart";
 import {
   getUnresolvedOnlineCheckoutIntent,
   markOnlineCheckoutIntentAcknowledged,
@@ -37,6 +44,7 @@ import { ModifierPicker, VariablePriceEditor } from "../../src/features/cashier/
 import { cashierFeatureGates } from "../../src/features/cashier/cashier-feature-gates";
 import {
   CashierRegisterHeader,
+  CashierCartSummary,
   CashierShiftGate,
 } from "../../src/features/cashier/cashier-pos-frame";
 import {
@@ -68,6 +76,7 @@ import {
 } from "../../src/features/offline/cashier-readiness-policy";
 import { getLocalFirstModifiers } from "../../src/features/local-first/local-modifiers";
 import {
+  getLocalReference,
   getLocalCategories,
   getLocalDiningOptions,
   getLocalDiscounts,
@@ -87,9 +96,7 @@ import { useTindioResponsiveLayout } from "../../src/ui/tindio-responsive";
 import { TindioButton } from "../../src/ui/tindio-button";
 import { TindioCard } from "../../src/ui/tindio-card";
 import { TindioFeedback } from "../../src/ui/tindio-feedback";
-import { TindioInput } from "../../src/ui/tindio-input";
 import { TindioScreen } from "../../src/ui/tindio-screen";
-import { TindioListItem, TindioWorkspaceSection } from "../../src/ui/tindio-workspace";
 import {
   checkoutPosV2,
   createPosV2Customer,
@@ -97,6 +104,11 @@ import {
   savePosV2Ticket,
   searchPosV2Customers,
 } from "../../src/lib/tindio-api";
+
+import {discountApprovalMatchesCheckout,type DiscountApprovalReview} from '@tindio/contracts/approval-control';
+import {accountDiscountApproval} from '../../src/features/cashier/account-discount-api';
+import {DiscountApprovalPanel} from '../../src/features/station/station-discount-approval';
+import {ownerAccess} from '../../src/features/session/owner-access-api';
 
 type ConfigureState = {
   item: PosCatalogItem;
@@ -120,7 +132,9 @@ function baseCartLine(item: PosCatalogItem): PosCartLine {
   };
 }
 
-export default function PosScreen() {
+import {StationOverlay,StationOverlayProvider} from '../../src/features/station/station-overlay';
+export default function PosScreen(){return <StationOverlayProvider><PosWorkspace/></StationOverlayProvider>;}
+function PosWorkspace() {
   const { allowsColumns, viewportClass } = useTindioResponsiveLayout();
   const router = useRouter();
   const { data, mode, cashierReadinessState, reload } = useBusinessContext();
@@ -136,6 +150,11 @@ export default function PosScreen() {
   const binding =
     identity?.binding;
 
+  const [approvalReview,setApprovalReview]=useState<{payload:CheckoutSaleValues;initial:DiscountApprovalReview|null}|null>(null);
+  const reviewRef=useRef<typeof approvalReview>(null),approvalGate=useRef(false),approvalLive=useRef(false);
+  const approvalScope=(core?.organization.id??'')+':'+(core?.employee.id??'')+':'+(core?.activeShift?.id??'')+':'+(binding?.registerId??'')+':'+(identity?.credential.deviceId??'');
+  const approvalScopeRef=useRef(approvalScope);
+  useEffect(()=>{approvalScopeRef.current=approvalScope;approvalLive.current=true;return()=>{approvalLive.current=false;reviewRef.current=null;};},[approvalScope]);
   const [query, setQuery] = useState("");
   const [lookup, setLookup] = useState("");
   const [
@@ -148,6 +167,7 @@ export default function PosScreen() {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [cartExpanded, setCartExpanded] = useState(false);
+  const [paymentOpen,setPaymentOpen]=useState(false);
   const [categories, setCategories] = useState<PosCategory[]>([]);
   const [discounts, setDiscounts] = useState<Awaited<ReturnType<typeof getLocalDiscounts>>>([]);
   const [taxes, setTaxes] = useState<Awaited<ReturnType<typeof getLocalTaxRates>>>([]);
@@ -170,17 +190,36 @@ export default function PosScreen() {
     useState<string | null>(null);
 
   const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
+  const [customerBusy,setCustomerBusy]=useState(false),[customerMessage,setCustomerMessage]=useState<string|null>(null);
+  const customerEpoch=useRef(0),customerCreating=useRef(false),customerScopeRef=useRef('');
+  const invalidateCustomerRequests=useCallback(()=>{customerEpoch.current++;},[]);
+  const customerScope=(core?.organization.id??'')+':'+(core?.employee.id??'')+':'+(binding?.storeId??'');
+
   const [customerQuery, setCustomerQuery] = useState("");
   const [customerRows, setCustomerRows] = useState<PosCustomer[]>([]);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerEmail, setNewCustomerEmail] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  useEffect(()=>{customerScopeRef.current=customerScope;invalidateCustomerRequests();customerCreating.current=false;const timer=setTimeout(()=>{setCustomerBusy(false);setCustomerMessage(null);setCustomerRows([]);setCustomerQuery("");setNewCustomerName("");setNewCustomerEmail("");setNewCustomerPhone("");setSelectedCustomer(null);},0);return()=>{clearTimeout(timer);invalidateCustomerRequests();};},[customerScope,invalidateCustomerRequests]);
 
+  const [loyaltyProgram,setLoyaltyProgram]=useState<PosLoyaltyProgram|null>(null);
+  const [loyaltyInput,setLoyaltyInput]=useState('');
+  const [loyaltyCustomerId,setLoyaltyCustomerId]=useState<string|null>(null);
+  const [loadedReferenceContext,setLoadedReferenceContext]=useState('');
+  const [ticketAssignees,setTicketAssignees]=useState<PosTicketAssignee[]>([]);
+  const [ticketTemplates,setTicketTemplates]=useState<PosTicketTemplate[]>([]);
+  const [assignedEmployeeId,setAssignedEmployeeId]=useState<string|null>(null);
   const [openTickets, setOpenTickets] = useState<PosOpenTicket[]>([]);
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [ticketLabel, setTicketLabel] = useState("");
   const [ticketNote, setTicketNote] = useState("");
-  const [ticketPending, setTicketPending] = useState(false);
+  const [ticketPending,setTicketPending]=useState(false),[ticketLoading,setTicketLoading]=useState(false),[ticketMessage,setTicketMessage]=useState<string|null>(null);
+  const ticketSaveActive=useRef(false),ticketLoadEpoch=useRef(0),ticketScopeRef=useRef('');
+  const ticketContext=(core?.organization.id??'')+':'+(core?.employee.id??'')+':'+(binding?.storeId??'')+':'+(binding?.registerId??'');
+  const ticketScope=ticketContext+':'+mode+':'+Boolean(core?.features.open_tickets)+':'+(core?.permissions??[]).join(',');
+  const invalidateTickets=useCallback(()=>{ticketLoadEpoch.current++;},[]);
+  useEffect(()=>{const timer=setTimeout(()=>{setOpenTickets([]);setActiveTicketId(null);setTicketLabel('');setTicketNote('');setAssignedEmployeeId(null);setTicketAssignees([]);setLoyaltyInput('');setLoyaltyCustomerId(null);},0);return()=>clearTimeout(timer);},[ticketContext]);
+  useEffect(()=>{ticketScopeRef.current=ticketScope;invalidateTickets();ticketSaveActive.current=false;const timer=setTimeout(()=>{setTicketLoading(false);setTicketPending(false);setTicketMessage(null);},0);return()=>{clearTimeout(timer);invalidateTickets();};},[ticketScope,invalidateTickets]);
 
   const [configureState, setConfigureState] = useState<ConfigureState | null>(null);
   const [modifierState, setModifierState] = useState<ModifierState | null>(null);
@@ -330,6 +369,8 @@ export default function PosScreen() {
     )
   );
 
+  useEffect(()=>{let active=true;if(!core)return;void getLocalReference(core.organization.id).then(reference=>{if(active){setLoyaltyProgram(reference?.reference.loyaltyProgram??null);setTicketTemplates(reference?.reference.ticketTemplates??[]);setLoadedReferenceContext(ticketContext);}}).catch(()=>{if(active){setLoyaltyProgram(null);setTicketTemplates([]);}});return()=>{active=false;};},[core,ticketContext]);
+  const effectiveLoyaltyInput=loyaltyCustomerId===selectedCustomer?.id?loyaltyInput:'';
   const totals = useMemo(
     () =>
       calculateLocalCartTotals(
@@ -340,6 +381,8 @@ export default function PosScreen() {
     [cart, discountId, discounts, taxId, taxes],
   );
 
+  const loyalty=reviewLoyaltyRedemption(totals.totalMinor,effectiveLoyaltyInput,selectedCustomer?.loyaltyPoints??null,gates?.loyalty&&loadedReferenceContext===ticketContext?loyaltyProgram:null);
+  const amountDueMinor=loyalty.remainingMinor;
   const tenderedMinor = useMemo(() => {
     const match = cashTender.trim().match(/^(\d{1,10})(?:\.(\d{1,2}))?$/);
     return match
@@ -348,9 +391,9 @@ export default function PosScreen() {
   }, [cashTender]);
 
   const changeMinor =
-    tenderedMinor === null
+    amountDueMinor===0?0:tenderedMinor === null
       ? null
-      : Math.max(0, tenderedMinor - totals.totalMinor);
+      : Math.max(0, tenderedMinor - amountDueMinor);
 
   const cashMethod = paymentMethods.find((method) => method.type === "CASH") ?? null;
 
@@ -367,13 +410,16 @@ export default function PosScreen() {
     || savingOffline
     || !offlineSaleReady
     || Boolean(onlineIntent)
+    || loyalty.points!==0
+    || !loyalty.valid
     || !offlineCartEligible
     || cart.length === 0
     || tenderedMinor === null
-    || tenderedMinor < totals.totalMinor
+    || tenderedMinor < amountDueMinor
   );
   const onlinePaymentDisabled = (
     mode !== "online"
+    || (!onlineIntent&&!loyalty.valid)
     || onlineCheckoutPending
     || onlineIntentLoading
     || !canCreateSales
@@ -383,10 +429,9 @@ export default function PosScreen() {
       !onlineIntent
       && (
         !shiftMatches
-        || !cashMethod
+        || (amountDueMinor>0&&!cashMethod)
         || cart.length === 0
-        || tenderedMinor === null
-        || tenderedMinor < totals.totalMinor
+        || (amountDueMinor>0&&(tenderedMinor===null||tenderedMinor<amountDueMinor))
       )
     )
   );
@@ -411,6 +456,9 @@ export default function PosScreen() {
       active = false;
     };
   }, [binding, cart, core, identity]);
+
+  if(core&&identity&&onlineIntent?.payload.discountApproval&&!onlineIntentLoading)return <AccountCheckoutRecovery key={onlineIntent.intentId+':'+core.employee.id} intent={onlineIntent} employeeId={core.employee.id} deviceId={identity.credential.deviceId} online={mode==='online'} submitting={onlineCheckoutPending}
+    onResolved={result=>{setOnlineIntent(null);setCheckoutKey(Crypto.randomUUID());if(result.decision==='COMPLETED'){setCart([]);setCashTender('');setDiscountId(null);setSelectedCustomer(null);setActiveTicketId(null);setTicketLabel('');setTicketNote('');setSaleResult({kind:'official',reference:String(result.checkoutResult.data.receiptNumber),totalMinor:result.checkoutResult.data.totalMinor,changeMinor:result.checkoutResult.data.changeMinor,replayed:true});setSaleMessage(null);}else{setSaleMessage('Original checkout cancelled. Your cart is ready to review.');}}}/>;
 
   if (
     !core
@@ -725,6 +773,10 @@ export default function PosScreen() {
   };
 
   const searchCustomers = async () => {
+    if(customerCreating.current||onlineIntent||onlineCheckoutPending||onlineIntentLoading)return;
+    const sequence=++customerEpoch.current,scope=customerScope;
+    const current=()=>sequence===customerEpoch.current&&customerScopeRef.current===scope;
+    setCustomerBusy(true);setCustomerMessage(null);
     try {
       if (mode === "online") {
         const result = await searchPosV2Customers(
@@ -733,6 +785,7 @@ export default function PosScreen() {
           customerQuery,
         );
 
+        if(!current())return;
         setCustomerRows(result.customers);
         await saveCustomerSearchResults(
           core.organization.id,
@@ -742,16 +795,11 @@ export default function PosScreen() {
         return;
       }
 
-      setCustomerRows(
-        await searchCachedCustomers(
-          core.organization.id,
-          binding.storeId,
-          customerQuery,
-        ),
-      );
+      const rows=await searchCachedCustomers(core.organization.id,binding.storeId,customerQuery);
+      if(current())setCustomerRows(rows);
     } catch {
-      setSaleMessage("Customer search is unavailable.");
-    }
+      if(current()){setCustomerRows([]);setCustomerMessage("Customer search is unavailable. Try again.");}
+    } finally {if(current())setCustomerBusy(false);}
   };
 
   const createCustomer = async () => {
@@ -759,7 +807,11 @@ export default function PosScreen() {
       mode !== "online"
       || !canCreateCustomers
       || !newCustomerName.trim()
+      || customerCreating.current || onlineIntent || onlineCheckoutPending || onlineIntentLoading
     ) return;
+    customerCreating.current=true;const sequence=++customerEpoch.current,scope=customerScope;
+    const current=()=>sequence===customerEpoch.current&&customerScopeRef.current===scope;
+    setCustomerBusy(true);setCustomerMessage(null);
 
     try {
       const result = await createPosV2Customer(core.organization.id, {
@@ -772,7 +824,8 @@ export default function PosScreen() {
         loyaltyCardCode: "",
       });
 
-      setSaleMessage(result.message);
+      if(!current())return;
+      setCustomerMessage(result.message);
 
       if (result.ok && result.data) {
         setSelectedCustomer(result.data);
@@ -782,67 +835,43 @@ export default function PosScreen() {
         markCartChanged();
       }
     } catch {
-      setSaleMessage("Customer creation could not be confirmed.");
-    }
+      if(current())setCustomerMessage("Customer creation could not be confirmed. Search for the customer before creating them again.");
+    } finally {if(current()){customerCreating.current=false;setCustomerBusy(false);}}
   };
 
-  const loadTickets = async () => {
-    if (!canUseTickets || mode !== "online") return;
-
-    try {
-      const live = await fetchPosV2Live(core.organization.id, binding);
-      setOpenTickets(live.live.openTickets);
-    } catch {
-      setSaleMessage("Open tickets could not be loaded.");
-    }
+  const loadTickets=async()=>{
+    if(!canUseTickets||mode!=='online'||onlineIntentLoading||onlineIntent||onlineCheckoutPending||ticketSaveActive.current)return;
+    const sequence=++ticketLoadEpoch.current,scope=ticketScope;
+    const current=()=>ticketScopeRef.current===scope&&sequence===ticketLoadEpoch.current;
+    setTicketLoading(true);setTicketMessage(null);
+    try{const live=await fetchPosV2Live(core.organization.id,binding);if(current()){setOpenTickets(live.live.openTickets);setTicketAssignees(live.live.ticketAssignees);}}
+    catch{if(current())setTicketMessage('Open tickets could not be loaded. Try refreshing.');}
+    finally{if(current())setTicketLoading(false);}
   };
-
-  const loadTicketIntoCart = (ticket: PosOpenTicket) => {
-    setCart(ticket.cart);
-    setSelectedCustomer(ticket.customer);
-    setDiningOptionId(ticket.diningOptionId);
-    setActiveTicketId(ticket.id);
-    setTicketLabel(ticket.label);
-    setTicketNote(ticket.note ?? "");
-    markCartChanged();
+  const loadTicketIntoCart=(ticket:PosOpenTicket)=>{
+    if(!canUseTickets||mode!=='online'||onlineIntentLoading||onlineIntent||onlineCheckoutPending||ticketSaveActive.current||!openTickets.some(row=>row.id===ticket.id))return;
+    setCart(ticket.cart);setSelectedCustomer(ticket.customer);setDiningOptionId(ticket.diningOptionId);setActiveTicketId(ticket.id);setTicketLabel(ticket.label);setTicketNote(ticket.note??'');setAssignedEmployeeId(ticket.assignedEmployeeId);setLoyaltyInput('');setLoyaltyCustomerId(null);
+    setDiscountId(null);setTaxId(taxes.find(tax=>tax.isDefault)?.id??null);setCashTender('');markCartChanged();
+    setSaleMessage('Ticket reopened. Review tax and discount before payment.');
   };
-
-  const saveCurrentTicket = async () => {
-    if (
-      !canUseTickets
-      || mode !== "online"
-      || ticketPending
-      || cart.length === 0
-      || !ticketLabel.trim()
-    ) return;
-
-    setTicketPending(true);
-
-    try {
-      const result = await savePosV2Ticket(core.organization.id, {
-        storeId: binding.storeId,
-        registerId: binding.registerId,
-        ticketId: activeTicketId,
-        customerId: selectedCustomer?.id ?? null,
-        diningOptionId,
-        assignedEmployeeId: null,
-        label: ticketLabel.trim(),
-        note: ticketNote.trim(),
-        cart,
-        device: identity.credential,
-      });
-
-      setSaleMessage(result.message);
-
-      if (result.ok) {
-        setActiveTicketId(result.ticketId);
-        await loadTickets();
-      }
-    } catch {
-      setSaleMessage("Ticket save could not be confirmed.");
-    } finally {
-      setTicketPending(false);
-    }
+  const saveCurrentTicket=async(newSale=false):Promise<boolean>=>{
+    if(!canUseTickets||mode!=='online'||ticketSaveActive.current||onlineIntentLoading||onlineIntent||onlineCheckoutPending||!cart.length||!ticketLabel.trim())return false;
+    const existing=activeTicketId?openTickets.find(ticket=>ticket.id===activeTicketId):null;
+    if(activeTicketId&&!existing){setTicketMessage('Refresh open tickets before updating this ticket.');return false;}
+    ticketSaveActive.current=true;invalidateTickets();setTicketLoading(false);setTicketPending(true);setTicketMessage(null);
+    const scope=ticketScope,sequence=ticketLoadEpoch.current;
+    const current=()=>ticketScopeRef.current===scope&&ticketLoadEpoch.current===sequence;
+    const savedCart=cart.map(line=>line.ticketLineId?line:{...line,ticketLineId:Crypto.randomUUID()});
+    try{
+      const result=await savePosV2Ticket(core.organization.id,{storeId:binding.storeId,registerId:binding.registerId,ticketId:activeTicketId,customerId:selectedCustomer?.id??null,diningOptionId,assignedEmployeeId:core.permissions.includes('employees.manage')?assignedEmployeeId:(existing?.assignedEmployeeId??null),label:ticketLabel.trim(),note:ticketNote.trim(),cart:savedCart,device:identity.credential});
+      if(!current())return false;setTicketMessage(result.message);if(!result.ok)return false;
+      const ticket:PosOpenTicket={id:result.ticketId,label:ticketLabel.trim(),note:ticketNote.trim()||null,customer:selectedCustomer,diningOptionId,assignedEmployeeId:core.permissions.includes('employees.manage')?assignedEmployeeId:(existing?.assignedEmployeeId??null),cart:savedCart,updatedAt:new Date().toISOString()};
+      setOpenTickets(current=>[ticket,...current.filter(row=>row.id!==ticket.id)]);
+      if(newSale){clearSaleState();setDiningOptionId(diningOptions.find(option=>option.isDefault)?.id??null);setTaxId(taxes.find(tax=>tax.isDefault)?.id??null);}
+      else{setCart(savedCart);setActiveTicketId(result.ticketId);markCartChanged();}
+      setSaleMessage(newSale?'Ticket held. Ready for a new sale.':result.message);return true;
+    }catch{if(current())setTicketMessage('Ticket save could not be confirmed. Check Open tickets before saving again.');return false;}
+    finally{if(current()){ticketSaveActive.current=false;setTicketPending(false);}}
   };
 
   const clearSaleState = () => {
@@ -853,12 +882,13 @@ export default function PosScreen() {
     setActiveTicketId(null);
     setTicketLabel("");
     setTicketNote("");
+    setAssignedEmployeeId(null);setLoyaltyInput('');
     setOnlineIntent(null);
     setCheckoutKey(Crypto.randomUUID());
   };
 
   const saveOfflineCashSale = async () => {
-    if (onlineIntentLoading || savingOffline) return;
+    if (onlineIntentLoading || savingOffline || ticketSaveActive.current || !loyalty.valid || loyalty.points!==0) return;
 
     if (offlineCartRestriction) {
       setSaleMessage(offlineCashCartRestrictionMessage(offlineCartRestriction));
@@ -918,27 +948,32 @@ export default function PosScreen() {
     }
   };
 
-  const completeOnlineCashSale = async () => {
+  const completeOnlineCashSale = async (approvedPayload?:CheckoutSaleValues,customTender?:OnlineTender) => {
+    if(approvalGate.current||ticketSaveActive.current)return;
     if (
       onlineCheckoutPending
       || onlineIntentLoading
       || mode !== "online"
       || !canCreateSales
       || !canAcceptPayments
+      || (!onlineIntent&&!loyalty.valid)
       || !onlineIntentMatchesCurrentContext
     ) return;
 
+    if (!onlineIntent&&(!shiftMatches||!cart.length))return;
+    if(customTender&&!reviewLoyaltyRedemption(totals.totalMinor,String(customTender.loyaltyRedemptionPoints),selectedCustomer?.loyaltyPoints??null,loadedReferenceContext===ticketContext&&gates?.loyalty?loyaltyProgram:null).valid)return;
     if (
-      !onlineIntent
+      !onlineIntent&&!approvedPayload&&!customTender
       && (
         !shiftMatches
-        || !cashMethod
-        || tenderedMinor === null
-        || tenderedMinor < totals.totalMinor
+        || (amountDueMinor>0&&!cashMethod)
+        || (amountDueMinor>0&&(tenderedMinor===null||tenderedMinor<amountDueMinor))
         || cart.length === 0
       )
     ) return;
 
+    approvalGate.current=true;
+    const startedScope=approvalScope;
     setOnlineCheckoutPending(true);
     setSaleMessage(null);
 
@@ -946,13 +981,14 @@ export default function PosScreen() {
 
     try {
       if (!intent) {
-        const payload: CheckoutSaleValues = {
+        const payload: CheckoutSaleValues = approvedPayload ?? {
           storeId: binding.storeId,
           registerId: binding.registerId,
-          idempotencyKey: checkoutKey,
+          idempotencyKey: discountId?Crypto.randomUUID():checkoutKey,
           customerId: selectedCustomer?.id ?? null,
-          loyaltyRedemptionPoints: 0,
+          loyaltyRedemptionPoints: customTender?.loyaltyRedemptionPoints??loyalty.points,
           discountId,
+          ...(discountId?{discountApproval:{version:1 as const,requestId:null,expectedTotalMinor:totals.totalMinor}}:{}),
           taxRateId: taxId,
           diningOptionId,
           openTicketId: activeTicketId,
@@ -964,14 +1000,26 @@ export default function PosScreen() {
             modifierOptionIds: line.modifierOptionIds,
             itemNote: line.itemNote ?? null,
           })),
-          payments: [{
+          payments: customTender?.payments??(amountDueMinor===0?[]:[{
             paymentMethodId: cashMethod!.id,
             tenderedAmount: cashTender,
             referenceNumber: "",
             note: "",
-          }],
+          }]),
         };
 
+        if(payload.discountApproval&&!approvedPayload){
+          const pending={payload,initial:null};reviewRef.current=pending;
+          try{
+            const review=await accountDiscountApproval(core.organization.id,payload,{action:'approval-prepare'});
+            if(!approvalLive.current||approvalScopeRef.current!==startedScope)return;
+            if(!discountApprovalMatchesCheckout(review,payload.idempotencyKey,payload.discountApproval.expectedTotalMinor))throw Error('Approval does not match this sale.');
+            if(review.decision==='DENIED')throw Error('Discount denied by current policy.');
+            if(review.decision!=='ALLOWED'){const next={payload,initial:review};reviewRef.current=next;setApprovalReview(next);return;}
+            reviewRef.current=null;
+          }catch(error){if(approvalLive.current&&approvalScopeRef.current===startedScope){setApprovalReview(pending);setSaleMessage(error instanceof Error?error.message:'Approval unavailable.');}return;}
+        }
+        if(!approvalLive.current||approvalScopeRef.current!==startedScope)return;
         intent = await prepareOnlineCheckoutIntent({
           organizationId: core.organization.id,
           deviceId: identity.credential.deviceId,
@@ -992,6 +1040,7 @@ export default function PosScreen() {
         intent.payload,
       );
 
+      if (result.ok && intent.payload.discountApproval && !isConfirmedAccountCheckout(result,intent.payload))throw Error("The original checkout result is not confirmed.");
       if (result.ok) {
         await markOnlineCheckoutIntentAcknowledged(
           core.organization.id,
@@ -1013,7 +1062,7 @@ export default function PosScreen() {
         return;
       }
 
-      if (result.retryable) {
+      if (result.retryable || intent.payload.discountApproval) {
         await markOnlineCheckoutIntentUnknown(
           core.organization.id,
           intent.intentId,
@@ -1055,9 +1104,15 @@ export default function PosScreen() {
           : "CHECKOUT WAS NOT SENT because its durable intent could not be saved. Keep the cart and try again.",
       );
     } finally {
+      approvalGate.current=false;
       setOnlineCheckoutPending(false);
     }
   };
+
+  if(approvalReview)return <DiscountApprovalPanel candidate={{idempotencyKey:approvalReview.payload.idempotencyKey,expectedTotalMinor:approvalReview.payload.discountApproval!.expectedTotalMinor}} initial={approvalReview.initial}
+    send={command=>accountDiscountApproval(core.organization.id,approvalReview.payload,command)} owner={input=>ownerAccess(core.organization.id,input)}
+    onCancel={()=>{reviewRef.current=null;setApprovalReview(null);}}
+    onReady={review=>{if(reviewRef.current!==approvalReview||!discountApprovalMatchesCheckout(review,approvalReview.payload.idempotencyKey,approvalReview.payload.discountApproval!.expectedTotalMinor))return;const payload={...approvalReview.payload,discountApproval:{...approvalReview.payload.discountApproval!,requestId:review.decision==='APPROVED'?review.requestId:null}};reviewRef.current=null;setApprovalReview(null);void completeOnlineCashSale(payload);}}/>;
 
   if (cameraScannerOpen) {
     return (
@@ -1108,6 +1163,7 @@ export default function PosScreen() {
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const registerHeader = (
     <CashierRegisterHeader
+      onReceipts={core.permissions.includes("receipts.view")?()=>router.push("/(app)/receipts"):undefined} receiptsDisabled={onlineCheckoutPending}
       employeeName={core.employee.name}
       itemCount={cartItemCount}
       mode={mode}
@@ -1135,9 +1191,11 @@ export default function PosScreen() {
     );
   }
 
-  const renderTenderPanel = () => (
+  const renderTenderPanel = () => mode==='online'&&!saleResult? <CashierOnlinePayment key={checkoutKey} totalMinor={totals.totalMinor} currencyCode={core.organization.currencyCode} methods={paymentMethods} customer={selectedCustomer} loyaltyProgram={gates?.loyalty&&loadedReferenceContext===ticketContext?loyaltyProgram:null} disabled={onlineCheckoutPending||onlineIntentLoading||!!onlineIntent||!canCreateSales||!canAcceptPayments||!shiftMatches||!cart.length} onSubmit={tender=>completeOnlineCashSale(undefined,tender)}/>:(
     <CashierTenderPanel
-      cashMethodAvailable={Boolean(cashMethod)}
+      loyalty={selectedCustomer&&gates?.loyalty&&loyaltyProgram?.isEnabled?{input:effectiveLoyaltyInput,maximumPoints:loyalty.maximumPoints,redemptionMinor:loyalty.redemptionMinor,valid:loyalty.valid,onChange:value=>{if(onlineIntent||onlineCheckoutPending||reviewRef.current)return;setLoyaltyCustomerId(selectedCustomer.id);setLoyaltyInput(value);markCartChanged();}}:undefined}
+      onReceipts={core.permissions.includes("receipts.view")?()=>router.push("/(app)/receipts"):undefined}
+      cashMethodAvailable={amountDueMinor===0||Boolean(cashMethod)}
       cashTender={cashTender}
       changeMinor={changeMinor}
       currencyCode={core.organization.currencyCode}
@@ -1147,7 +1205,7 @@ export default function PosScreen() {
       offlineSaleReady={offlineSaleReady}
       onCashTender={setCashTender}
       onCompleteOnline={() => void completeOnlineCashSale()}
-      onDismissResult={() => setSaleResult(null)}
+      onDismissResult={() => {setSaleResult(null);setPaymentOpen(false);}}
       online={mode === "online"}
       onlineCheckoutPending={onlineCheckoutPending}
       onlineDisabled={onlinePaymentDisabled}
@@ -1158,7 +1216,7 @@ export default function PosScreen() {
       saleResult={saleResult}
       savingOffline={savingOffline}
       tenderedMinor={tenderedMinor}
-      totalMinor={totals.totalMinor}
+      totalMinor={amountDueMinor}
     />
   );
 
@@ -1179,8 +1237,9 @@ export default function PosScreen() {
         testID="pos-scroll"
       >
       <View style={[styles.saleWorkspace, usesTabletCartPane ? styles.saleWorkspaceTablet : null]}>
-      <View style={styles.cataloguePane}>
+      <View style={[styles.cataloguePane,!usesTabletCartPane&&cartExpanded?{display:'none'}:null]}>
       <CashierCatalogue
+        offlineReady={offlineSaleReady}
         categories={categories}
         categoryId={categoryId}
         currencyCode={core.organization.currencyCode}
@@ -1199,8 +1258,10 @@ export default function PosScreen() {
       />
       </View>
 
-      <View style={styles.cartPane}>
+      <View style={[styles.cartPane,!usesTabletCartPane&&!cartExpanded?{display:'none'}:null]}>
+      {canUseTickets?<CashierTicketWorkspace assignees={ticketAssignees} templates={loadedReferenceContext===ticketContext?ticketTemplates:[]} canAssign={core.permissions.includes('employees.manage')} assignedEmployeeId={assignedEmployeeId} diningOptionId={diningOptionId} diningOptions={gates?.dining?diningOptions:[]} onAssignedEmployee={setAssignedEmployeeId} onDiningOption={setDiningOptionId} key={ticketScope} tickets={openTickets} activeTicketId={activeTicketId} hasCart={cart.length>0} label={ticketLabel} note={ticketNote} online={mode==='online'} disabled={onlineIntentLoading||Boolean(onlineIntent)||onlineCheckoutPending} saving={ticketPending} loading={ticketLoading} message={ticketMessage} onLabel={setTicketLabel} onNote={setTicketNote} onLoad={loadTickets} onReopen={loadTicketIntoCart} onSave={saveCurrentTicket}/>:null}
       <CashierCartWorkspace
+        customerScopeKey={customerScope} customerBusy={customerBusy} customerMessage={customerMessage} customerDisabled={Boolean(onlineIntent)||onlineCheckoutPending||onlineIntentLoading}
         canApplyDiscounts={canApplyDiscounts}
         canCreateCustomers={canCreateCustomers}
         canEditQuantity={canEditQuantity}
@@ -1244,66 +1305,16 @@ export default function PosScreen() {
         taxes={taxes}
         totals={totals}
       />
-      {usesTabletCartPane ? renderTenderPanel() : null}
+      {usesTabletCartPane?<TindioButton disabled={!cart.length||onlineIntentLoading||!!onlineIntent||onlineCheckoutPending} onPress={()=>setPaymentOpen(true)}>Charge</TindioButton>:null}
       </View>
       </View>
 
-      {canUseTickets ? (
-        <TindioWorkspaceSection
-          description="Save this cart for later or reopen an existing ticket. Ticket changes require a connection."
-          title="Open ticket"
-        >
-          <TindioButton disabled={mode !== "online"} onPress={() => void loadTickets()} variant="secondary">
-            Load tickets
-          </TindioButton>
 
-          {openTickets.map((ticket) => (
-            <TindioListItem
-              detail={`${ticket.cart.length} line(s)`}
-              key={ticket.id}
-              meta={activeTicketId === ticket.id ? "Selected" : undefined}
-              onPress={() => loadTicketIntoCart(ticket)}
-              selected={activeTicketId === ticket.id}
-              title={ticket.label}
-            />
-          ))}
-
-          <TindioInput
-            label="Ticket label"
-            value={ticketLabel}
-            onChangeText={setTicketLabel}
-            placeholder="Ticket label"
-          />
-
-          <TindioInput
-            label="Ticket note"
-            value={ticketNote}
-            onChangeText={setTicketNote}
-            placeholder="Ticket note"
-            maxLength={500}
-          />
-
-          <TindioButton
-            busy={ticketPending}
-            disabled={
-              mode !== "online"
-              || ticketPending
-              || !ticketLabel.trim()
-              || cart.length === 0
-            }
-            onPress={() => void saveCurrentTicket()}
-          >
-            {ticketPending
-              ? "Saving ticket"
-              : activeTicketId
-                ? "Update open ticket"
-                : "Save as open ticket"}
-          </TindioButton>
-        </TindioWorkspaceSection>
-      ) : null}
-
-      {!usesTabletCartPane ? renderTenderPanel() : null}
       </ScrollView>
+      {!usesTabletCartPane&&cart.length?<CashierCartSummary quantity={cart.reduce((sum,l)=>sum+l.quantity,0)} total={core.organization.currencyCode+' '+(totals.totalMinor/100).toFixed(2)} cartOpen={cartExpanded}
+        disabled={onlineIntentLoading||!!onlineIntent||onlineCheckoutPending||savingOffline} canCharge={canCreateSales&&canAcceptPayments&&shiftMatches}
+        onViewCart={()=>setCartExpanded(value=>!value)} onCharge={()=>setPaymentOpen(true)}/>:null}
+      <StationOverlay visible={paymentOpen||!!saleResult} onRequestClose={()=>{if(!onlineCheckoutPending&&!savingOffline&&!onlineIntent)setPaymentOpen(false);}}><TindioScreen scroll><TindioButton variant="ghost" disabled={onlineCheckoutPending||savingOffline||!!onlineIntent} onPress={()=>{setSaleResult(null);setPaymentOpen(false);}}>Back to sale</TindioButton>{renderTenderPanel()}</TindioScreen></StationOverlay>
     </KeyboardAvoidingView>
   );
 }

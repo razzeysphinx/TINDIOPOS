@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 
 import type { PosOpenTicket } from "@tindio/contracts";
 import { useBusinessContext } from "../../src/features/business/use-business-context";
 import { cashierFeatureGates } from "../../src/features/cashier/cashier-feature-gates";
+import { supportingRouteKey, useSupportingRouteGuard } from "../../src/features/cashier/supporting-route-guard";
 import { useTerminalDevice } from "../../src/features/device/use-terminal-device";
 import { cancelPosV2Ticket, fetchPosV2Live, mergePosV2Ticket, movePosV2TicketLines, splitPosV2Ticket } from "../../src/lib/tindio-api";
 import { TindioButton } from "../../src/ui/tindio-button";
@@ -16,8 +18,14 @@ import { TindioListItem, TindioWorkspaceHeader, TindioWorkspaceSection } from ".
 type TicketAction = "cancel" | "split" | "merge" | "move";
 
 export default function Tickets() {
-  const { data, mode } = useBusinessContext();
-  const terminal = useTerminalDevice(data?.core.organization.id);
+  const business = useBusinessContext();
+  const terminal = useTerminalDevice(business.data?.core.organization.id);
+  return <TicketsWorkspace key={supportingRouteKey(business, terminal)} business={business} terminal={terminal} />;
+}
+
+function TicketsWorkspace({ business, terminal }: { business: ReturnType<typeof useBusinessContext>; terminal: ReturnType<typeof useTerminalDevice> }) {
+  const { data, mode } = business;
+  const guard = useSupportingRouteGuard();
   const [tickets, setTickets] = useState<PosOpenTicket[]>([]);
   const [sourceId, setSourceId] = useState("");
   const [destinationId, setDestinationId] = useState("");
@@ -27,29 +35,33 @@ export default function Tickets() {
   const [loading, setLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState<TicketAction | null>(null);
   const core = data?.core;
-  const binding = terminal.identity?.binding;
+  const binding = terminal.identity?.organizationId === core?.organization.id ? terminal.identity?.binding : null;
   const credential = terminal.identity?.credential;
   const enabled = Boolean(core && cashierFeatureGates(core).tickets);
 
   const load = useCallback(async () => {
-    if (!core || !binding || mode !== "online") return;
+    if (!enabled || !core || !binding || mode !== "online") return;
+    const current = guard.load();
+    if (!current) return;
     setLoading(true);
     try {
       const live = await fetchPosV2Live(core.organization.id, binding);
+      if (!current()) return;
       setTickets(live.live.openTickets);
       setMessage("Open tickets are up to date.");
     } catch {
-      setMessage("Open tickets could not be loaded.");
+      if (current()) setMessage("Open tickets could not be loaded.");
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [binding, core, mode]);
+  }, [binding, core, enabled, guard, mode]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    setLoading(false);
+    setPendingAction(null);
     if (!enabled) return;
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [enabled, load]);
+    void load();
+  }, [enabled, load]));
 
   const source = tickets.find((ticket) => ticket.id === sourceId) ?? null;
   const selectedLines = useMemo(() => (source?.cart ?? []).flatMap((line) =>
@@ -61,30 +73,36 @@ export default function Tickets() {
   if (!enabled) return <TindioScreen><TindioFeedback description="This feature is disabled or your role does not include ticket operations." kind="restriction" title="Open tickets unavailable" /></TindioScreen>;
   if (!core || !binding || !credential) return <TindioScreen><TindioFeedback description="Enroll and assign this terminal before managing tickets." kind="restriction" title="Terminal assignment required" /></TindioScreen>;
 
-  const toggleLine = (ticketLineId: string) => setSelectedLineIds((current) => current.includes(ticketLineId) ? current.filter((id) => id !== ticketLineId) : [...current, ticketLineId]);
+  const toggleLine = (ticketLineId: string) => { if (guard.busy()) return; setSelectedLineIds((current) => current.includes(ticketLineId) ? current.filter((id) => id !== ticketLineId) : [...current, ticketLineId]); };
   const afterMutation = async (result: { ok: boolean; message: string }) => {
     setMessage(result.message);
     if (result.ok) { setSelectedLineIds([]); await load(); }
   };
   const runAction = async (action: TicketAction, operation: () => Promise<{ ok: boolean; message: string }>, failure: string) => {
-    if (pendingAction) return;
+    const mutation = guard.mutation();
+    if (!mutation) return;
+    setLoading(false);
     setPendingAction(action);
-    try { await afterMutation(await operation()); } catch { setMessage(failure); } finally { setPendingAction(null); }
+    try {
+      const result = await operation();
+      if (mutation.current()) await afterMutation(result);
+    } catch { if (mutation.current()) setMessage(failure); }
+    finally { if (mutation.current()) setPendingAction(null); mutation.finish(); }
   };
   const cancel = async () => {
-    if (mode !== "online" || !sourceId) return;
+    if (!enabled || mode !== "online" || !source) return;
     await runAction("cancel", () => cancelPosV2Ticket(core.organization.id, { ticketId: sourceId, device: credential }), "Ticket cancellation could not be confirmed.");
   };
   const split = async () => {
-    if (mode !== "online" || !sourceId || !splitLabel.trim() || selectedLines.length === 0) return;
+    if (!enabled || mode !== "online" || !source || !splitLabel.trim() || selectedLines.length === 0) return;
     await runAction("split", () => splitPosV2Ticket(core.organization.id, { sourceTicketId: sourceId, label: splitLabel.trim(), lines: selectedLines, device: credential }), "Ticket split could not be confirmed.");
   };
   const merge = async () => {
-    if (mode !== "online" || !sourceId || !destinationId || sourceId === destinationId) return;
+    if (!enabled || mode !== "online" || !source || !tickets.some((ticket) => ticket.id === destinationId) || sourceId === destinationId) return;
     await runAction("merge", () => mergePosV2Ticket(core.organization.id, { sourceTicketId: sourceId, destinationTicketId: destinationId, device: credential }), "Ticket merge could not be confirmed.");
   };
   const move = async () => {
-    if (mode !== "online" || !sourceId || !destinationId || sourceId === destinationId || selectedLines.length === 0) return;
+    if (!enabled || mode !== "online" || !source || !tickets.some((ticket) => ticket.id === destinationId) || sourceId === destinationId || selectedLines.length === 0) return;
     await runAction("move", () => movePosV2TicketLines(core.organization.id, { sourceTicketId: sourceId, destinationTicketId: destinationId, lines: selectedLines, device: credential }), "Ticket line move could not be confirmed.");
   };
 
@@ -95,7 +113,7 @@ export default function Tickets() {
       <TindioButton busy={loading} disabled={mode !== "online"} onPress={() => void load()} variant="secondary">Refresh open tickets</TindioButton>
 
       <TindioWorkspaceSection description="Choose the ticket you want to change." title="Source ticket">
-        {tickets.length ? tickets.map((ticket) => <TindioListItem detail={`${ticket.cart.length} line${ticket.cart.length === 1 ? "" : "s"}`} key={ticket.id} onPress={() => { setSourceId(ticket.id); setDestinationId(""); setSelectedLineIds([]); }} selected={sourceId === ticket.id} title={ticket.label} />) : <TindioFeedback description="No open tickets are available for this register." kind="empty" title="No open tickets" />}
+        {tickets.length ? tickets.map((ticket) => <TindioListItem detail={`${ticket.cart.length} line${ticket.cart.length === 1 ? "" : "s"}`} key={ticket.id} onPress={() => { if (guard.busy()) return; setSourceId(ticket.id); setDestinationId(""); setSelectedLineIds([]); }} selected={sourceId === ticket.id} title={ticket.label} />) : <TindioFeedback description="No open tickets are available for this register." kind="empty" title="No open tickets" />}
       </TindioWorkspaceSection>
 
       {source ? (
@@ -108,16 +126,16 @@ export default function Tickets() {
 
       {source ? (
         <TindioWorkspaceSection description="Required for move and merge actions." title="Destination ticket">
-          {tickets.filter((ticket) => ticket.id !== sourceId).map((ticket) => <TindioListItem key={ticket.id} onPress={() => setDestinationId(ticket.id)} selected={destinationId === ticket.id} title={ticket.label} />)}
+          {tickets.filter((ticket) => ticket.id !== sourceId).map((ticket) => <TindioListItem key={ticket.id} onPress={() => { if (!guard.busy()) setDestinationId(ticket.id); }} selected={destinationId === ticket.id} title={ticket.label} />)}
         </TindioWorkspaceSection>
       ) : null}
 
       <TindioCard description="Destructive and structural actions remain disabled until their required selections are complete." title="Ticket actions">
-        <TindioInput label="New split ticket label" maxLength={100} onChangeText={setSplitLabel} placeholder="Ticket label" value={splitLabel} />
-        <TindioButton busy={pendingAction === "split"} disabled={!sourceId || selectedLines.length === 0 || !splitLabel.trim() || mode !== "online"} onPress={() => void split()}>Split selected lines</TindioButton>
-        <TindioButton busy={pendingAction === "move"} disabled={!sourceId || !destinationId || sourceId === destinationId || selectedLines.length === 0 || mode !== "online"} onPress={() => void move()} variant="secondary">Move selected lines</TindioButton>
-        <TindioButton busy={pendingAction === "merge"} disabled={!sourceId || !destinationId || sourceId === destinationId || mode !== "online"} onPress={() => void merge()} variant="secondary">Merge source into destination</TindioButton>
-        <TindioButton busy={pendingAction === "cancel"} disabled={!sourceId || mode !== "online"} onPress={() => void cancel()} variant="destructive">Cancel source ticket</TindioButton>
+        <TindioInput editable={!pendingAction} label="New split ticket label" maxLength={100} onChangeText={setSplitLabel} placeholder="Ticket label" value={splitLabel} />
+        <TindioButton busy={pendingAction === "split"} disabled={Boolean(pendingAction) || !source || selectedLines.length === 0 || !splitLabel.trim() || mode !== "online"} onPress={() => void split()}>Split selected lines</TindioButton>
+        <TindioButton busy={pendingAction === "move"} disabled={Boolean(pendingAction) || !source || !tickets.some((ticket) => ticket.id === destinationId) || sourceId === destinationId || selectedLines.length === 0 || mode !== "online"} onPress={() => void move()} variant="secondary">Move selected lines</TindioButton>
+        <TindioButton busy={pendingAction === "merge"} disabled={Boolean(pendingAction) || !source || !tickets.some((ticket) => ticket.id === destinationId) || sourceId === destinationId || mode !== "online"} onPress={() => void merge()} variant="secondary">Merge source into destination</TindioButton>
+        <TindioButton busy={pendingAction === "cancel"} disabled={Boolean(pendingAction) || !source || mode !== "online"} onPress={() => void cancel()} variant="destructive">Cancel source ticket</TindioButton>
       </TindioCard>
 
       {message ? <TindioFeedback description={message} kind="review" title="Ticket update" /> : null}

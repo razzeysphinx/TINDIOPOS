@@ -14,6 +14,8 @@ stable when external tooling discovers them by convention.
 - `apps/mobile/` — Expo/React Native Android POS. Route files coexist under the
   authenticated `(app)` group; support routes are permission-gated in the
   layout/navigation rather than moved solely for aesthetics.
+- `apps/backend/` — independent Backend API, authentication verification and POS
+  orchestration. Its deployment remains a separate release gate.
 - `apps/store-hub/` — deferred Store Hub transport retained for post-v1 work.
 - `packages/contracts/` — platform-neutral versioned contract package. Its
   initial API-version export is consumed through the existing Web compatibility
@@ -25,8 +27,9 @@ stable when external tooling discovers them by convention.
 - `database/migrations/` — ordered forward migrations; never renumber, merge, or
   rewrite historical meaning.
 - `database/provider/local/` and `database/provider/neon/` — provider adapters.
-- `supabase/` — Auth/local-runtime configuration and database tests. The absence
-  of `supabase/migrations/` is intentional.
+- `database/tests/` — canonical SQL regression tests.
+- The top-level `supabase/` runtime directory is retired. Historical references
+  do not reinstate it as an installation or authentication source.
 - `archive/database/` — protected historical Supabase migration chain and
   manifest; not a production installation path.
 

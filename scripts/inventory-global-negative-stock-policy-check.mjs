@@ -12,7 +12,7 @@ const [migration, rpcGrantMigration, actions, workspace, page, coreLoader, prefl
   source("src/features/inventory/inventory-integrity-workflows.tsx"),
   source("src/app/(back-office)/back-office/inventory/page.tsx"),
   source("src/features/inventory/inventory-core-data.ts"),
-  source("supabase/tests/database/pos_negative_stock_preflight.test.sql"),
+  source("database/tests/pos_negative_stock_preflight.test.sql"),
   source("archive/database/supabase-migrations/20260921190000_made_to_order_composite_checkout_stock.sql"),
 ]);
 
